@@ -11,6 +11,12 @@
 
 [Get started](#quick-start) · [Capabilities](#implemented-capabilities) · [Examples](#reproducible-examples) · [Verification](#verification-and-quality) · [Architecture](#architecture-and-project-structure) · [Roadmap](docs/ROADMAP.md)
 
+## Weekly solver roadmap | خطة تطوير المحلّل
+
+[![خريطة أسبوعية: مكتبة المواد، التوصيل الحراري، الزمن المتكيف، الربط الفيزيائي، التوسّع، والمقارنة](docs/images/toxal-weekly-solver-roadmap.png)](docs/WEEKLY_SOLVER_ROADMAP.md)
+
+[تفاصيل الـ٨ أسابيع والمعادلات وشروط القبول](docs/WEEKLY_SOLVER_ROADMAP.md) · [General roadmap](docs/ROADMAP.md)
+
 ## Why Toxal?
 
 Toxal is being developed around three engineering principles:
