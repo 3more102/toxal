@@ -1,0 +1,125 @@
+"""Convert a bounded single-solid STEP file via a separately installed Gmsh."""
+
+import argparse
+import math
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+
+from .mesh_inspection import MeshInspection
+
+
+_LIMIT = 16 * 1024 * 1024
+_TETRAHEDRA_LIMIT = 196_608
+_GEO = """SetFactory("OpenCASCADE");
+Geometry.OCCTargetUnit = "M";
+Geometry.OCCImportLabels = 0;
+v() = ShapeFromFile("input.step");
+If (#v() != 1)
+  Error("Expected exactly one STEP solid");
+  Exit;
+EndIf
+bb() = BoundingBox Volume{v(0)};
+span = Max(bb(3)-bb(0), Max(bb(4)-bb(1), bb(5)-bb(2)));
+If (span <= 0 || span / mesh_size > 96)
+  Error("Requested mesh spacing is too fine for this STEP size");
+  Exit;
+EndIf
+s() = Boundary{ Volume{v(0)}; };
+If (#s() < 2 || #s() > 512)
+  Error("STEP solid must have between 2 and 512 boundary surfaces");
+  Exit;
+EndIf
+For i In {0:#s()-1}
+  t = Abs(s(i));
+  Physical Surface(Sprintf("STEP surface %g", t), t) = {t};
+EndFor
+Physical Volume("STEP solid", 1) = {v(0)};
+Mesh.MeshSizeMin = mesh_size;
+Mesh.MeshSizeMax = mesh_size;
+Mesh.ElementOrder = 1;
+Mesh.Binary = 0;
+Mesh.MshFileVersion = 2.2;
+"""
+
+
+def _launch(executable, args, cwd, timeout):
+    return subprocess.run(
+        [str(executable.resolve(strict=True)), *map(str, args)], cwd=cwd, stdin=subprocess.DEVNULL,
+        capture_output=True, timeout=timeout, check=False,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
+
+
+def mesh_step(source, destination, size_m, gmsh, runner):
+    """Return native mesh inspection data. Never replace output on failure."""
+    if (not math.isfinite(size_m) or size_m <= 0 or
+            source.suffix.lower() not in {".step", ".stp"} or not source.is_file()):
+        raise ValueError("Choose a regular STEP file and a positive finite mesh spacing in metres.")
+    if (destination.suffix.lower() != ".msh" or destination.is_symlink() or
+            (destination.exists() and (not destination.is_file() or destination.samefile(source)))):
+        raise ValueError("Choose a separate regular .msh destination.")
+    with source.open("rb") as stream:
+        step = stream.read(_LIMIT + 1)
+    if (len(step) > _LIMIT or not step.startswith(b"ISO-10303-21;")
+            or not step.rstrip().endswith(b"END-ISO-10303-21;")):
+        raise ValueError("Expected a complete ISO 10303-21 STEP file of at most 16 MiB.")
+
+    with tempfile.TemporaryDirectory(prefix=".toxal-step-", dir=destination.parent) as directory:
+        work = Path(directory)
+        (work / "input.step").write_bytes(step)
+        (work / "convert.geo").write_text(_GEO, encoding="ascii")
+        generated = work / "converted.msh"
+        result = _launch(gmsh, ["convert.geo", "-setnumber", "mesh_size", repr(size_m),
+                                "-3", "-o", generated.name, "-format", "msh2",
+                                "-v", "2", "-nopopup", "-nt", "1"], work, 60)
+        if result.returncode or result.stderr.strip() or not generated.is_file():
+            message = (result.stderr or result.stdout)[:1024].decode("utf-8", "replace").strip()
+            raise ValueError(message or "Gmsh failed to create a volume mesh.")
+        if generated.stat().st_size > _LIMIT:
+            raise ValueError("Gmsh output exceeded the 16 MiB native solver limit.")
+        inspection = _launch(runner, ["inspect-mesh", generated.resolve()], work, 15)
+        if inspection.returncode:
+            diagnostic = inspection.stderr[:1024].decode("utf-8", "replace").strip()
+            raise ValueError(diagnostic or "Toxal rejected the generated mesh.")
+        info = MeshInspection.read(inspection.stdout)
+        surface = [g for g in info.groups if g.dimension == 2]
+        volume = [g for g in info.groups if g.dimension == 3]
+        if (info.tetrahedra > _TETRAHEDRA_LIMIT or not 2 <= len(surface) <= 512 or
+                any(g.tag <= 0 for g in surface) or len(volume) != 1 or volume[0].tag != 1
+                or info.minimum_mean_ratio <= 0):
+            raise ValueError("Generated mesh is outside the tagged single-solid solver scope.")
+        # The staging directory is on the destination volume. Publish only after
+        # geometric and tag checks, rather than forwarding Gmsh's exit code alone.
+        os.replace(generated, destination)
+    return info
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Convert one STEP solid to a tagged Toxal Gmsh mesh.")
+    parser.add_argument("step", type=Path)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--size-m", type=float, required=True)
+    parser.add_argument("--gmsh", type=Path, help="Trusted installed Gmsh executable")
+    parser.add_argument("--runner", type=Path, help="Trusted installed toxal-run executable")
+    args = parser.parse_args()
+    gmsh = args.gmsh or shutil.which("gmsh")
+    runner = args.runner or shutil.which("toxal-run")
+    if not gmsh or not runner:
+        parser.error("Specify installed Gmsh and toxal-run or add both to PATH.")
+    try:
+        info = mesh_step(args.step, args.output, args.size_m, Path(gmsh), Path(runner))
+    except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+        parser.exit(1, f"STEP conversion refused: {error}\n")
+    rows = info.describe("Converted STEP").splitlines()
+    rows[0] = f"{args.output.name} · STEP converted to a tagged mesh in metres"
+    rows[2] = rows[2].replace("source units", "m")
+    rows[3] = rows[3].replace("source units³", "m³")
+    print("\n".join(rows))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

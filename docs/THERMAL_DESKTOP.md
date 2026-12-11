@@ -84,3 +84,31 @@ if both regenerated outputs match exactly. Use the same build and platform
 for bitwise repeatability; a mismatch on another platform is not a tolerance-
 based physics comparison. The manifest detects accidental changes, not who
 created an archive. The tool never executes a program named by the archive.
+
+### Optional STEP conversion before opening the thermal dialog
+
+The separately installed **Gmsh 4.15.2** executable can convert one solid from
+a STEP file into a Toxal-compatible mesh. The converter requests metre
+coordinates with Gmsh's [OpenCASCADE STEP import option](https://gmsh.info/doc/texinfo/gmsh.html#index-Geometry_002eOCCTargetUnit).
+It gives each exterior CAD surface a distinct physical group, prints the
+resulting IDs, and puts the volume in physical group 1. Check which physical
+IDs correspond to your intended boundaries before running the thermal study.
+Converted group IDs belong to this conversion, not to the original CAD system.
+
+```sh
+python -m toxal_desktop.step_mesh block.step block.msh --size-m 0.025 \
+  --gmsh /path/to/gmsh --runner /path/to/toxal-run
+```
+
+Open `block.msh` under **Study → Solve imported Gmsh mesh…**. This is an
+optional conversion command, not STEP import by the desktop GUI or a bundled
+CAD/mesh kernel. It supports one solid, ASCII STEP up to 16 MiB, and at most
+196,608 output tetrahedra. Very fine requests are refused; the size and time
+checks are not a hard process memory quota. In case of failure, a previously
+exported mesh is not replaced. No assembly contact or multi-material model is created.
+
+Independent real-tool test (requires both executables and the installed
+Python package): `python verification/verify_step_mesh.py --gmsh /path/to/gmsh
+--runner /path/to/toxal-run`. It generates STEP in millimetres, then checks
+metre dimensions, volume, face tags, affine temperature and heat flux on
+two meshes, plus refusal of out-of-scope input.
