@@ -56,8 +56,37 @@ the staged solver next to the launcher and opens the installed convection wall
 sample with the Qt client. No compiler or source checkout is used by the
 isolated solve. It checks the complete 108-node temperature field against
 `T(x) = 400 − 150 x` kelvin for `x` in metres. Temporary files are removed.
-The CI wheelhouse is a test input, not a redistributed Qt bundle, signed
-installer or substitute for a user trial on a clean end-user computer.
+The verifier also exports a study bundle through the installed desktop. It
+checks the exact member list, verifies the manifest sizes and SHA-256 hashes,
+then runs the archived project with the same installed solver. The VTK must
+match byte for byte and the solver summary must match line for line.
+
+### Independent first-user trial
+
+The CI wheelhouse is a test input, not a redistributed Qt bundle or signed
+installer. For a human trial, use a clean Windows or Linux desktop with no
+previous Toxal configuration. The owner supplies the exact tested revision,
+the platform-specific SDK and wheelhouse, and their checksums through a trusted
+channel. Do not use an SDK or Qt wheel for a different platform.
+
+1. Create a fresh Python 3.12 environment. With its Python, install
+   `toxal-thermal-desktop` and `PySide6-Essentials==6.8.3` from the staged
+   wheelhouse using `python -m pip install --no-index --find-links wheelhouse
+   toxal-thermal-desktop PySide6-Essentials==6.8.3`. Run
+   `python -m pip check` before launch. No administrator privileges are needed
+   for these steps.
+2. Launch `toxal-desktop` from that environment. Under **Study → Locate solver**,
+   choose the native solver from the staged SDK. Open
+   `share/toxal/projects/convecting_wall.toxal` under the same SDK.
+3. Press **F5**. Check that the solve completes and shows 108 nodes, with a
+   400 K hot face, 325 K cold face, and 75 W of convective heat flow.
+4. Select **File → Export study bundle…** into a new writable directory. Save
+   the bundle and note the exact source revision, OS, CPU architecture, trial
+   duration, and any step that needed help. For any failure, keep the earliest
+   visible diagnostic rather than marking the trial passed.
+
+An automated offscreen pass does not satisfy this human trial, prove support
+for every desktop distribution, or qualify commercial redistribution.
 
 ### Inspect an external mesh
 

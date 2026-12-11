@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Verify a wheel and staged native runner from a fresh, isolated desktop install."""
 import argparse
+import hashlib
+import json
 import math
 import os
 from pathlib import Path
@@ -8,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from zipfile import ZipFile
 
 
 def exercise(runner, project):
@@ -59,10 +62,46 @@ def exercise(runner, project):
         error = max(abs(value - (400 - 150 * xs[i % len(xs)])) for i, value in enumerate(field.values))
         if not all(math.isfinite(value) for value in field.values) or error > 2e-7:
             raise RuntimeError(f"Installed solve disagrees with the reference wall: {error:.9g} K")
+        archive = Path.cwd() / "first study.zip"
+        if not window.export_bundle_to(archive):
+            raise RuntimeError("First-run bundle export failed: " + window.console.toPlainText())
+        verify_export(runner, archive)
         print(f"Clean installed desktop solved {len(field.values)} nodes; max error {error:.9g} K.")
+        print("First-run exported package reproduced the field and solver summary exactly.")
     finally:
         window.close()
         app.processEvents()
+
+
+
+def verify_export(runner, archive):
+    # Read only the four expected members of this just-created study archive.
+    members = {"project.toxal", "solution.vtk", "solver-result.txt"}
+    with ZipFile(archive) as bundle:
+        if sorted(bundle.namelist()) != sorted(members | {"manifest.json"}):
+            raise RuntimeError("First-run bundle has missing, extra or duplicate members")
+        manifest = json.loads(bundle.read("manifest.json"))
+        if (manifest["format"], manifest["version"], manifest["result_protocol"]) != (
+            "toxal.study-bundle", 1, "TOXAL_RESULT 1",
+        ) or set(manifest["entries"]) != members:
+            raise RuntimeError("First-run study bundle manifest disagrees with its archive")
+        files = {name: bundle.read(name) for name in members}
+    for name, payload in files.items():
+        expected = {"bytes": len(payload), "sha256": hashlib.sha256(payload).hexdigest()}
+        if manifest["entries"][name] != expected:
+            raise RuntimeError(f"First-run bundle integrity mismatch: {name}")
+    with tempfile.TemporaryDirectory(prefix="Toxal first replay ", dir=archive.parent) as tmp:
+        work = Path(tmp)
+        source = work / "project.toxal"
+        source.write_bytes(files["project.toxal"])
+        result = work / "replayed.vtk"
+        solved = subprocess.run(
+            [str(runner), "solve", str(source), "--vtk", str(result)],
+            cwd=work, capture_output=True, check=True, timeout=30,
+        )
+        if (result.read_bytes() != files["solution.vtk"]
+                or solved.stdout.splitlines() != files["solver-result.txt"].splitlines()):
+            raise RuntimeError("First-run study did not reproduce its exported field and solver summary")
 
 
 def verify(sdk, wheelhouse):
