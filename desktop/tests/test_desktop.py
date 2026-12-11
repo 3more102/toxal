@@ -18,6 +18,7 @@ from PySide6.QtWidgets import QApplication, QFileDialog, QToolBar
 
 from toxal_desktop.app import Window, configure_application
 from toxal_desktop.field import NodalField
+from toxal_desktop.mesh_inspection import MeshInspection
 
 
 class DesktopWorkflow(unittest.TestCase):
@@ -43,7 +44,8 @@ class DesktopWorkflow(unittest.TestCase):
         button = self.win.findChild(QToolBar).widgetForAction(action)
         QTest.mouseClick(button, Qt.MouseButton.LeftButton)
 
-    def wait_for_study(self, start):
+    def wait_for_study(self, start, *, inspection=False):
+        signal = self.win.mesh_inspection_finished if inspection else self.win.study_finished
         loop = QEventLoop()
         outcomes = []
 
@@ -51,7 +53,7 @@ class DesktopWorkflow(unittest.TestCase):
             outcomes.append(ok)
             loop.quit()
 
-        self.win.study_finished.connect(done)
+        signal.connect(done)
         timer = QTimer()
         timer.setSingleShot(True)
         timer.timeout.connect(loop.quit)
@@ -64,13 +66,72 @@ class DesktopWorkflow(unittest.TestCase):
             return outcomes[0]
         finally:
             timer.stop()
-            self.win.study_finished.disconnect(done)
+            signal.disconnect(done)
 
     def test_product_branding_uses_current_settings_identity(self):
         self.assertTrue(self.win.windowTitle().endswith("Toxal Thermal"))
         self.assertEqual(self.app.applicationDisplayName(), "Toxal Thermal")
         self.assertEqual(self.app.organizationName(), "TOXAL Multiphysics")
         self.assertEqual(self.app.applicationName(), "TOXAL Thermal")
+
+    def test_inspect_mesh_with_installed_runner_keeps_existing_solve(self):
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        field = self.win.view.canvas.field
+        project = self.win.editor.text()
+        accepted = self.win.study_output
+        data = Path(__file__).resolve().parents[2] / "tests" / "data"
+        named = self.directory / "شبكة part.msh"
+        named.write_bytes((data / "unit_tetrahedron41.msh").read_bytes())
+        with patch.object(QFileDialog, "getOpenFileName", return_value=(str(named), "")):
+            self.assertTrue(self.wait_for_study(lambda: self.click_action(self.win.mesh_action),
+                                               inspection=True))
+        details = self.win.mesh_details.toPlainText()
+        self.assertIn("Inspection only", details)
+        self.assertIn("4 nodes · 1 tetrahedra · 4 exterior faces", details)
+        self.assertIn("Surface 101 · fixed-temperature · 1 elements", details)
+        self.assertIn("Volume 11 · solid · 1 elements", details)
+        self.assertEqual(project, self.win.editor.text())
+        self.assertFalse(self.win.dirty)
+        self.assertIs(field, self.win.view.canvas.field)
+        self.assertEqual(accepted, self.win.study_output)
+        self.assertTrue(self.win.bundle_action.isEnabled())
+
+        bad = self.directory / "invalid.msh"
+        bad.write_text("not a mesh\n", encoding="ascii")
+        self.assertFalse(self.wait_for_study(lambda: self.win.inspect_mesh(bad), inspection=True))
+        self.assertFalse(self.win.mesh_details.isVisible())
+        self.assertIn("Expected Gmsh", self.win.console.toPlainText())
+        self.assertIs(field, self.win.view.canvas.field)
+
+        def start_and_cancel():
+            self.win.inspect_mesh(named)
+            self.assertEqual(self.win.cancel_action.text(), "Cancel inspection")
+            self.win.cancel_action.trigger()
+
+        self.assertFalse(self.wait_for_study(start_and_cancel, inspection=True))
+        self.assertIn("Inspection cancelled", self.win.statusBar().currentMessage())
+        self.assertTrue(self.win.mesh_action.isEnabled())
+        self.assertIs(field, self.win.view.canvas.field)
+
+    def test_mesh_response_decoder_rejects_invalid_metadata(self):
+        data = Path(__file__).resolve().parents[2] / "tests" / "data" / "unit_tetrahedron.msh"
+        report = subprocess.run([RUNNER, "inspect-mesh", str(data)], capture_output=True,
+                                check=True, timeout=15).stdout
+        self.assertEqual(MeshInspection.read(report).tetrahedra, 1)
+        for old, new in (
+            (b"TOXAL_MESH 1", b"TOXAL_MESH 2"),
+            (b"nodes 4", b"nodes 4\nnodes 4"),
+            (b"nodes 4", b"nodes -4"),
+            (b"bounds_min 0 0 0", b"bounds_min nan 0 0"),
+            (b"bounds_max 1 1 1", b"bounds_max 0 0 0"),
+            (b"worst_tetrahedron 0", b"worst_tetrahedron 1"),
+            (b"group 3 42 1 736f6c6964", b"group 3 42 2 736f6c6964"),
+            (b"736f6c6964", b"z"),
+            (b"736f6c6964", b"7"),
+        ):
+            with self.subTest(old=old, new=new), self.assertRaises(ValueError):
+                self.assertIn(old, report)
+                MeshInspection.read(report.replace(old, new, 1))
 
     def test_create_save_reopen_solve_probe_and_export(self):
         project = self.directory / "قياس thermal model.toxal"

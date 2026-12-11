@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
 
 from .editor import ModelEditor
 from .field import FieldView, NodalField
+from .mesh_inspection import MeshInspection
 from .study_bundle import write_study_bundle
 
 
@@ -35,6 +36,7 @@ def find_runner(explicit):
 
 class Window(QMainWindow):
     study_finished = Signal(bool)
+    mesh_inspection_finished = Signal(bool)
 
     def __init__(self, runner=None):
         super().__init__()
@@ -49,6 +51,7 @@ class Window(QMainWindow):
         self.dirty = False
         self.loading = False
         self.job = None
+        self.mesh_path = None
         self.cancelled = False
         self.editor = ModelEditor()
         self.view = FieldView()
@@ -59,10 +62,16 @@ class Window(QMainWindow):
         self.console.setAccessibleName("Solver diagnostics")
         self.console.setMaximumBlockCount(80)
         self.console.setMaximumHeight(95)
+        self.mesh_details = QPlainTextEdit()
+        self.mesh_details.setAccessibleName("Mesh inspection metadata")
+        self.mesh_details.setReadOnly(True)
+        self.mesh_details.setMaximumHeight(210)
+        self.mesh_details.hide()
         result = QWidget()
         layout = QVBoxLayout(result)
         layout.addWidget(self.view, 1)
         layout.addWidget(self.summary)
+        layout.addWidget(self.mesh_details)
         layout.addWidget(self.console)
         split = QSplitter(Qt.Orientation.Horizontal)
         split.addWidget(self.editor)
@@ -97,6 +106,7 @@ class Window(QMainWindow):
         self.save_action = action(files, "Save", self.save, QKeySequence.StandardKey.Save, True)
         self.save_as_action = action(files, "Save as…", self.save_as, QKeySequence.StandardKey.SaveAs)
         self.export_action = action(files, "Export result VTK…", self.export_dialog)
+        self.mesh_action = action(files, "Inspect Gmsh mesh…", self.inspect_mesh_dialog, on_toolbar=True)
         self.bundle_action = action(files, "Export study bundle…", self.export_bundle_dialog)
         toolbar.addSeparator()
         self.run_action = action(study, "Solve", self.start_solve, "F5", True)
@@ -110,9 +120,10 @@ class Window(QMainWindow):
         idle = self.job is None
         self.editor.setEnabled(idle)
         for action in (self.new_action, self.open_action, self.save_action, self.save_as_action,
-                       self.run_action, self.runner_action):
+                       self.run_action, self.runner_action, self.mesh_action):
             action.setEnabled(idle)
         self.cancel_action.setEnabled(not idle and not self.cancelled)
+        self.cancel_action.setText("Cancel inspection" if self.mesh_path else "Cancel solve")
         has_result = idle and self.view.canvas.field is not None and self.study_output is not None
         self.export_action.setEnabled(has_result)
         self.bundle_action.setEnabled(has_result)
@@ -250,22 +261,39 @@ class Window(QMainWindow):
             self._error(error)
             self._controls()
             return
+        self._start_job(["solve", str(self.study_project), "--vtk", str(self.vtk)],
+                        "Solving stationary heat conduction…")
+
+    def inspect_mesh_dialog(self):
+        path, _ = QFileDialog.getOpenFileName(self, "Inspect Gmsh mesh", "", "Gmsh meshes (*.msh)")
+        if path:
+            self.inspect_mesh(Path(path))
+
+    def inspect_mesh(self, path):
+        if self.job is not None or not self._runner_ready():
+            return
+        self.mesh_details.clear()
+        self.mesh_details.hide()
+        self.mesh_path = path
+        self._start_job(["inspect-mesh", str(path)], "Inspecting Gmsh mesh…")
+
+    def _start_job(self, arguments, status):
         self.cancelled = False
         job = QProcess(self)
         self.job = job
         job.setProgram(self.runner)
-        job.setArguments(["solve", str(self.study_project), "--vtk", str(self.vtk)])
+        job.setArguments(arguments)
         job.finished.connect(self._finished)
         job.errorOccurred.connect(self._process_error)
         self._controls()
-        self.statusBar().showMessage("Solving stationary heat conduction…")
+        self.statusBar().showMessage(status)
         job.start()
 
     def cancel(self):
         if self.job is not None:
             self.cancelled = True
             self._controls()
-            self.statusBar().showMessage("Cancelling solve…")
+            self.statusBar().showMessage("Cancelling inspection…" if self.mesh_path else "Cancelling solve…")
             self.job.kill()
 
     def _process_error(self, error):
@@ -279,10 +307,16 @@ class Window(QMainWindow):
         ok = False
         try:
             if self.cancelled:
-                self.statusBar().showMessage("Solve cancelled")
+                self.statusBar().showMessage("Inspection cancelled" if self.mesh_path else "Solve cancelled")
             elif code != 0 or exit_status != QProcess.ExitStatus.NormalExit:
                 diagnostic = bytes(self.job.readAllStandardError()).decode("utf-8", "replace").strip()
                 raise ValueError(diagnostic or f"Solver exited with code {code}.")
+            elif self.mesh_path is not None:
+                metadata = MeshInspection.read(bytes(self.job.readAllStandardOutput()))
+                self.mesh_details.setPlainText(metadata.describe(self.mesh_path.name))
+                self.mesh_details.show()
+                self.statusBar().showMessage("Mesh inspection complete")
+                ok = True
             else:
                 accepted_output = bytes(self.job.readAllStandardOutput())
                 output = accepted_output.decode("ascii").splitlines()
@@ -313,10 +347,12 @@ class Window(QMainWindow):
     def _release_job(self, ok):
         self.job.deleteLater()
         self.job = None
-        if not ok:
+        inspecting = self.mesh_path is not None
+        self.mesh_path = None
+        if not ok and not inspecting:
             self._clear_result()
         self._controls()
-        self.study_finished.emit(ok)
+        (self.mesh_inspection_finished if inspecting else self.study_finished).emit(ok)
 
     def export_dialog(self):
         path, _ = QFileDialog.getSaveFileName(self, "Export result", "temperature.vtk", "VTK result (*.vtk)")

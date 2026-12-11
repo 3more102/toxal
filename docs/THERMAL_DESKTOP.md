@@ -38,3 +38,12 @@ python desktop/tests/test_desktop.py ./toxal-sdk/bin
 ~~~
 
 The tests run Qt with the offscreen platform plugin. They exercise actual widget actions, native save/open (including a Unicode path), a separate solver process, all three slice directions, analytical temperature probes, VTK export, invalid input, cancellation, a subsequent solve and failure to launch the solver. They also verify that edits invalidate the result and that a failed save preserves the original project. Hardware-rendered visualization and interactive user usability are separate qualification work.
+
+### Inspect an external mesh
+
+Choose **File → Inspect Gmsh mesh…** and select a Gmsh 2.2 or 4.1 ASCII mesh.
+The installed runner checks the tetrahedra and reports the mesh counts, bounds,
+volume, minimum quality and named physical groups in a separate details panel.
+It leaves the current project and any completed thermal result unchanged.
+Cancel an ongoing inspection with **Esc**. This is inspection only: it does not
+open STEP/CAD geometry, attach the mesh to a project, or run a thermal solve.
