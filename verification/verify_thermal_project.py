@@ -1,5 +1,6 @@
 """Independent, standard-library checks of the installed toxal-run file protocol."""
 import argparse
+from itertools import combinations
 import math
 from pathlib import Path
 import subprocess
@@ -140,7 +141,47 @@ def anisotropic(runner, fixture, work):
         check_tensor_wall(runner, project, work / "anisotropic.vtk", axis, flux, lengths[axis], area)
 
 
-def two_film(runner, fixture, work):
+def integrate_two_film_caps(points, cells, temperatures, axis, length, n, area):
+    # Exact integral of a P1 temperature over each planar triangle. An
+    # unweighted average of all boundary vertices is not a surface integral.
+    tangents = [i for i in range(3) if i != axis]
+    u, v = tangents
+    faces = ({}, {})
+    for cell in cells:
+        for side, plane in enumerate((0.0, length)):
+            cap = [i for i in cell if points[i][axis] == plane]
+            for face in combinations(cap, 3):
+                a, b, c = (points[i] for i in face)
+                measure = abs((b[u] - a[u]) * (c[v] - a[v])
+                              - (b[v] - a[v]) * (c[u] - a[u])) / 2
+                key = tuple(sorted(face))
+                require(measure > 0 and key not in faces[side],
+                        "Degenerate or repeated film boundary triangle")
+                mean = math.fsum(temperatures[i] for i in face) / 3
+                faces[side][key] = (measure, mean * measure)
+    integrals = []
+    for face in faces:
+        require(len(face) == 2*n*n, "Incomplete film boundary triangulation")
+        near(math.fsum(a for a, _ in face.values()), area, 2e-12, "Film face area [m^2]")
+        integrals.append(math.fsum(t for _, t in face.values()))
+    return integrals
+
+
+def check_film_quadrature():
+    # In the unit box, vertex 1 touches just one of the two bottom
+    # triangles, each of area 1/2. Its piecewise linear contribution
+    # is 1/6, not the arithmetic average 1/4 across the four vertices.
+    points = tuple((x, y, z) for z in (0, 1) for y in (0, 1) for x in (0, 1))
+    cells = ((0, 1, 3, 7), (0, 1, 5, 7), (0, 2, 3, 7),
+             (0, 2, 6, 7), (0, 4, 5, 7), (0, 4, 6, 7))
+    low, high = integrate_two_film_caps(
+        points, cells, (0, 1, 0, 0, 0, 0, 0, 0), 2, 1, 1, 1)
+    near(low, 1/6, 1e-15, "Nonuniform bottom-face P1 integral")
+    near(high, 0, 1e-15, "Zero top-face P1 integral")
+
+
+def two_film(runner, fixture, work, *, large=False):
+    check_film_quadrature()
     # No prescribed-temperature face: two unequal films anchor each exact affine
     # solution. The lateral faces carry the off-diagonal Fourier components.
     lengths = (0.5, 0.25, 0.125)
@@ -148,6 +189,13 @@ def two_film(runner, fixture, work):
     h_in, h_out, hot, cold = 7., 19., 415., 285.
     model, boundary, _ = fixture.read_text(encoding="ascii").partition("boundary ")
     require(boundary, "Expected boundary records in the distributed wall project")
+    if large:
+        # On the 32^3 x-axis case both preconditioners hit the cap at 1e-13.
+        # Run this opt-in scale case at 1e-11 without changing the native
+        # defaults or any independent temperature, flux or energy gate.
+        template = "solver steady cg jacobi 2000 1e-13 1e-14"
+        require(template in model, "Expected the distributed two-film solver settings")
+        model = model.replace(template, "solver steady cg ic0 2000 1e-11 1e-14")
     for axis, column in enumerate(columns):
         length, k = lengths[axis], column[axis]
         normal_flux = (hot - cold) / (1 / h_in + length / k + 1 / h_out)
@@ -163,7 +211,7 @@ def two_film(runner, fixture, work):
                           f"boundary steady wall {name}max {upper}"))
         project = work / "two-film.toxal"
         vtk = work / "two-film.vtk"
-        for n in (2, 4):
+        for n in ((8, 16, 32) if large else (2, 4)):
             model_n = model.replace("structured_tet 6 2 1", f"structured_tet {n} {n} {n}")
             require(model_n != model, "Expected template mesh")
             project.write_text(model_n + "\n".join([*faces, "end", ""]), encoding="ascii")
@@ -175,11 +223,9 @@ def two_film(runner, fixture, work):
             # Reconstruct each film's power from the exported surface temperatures;
             # aggregate balance alone cannot distinguish a zero-transfer result.
             area = math.prod(d for i, d in enumerate(lengths) if i != axis)
-            low = [t for p, t in zip(points, temperatures) if p[axis] == 0.]
-            high = [t for p, t in zip(points, temperatures) if p[axis] == length]
-            require(len(low) == len(high) == (n + 1) ** 2, "Missing film-face nodes")
-            rate_in = h_in * area * (hot - math.fsum(low) / len(low))
-            rate_out = h_out * area * (math.fsum(high) / len(high) - cold)
+            low, high = integrate_two_film_caps(points, cells, temperatures, axis, length, n, area)
+            rate_in = h_in * (area * hot - low)
+            rate_out = h_out * (high - area * cold)
             near(error_t, 0, 2e-8, "Dual-Robin temperature [K]")
             near(error_f, 0, 2e-7, "Dual-Robin full Fourier flux [W/m^2]")
             near(rate_in, area * normal_flux, 2e-8, "Inward film power [W]")
@@ -487,14 +533,20 @@ if __name__ == "__main__":
     parser.add_argument("runner", type=Path)
     parser.add_argument("fixture", type=Path)
     parser.add_argument("--scipy", action="store_true", help="Also solve the cube with SciPy finite differences")
+    parser.add_argument("--large-two-film", action="store_true",
+                        help="Run the 8³, 16³ and 32³ dual-film meshes (more memory and time)")
     args = parser.parse_args()
     if args.scipy and args.suite != "cube":
         parser.error("--scipy applies to the cube reference")
+    if args.large_two_film and args.suite != "two-film":
+        parser.error("--large-two-film applies to the two-film reference")
     with tempfile.TemporaryDirectory() as directory:
         inputs = (args.runner.resolve(), args.fixture.resolve(), Path(directory))
         if args.suite == "cube":
             cube(*inputs, check_scipy=args.scipy)
+        elif args.suite == "two-film":
+            two_film(*inputs, large=args.large_two_film)
         else:
             suites = {"wall": wall, "generated": generated, "persistence": persistence,
-                      "anisotropic": anisotropic, "two-film": two_film}
+                      "anisotropic": anisotropic}
             suites[args.suite](*inputs)

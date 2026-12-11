@@ -164,3 +164,29 @@ energy balance is checked separately, and a negative control with the same
 temperatures and balance scalar but 10% lower exported axial flux fails both
 cap power checks. This is geometry-specific verification, not a measured
 COMSOL or Ansys comparison.
+
+### Full-size dual-film tensor check
+
+Run the opt-in benchmark through an installed runner:
+
+```sh
+python verification/verify_thermal_project.py two-film build/toxal-run \
+    examples/projects/anisotropic_wall.toxal --large-two-film
+```
+
+This checks three directions at 3,072, 24,576 and 196,608 tetrahedra,
+with a negative control at the largest size for each direction. Film powers
+are computed by integrating the P1 temperature on each actual end triangle
+rather than averaging the boundary vertices. The independent quadrature
+control includes a nonuniform corner value for which the two methods differ.
+
+Under the stock 2000-iteration cap and relative tolerance `1e-13`, both
+Jacobi and IC(0) hit the cap for the largest x-axis case on Linux. The
+**opt-in** suite uses IC(0) and explicit relative tolerance `1e-11`;
+the native defaults and the independent temperature, flux, film power and
+energy gates are unchanged. At the largest size, the observed maximum
+temperature and flux errors across the three directions were
+`1.486e-9 K` and `8.073e-8 W/m²`. With missing lateral loads, field errors
+reached `3.409 K` and `57.1 W/m²` even though the global imbalance stayed
+below `5.31e-10 W`. This tests stationary constant-tensor accuracy at the
+file-runner limit, not a transient endurance run or a change to solver capacity.
