@@ -2,6 +2,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iomanip>
+#include <limits>
+#include <locale>
+#include <sstream>
 #include <set>
 #include <stdexcept>
 #include <string_view>
@@ -156,7 +160,18 @@ ThermalStudyResult solve_thermal_project(const ThermalProject& project) {
     auto problem = prepare_thermal_project(project);
     auto temperature = fem::solve_scalar_diffusion_3d(problem, project.solver);
     if (!temperature.linear_solver.converged) {
-        throw std::runtime_error("Thermal CG failed: " + temperature.linear_solver.message);
+        const auto& linear = temperature.linear_solver;
+        const double target = std::max(project.solver.absolute_tolerance,
+            project.solver.relative_tolerance * linear.initial_residual_norm);
+        std::ostringstream diagnostic;
+        diagnostic.imbue(std::locale::classic());
+        diagnostic << std::setprecision(std::numeric_limits<double>::max_digits10)
+                   << "Thermal CG failed: " << linear.message
+                   << " iterations=" << linear.iterations
+                   << " initial_residual=" << linear.initial_residual_norm
+                   << " reported_residual=" << linear.residual_norm
+                   << " target_residual=" << target;
+        throw std::runtime_error(diagnostic.str());
     }
     for (double kelvin : temperature.values) require_kelvin(kelvin);
     auto balance = fem::evaluate_diffusion_energy_balance_3d(problem, temperature.values);

@@ -190,3 +190,10 @@ temperature and flux errors across the three directions were
 reached `3.409 K` and `57.1 W/m²` even though the global imbalance stayed
 below `5.31e-10 W`. This tests stationary constant-tensor accuracy at the
 file-runner limit, not a transient endurance run or a change to solver capacity.
+
+When conjugate gradient cannot finish, the project runner now reports the
+iteration count, initial residual norm, last reported residual norm and
+requested target on stderr. At the iteration cap the reported norm is
+recomputed from the system, not merely estimated from the CG recurrence.
+It still returns failure, prints no success summary and leaves any existing
+VTK untouched. No convergence criteria changed.

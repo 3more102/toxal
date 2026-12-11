@@ -3,6 +3,7 @@ import argparse
 from itertools import combinations
 import math
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 
@@ -517,7 +518,19 @@ def persistence(runner, fixture, work):
         src.write_bytes(content)
         invoke(runner, "check", src, success=False)
     src.write_text(base.replace("jacobi 2000", "jacobi 1"), encoding="ascii")
-    invoke(runner, "solve", src, "--vtk", vtk, success=False)
+    result = subprocess.run([str(runner), "solve", str(src), "--vtk", str(vtk)],
+                            capture_output=True, text=True, timeout=90)
+    require(result.returncode != 0 and not result.stdout,
+            "Nonconverged solve reported a successful study")
+    metrics = dict(re.findall(r"\b(\w+)=([^\s]+)", result.stderr))
+    require(metrics.keys() >= {"iterations", "initial_residual", "reported_residual", "target_residual"},
+            f"Missing convergence diagnostics: {result.stderr}")
+    require(int(metrics["iterations"]) == 1, "Wrong failed solve iteration count")
+    initial, residual, target = (float(metrics[k]) for k in
+                                 ("initial_residual", "reported_residual", "target_residual"))
+    require(all(math.isfinite(v) for v in (initial, residual, target)) and residual > target > 0,
+            "Invalid failed solve residuals")
+    near(target, max(1e-14, 1e-13*initial), 1e-24, "Failed solve residual target")
     require(vtk.read_bytes() == output, "Nonconverged solve replaced previous VTK")
     src.write_text(base, encoding="ascii")
     as_vtk = work / "input.vtk"
