@@ -1,0 +1,63 @@
+name: Thermal frontier endurance
+on:
+  push:
+    branches: [review/thermal-checkpoints]
+    paths: [.github/workflows/thermal-frontier-endurance.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: toxal-thermal-frontier-endurance
+  cancel-in-progress: false
+
+jobs:
+  frontier:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 130
+    env:
+      TOXAL_M1_MODE: full
+      TOXAL_M1_FULL_STEPS: "48"
+      TOXAL_M1_TRACE: bounded
+      TOXAL_M1_VA_CAP_MIB: "6500"
+      TOXAL_M1_EARLY_RELEASE: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build the Release core
+        shell: bash
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DTOXAL_BUILD_TESTS=OFF -DTOXAL_BUILD_EXAMPLES=OFF
+          cmake --build build --target toxal_core --parallel 4
+      - name: Run continuous solver and independent restart and rejection gates
+        shell: bash
+        timeout-minutes: 120
+        run: |
+          {
+            printf '### Thermal frontier runner\n\n```text\n'
+            git rev-parse HEAD
+            g++ --version | sed -n '1p'
+            uname -sm
+            nproc
+            sed -n '/^model name[[:space:]]*:/ { p; q; }' /proc/cpuinfo
+            free -m
+            df -m "$RUNNER_TEMP"
+            printf '```\n'
+          } >> "$GITHUB_STEP_SUMMARY"
+          export TOXAL_M1_CORE_ARCHIVE="$PWD/build/libtoxal_core.a"
+          export TOXAL_M1_DURABLE_DIR="$RUNNER_TEMP/toxal-frontier-evidence"
+          bash verification/experiments/run_thermal_m1_endurance.sh . "$RUNNER_TEMP/toxal-frontier-raw"
+      - name: Record compact diagnostics, not raw simulation files
+        if: always()
+        shell: bash
+        run: |
+          proof="$RUNNER_TEMP/toxal-frontier-evidence"
+          for name in status.txt full.progress full.memory full.csv full.err resume.err cap.err corrupt.err; do
+            [ -f "$proof/$name" ] || continue
+            {
+              printf '\n#### %s\n\n```text\n' "$name"
+              tail -n 55 -- "$proof/$name" | cut -c1-4096
+              printf '```\n'
+            } >> "$GITHUB_STEP_SUMMARY"
+          done
