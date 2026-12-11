@@ -47,3 +47,25 @@ volume, minimum quality and named physical groups in a separate details panel.
 It leaves the current project and any completed thermal result unchanged.
 Cancel an ongoing inspection with **Esc**. This is inspection only: it does not
 open STEP/CAD geometry, attach the mesh to a project, or run a thermal solve.
+
+
+## Solve steady heat on an imported Gmsh mesh
+
+In **Study → Solve imported Gmsh mesh…**, open a first-order tetrahedral Gmsh
+2.2 or 4.1 ASCII file (up to 16 MiB and 196,608 tetrahedra). Inspect it first
+with **File → Inspect Gmsh mesh…** if you do not know its physical surface tags.
+Use mesh coordinates in metres. Enter one conductivity in W/(m·K) and two
+different positive exterior surface tags with a temperature in kelvin for each.
+All other faces are insulated; there is no source, time stepping, or per-region
+material assignment. For the packaged reference source mesh
+`examples/gmsh_diffusion_3d/two_layer_wall.msh`, enter conductivity 2, surface
+101 at 400 K and surface 102 at 300 K. The temperature is 400 − 100 x K
+for x in metres, and the expected heat flux is (200, 0, 0) W/m².
+
+The dialog solves a private copy of the mesh and shows its SHA-256, solver
+summary, and individual nodes' coordinates and temperatures. Export the actual
+field and cell flux to VTK to visualize the unstructured mesh in ParaView.
+Changing any input, cancellation, or a failed solve disables imported-result
+export until a fresh successful solve. This dialog does not edit, save or
+replace the open box project or its accepted result. No native CAD import,
+meshing, or imported-study project-bundle replay is provided by this dialog.

@@ -19,6 +19,8 @@ from PySide6.QtWidgets import QApplication, QFileDialog, QToolBar
 from toxal_desktop.app import Window, configure_application
 from toxal_desktop.field import NodalField
 from toxal_desktop.mesh_inspection import MeshInspection
+from toxal_desktop.mesh_result import MeshField, MeshSummary
+from toxal_desktop.mesh_study import MeshStudyDialog
 
 
 class DesktopWorkflow(unittest.TestCase):
@@ -112,6 +114,116 @@ class DesktopWorkflow(unittest.TestCase):
         self.assertIn("Inspection cancelled", self.win.statusBar().currentMessage())
         self.assertTrue(self.win.mesh_action.isEnabled())
         self.assertIs(field, self.win.view.canvas.field)
+
+    def imported_dialog(self, source=None):
+        fixture = (Path(__file__).resolve().parents[2] /
+                   "examples/gmsh_diffusion_3d/two_layer_wall.msh")
+        if source is None:
+            source = self.directory / "شبكة wall.msh"
+            source.write_bytes(fixture.read_bytes())
+        dialog = MeshStudyDialog(self.win, RUNNER, source, self.win._atomic_export)
+        self.addCleanup(dialog.close)
+        for widget, value in zip(dialog.inputs, ("2", "101", "400", "102", "300")):
+            widget.setText(value)
+        dialog.show()
+        return dialog
+
+    def wait_for_import(self, dialog, start):
+        loop = QEventLoop()
+        outcomes = []
+
+        def done(ok):
+            outcomes.append(ok)
+            loop.quit()
+
+        dialog.finished_study.connect(done)
+        timer = QTimer()
+        timer.setSingleShot(True)
+        timer.timeout.connect(loop.quit)
+        timer.start(15000)
+        try:
+            start()
+            if not outcomes:
+                loop.exec()
+            self.assertEqual(len(outcomes), 1, "Timed out waiting for imported solve.")
+            return outcomes[0]
+        finally:
+            timer.stop()
+            dialog.finished_study.disconnect(done)
+
+    def test_imported_mesh_widget_solve_probe_and_export(self):
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        structured = self.win.view.canvas.field
+        original_project = self.win.editor.text()
+        dialog = self.imported_dialog()
+        original_mesh = dialog.source.read_bytes()
+        self.assertTrue(self.wait_for_import(dialog, lambda: QTest.mouseClick(
+            dialog.solve, Qt.MouseButton.LeftButton)))
+        self.assertIn("12 nodes · 12 tetrahedra", dialog.status.text())
+        self.assertIn(hashlib.sha256(original_mesh).hexdigest(), dialog.status.text())
+        self.assertEqual(dialog.input.read_bytes(), original_mesh)
+        self.assertLess(abs(dialog.summary.balance_defect_w), 1e-9)
+        for i in range(12):
+            dialog.probe.setValue(i)
+            (x, _, _), t = dialog.field.probe(i)
+            self.assertAlmostEqual(t, 400 - 100*x, delta=1e-9)
+            self.assertIn(f"{t:.8g} K", dialog.probe_text.text())
+        target = self.directory / "result.vtk"
+        self.assertTrue(dialog.export_to(target))
+        self.assertEqual(target.read_bytes(), dialog.vtk.read_bytes())
+        self.assertFalse(dialog.export_to(dialog.vtk))
+        self.assertEqual(dialog.source.read_bytes(), original_mesh)
+        self.assertIs(self.win.view.canvas.field, structured)
+        self.assertEqual(self.win.editor.text(), original_project)
+        self.assertTrue(self.win.bundle_action.isEnabled())
+
+        # Even a valid previous result is not available after changed inputs.
+        snapshot = target.read_bytes()
+        dialog.tag_b.setText("999")
+        self.assertFalse(dialog.export.isEnabled())
+        self.assertFalse(self.wait_for_import(dialog, dialog.start))
+        self.assertIn("select exterior", dialog.status.text())
+        self.assertFalse(dialog.export_to(target))
+        self.assertEqual(target.read_bytes(), snapshot)
+        self.assertIs(self.win.view.canvas.field, structured)
+
+    def test_imported_mesh_cancel_and_validation(self):
+        dialog = self.imported_dialog()
+        dialog.tag_b.setText("101")
+        self.assertFalse(self.wait_for_import(dialog, dialog.start))
+        self.assertIn("different positive", dialog.status.text())
+        dialog.tag_b.setText("102")
+
+        def start_then_cancel():
+            dialog.start()
+            self.assertFalse(dialog.export.isEnabled())
+            dialog.cancel()
+
+        self.assertFalse(self.wait_for_import(dialog, start_then_cancel))
+        self.assertIn("cancelled", dialog.status.text().lower())
+        self.assertTrue(dialog.solve.isEnabled())
+        self.assertFalse(dialog.export.isEnabled())
+        self.assertTrue(self.wait_for_import(dialog, dialog.start))
+
+    def test_imported_mesh_rejects_corrupted_result(self):
+        dialog = self.imported_dialog()
+        self.assertTrue(self.wait_for_import(dialog, dialog.start))
+        contents = dialog.vtk.read_text(encoding="ascii")
+        for name, altered in (
+            ("truncated", contents[:-1]),
+            ("trailing", contents + "1"),
+            ("wrong type", contents.replace("CELL_TYPES 12\n10", "CELL_TYPES 12\n11", 1)),
+            ("bad flux", contents.rsplit("\n", 2)[0] + "\ninf 0 0\n"),
+            ("changed temperature bounds", contents.replace("LOOKUP_TABLE default\n300",
+                                                            "LOOKUP_TABLE default\n200", 1)),
+        ):
+            with self.subTest(case=name), self.assertRaises(ValueError):
+                self.assertNotEqual(contents, altered)
+                bad = self.directory / "bad.vtk"
+                bad.write_text(altered, encoding="ascii")
+                MeshField.read(bad, dialog.summary)
+        with self.assertRaises(ValueError):
+            MeshSummary.read(b"TOXAL_MESH_RESULT 99\n")
 
     def test_mesh_response_decoder_rejects_invalid_metadata(self):
         data = Path(__file__).resolve().parents[2] / "tests" / "data" / "unit_tetrahedron.msh"

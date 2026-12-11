@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
 from .editor import ModelEditor
 from .field import FieldView, NodalField
 from .mesh_inspection import MeshInspection
+from .mesh_study import MeshStudyDialog
 from .study_bundle import write_study_bundle
 
 
@@ -110,6 +111,7 @@ class Window(QMainWindow):
         self.bundle_action = action(files, "Export study bundle…", self.export_bundle_dialog)
         toolbar.addSeparator()
         self.run_action = action(study, "Solve", self.start_solve, "F5", True)
+        self.mesh_solve_action = action(study, "Solve imported Gmsh mesh…", self.mesh_solve_dialog)
         self.cancel_action = action(study, "Cancel solve", self.cancel, "Esc", True)
         self.runner_action = action(study, "Locate solver…", self.choose_runner)
         self.editor.changed.connect(self._edited)
@@ -120,7 +122,7 @@ class Window(QMainWindow):
         idle = self.job is None
         self.editor.setEnabled(idle)
         for action in (self.new_action, self.open_action, self.save_action, self.save_as_action,
-                       self.run_action, self.runner_action, self.mesh_action):
+                       self.run_action, self.runner_action, self.mesh_action, self.mesh_solve_action):
             action.setEnabled(idle)
         self.cancel_action.setEnabled(not idle and not self.cancelled)
         self.cancel_action.setText("Cancel inspection" if self.mesh_path else "Cancel solve")
@@ -263,6 +265,17 @@ class Window(QMainWindow):
             return
         self._start_job(["solve", str(self.study_project), "--vtk", str(self.vtk)],
                         "Solving stationary heat conduction…")
+
+    def mesh_solve_dialog(self):
+        if self.job is not None or not self._runner_ready():
+            return
+        path, _ = QFileDialog.getOpenFileName(self, "Solve imported Gmsh mesh", "", "Gmsh meshes (*.msh)")
+        if path:
+            dialog = MeshStudyDialog(self, self.runner, Path(path), self._atomic_export)
+            try:
+                dialog.exec()
+            finally:
+                dialog.deleteLater()
 
     def inspect_mesh_dialog(self):
         path, _ = QFileDialog.getOpenFileName(self, "Inspect Gmsh mesh", "", "Gmsh meshes (*.msh)")

@@ -38,7 +38,7 @@ The following reflects functionality represented in the current source tree. **E
 | **Numerical solvers** | CSR sparse algebra; CG, BiCGSTAB, restarted GMRES; Jacobi and CG-only IC(0); Newton nonlinear solves | Core components |
 | **Interoperability / output** | First-order Gmsh MSH 2.2/4.1 ASCII import; legacy VTK, ParaView PVD time series; installable CMake SDK | Supported development workflows |
 
-**Important scope boundaries:** Toxal contains experimental dedicated electrothermal coupling, but not a unified general-purpose multiphysics coupling framework. The optional Qt desktop supports native stationary thermal box studies. General CAD, automatic production-grade 3D meshing, qualified fluid/EM workflows and commercial release remain open.
+**Important scope boundaries:** Toxal contains experimental dedicated electrothermal coupling, but not a unified general-purpose multiphysics coupling framework. The optional Qt desktop supports stationary box studies and a separate homogeneous steady heat study on tagged Gmsh meshes. General CAD, automatic production-grade 3D meshing, qualified fluid/EM workflows and commercial release remain open.
 
 ### Physics and numerical documentation
 
