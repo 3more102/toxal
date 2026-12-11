@@ -96,6 +96,35 @@ void words(std::string_view line, std::vector<std::string_view>& result) {
     return result;
 }
 
+// A completely parsed decimal can be out of range at either end. Compare its
+// magnitude with one without doing floating-point arithmetic or using a locale.
+[[nodiscard]] bool magnitude_below_one(const std::string_view decimal) {
+    const auto exponent_pos = decimal.find_first_of("eE");
+    const auto significand = decimal.substr(0, exponent_pos);
+    const auto first_digit = significand.find_first_of("123456789");
+    if (first_digit == std::string_view::npos) return true;
+
+    const auto dot = significand.find('.');
+    const auto point = dot == std::string_view::npos ? significand.size() : dot;
+    const bool fractional = first_digit > point;
+    if (exponent_pos == std::string_view::npos) return fractional;
+
+    auto exponent = decimal.substr(exponent_pos + 1U);
+    const bool negative = exponent.starts_with('-');
+    if (negative || exponent.starts_with('+')) exponent.remove_prefix(1);
+
+    // The range-error path of floating from_chars has already checked syntax.
+    std::size_t scale{};
+    const auto parsed =
+        std::from_chars(exponent.data(), exponent.data() + exponent.size(), scale);
+    if (parsed.ec == std::errc::result_out_of_range) {
+        // An exponent larger than size_t cannot be offset by token length.
+        return negative;
+    }
+    if (fractional) return negative || scale < first_digit - point;
+    return negative && scale > point - first_digit - 1U;
+}
+
 [[nodiscard]] double finite_coordinate(const std::string_view token) {
     auto digits = token;
     if (digits.starts_with('+')) {
@@ -110,13 +139,11 @@ void words(std::string_view line, std::vector<std::string_view>& result) {
     if (converted.ec == std::errc{} && converted.ptr == end && std::isfinite(result)) {
         return result;
     }
-    // The classic stream rounded very small decimals to signed zero.
-    // from_chars reports out_of_range; preserve the old behavior there.
-    if (converted.ec == std::errc::result_out_of_range && converted.ptr == end) {
-        std::istringstream stream{std::string(token)};
-        stream.imbue(std::locale::classic());
-        stream >> std::noskipws >> result;
-        if (stream && stream.eof() && std::isfinite(result)) return result;
+    // Match the established signed-zero semantics for extreme underflow
+    // without relying on whether a library's stream extraction sets failbit.
+    if (converted.ec == std::errc::result_out_of_range && converted.ptr == end &&
+        magnitude_below_one(digits)) {
+        return std::copysign(0., digits.front() == '-' ? -1. : 1.);
     }
     throw std::invalid_argument("Invalid Gmsh node coordinate.");
 }

@@ -263,3 +263,22 @@ TOXAL_TEST(energy_balance_3d_all_fixed_temperatures_preserve_source_reaction) {
     TOXAL_REQUIRE_NEAR(report.robin_outward_heat, 0.0, 1e-14);
     TOXAL_REQUIRE_NEAR(report.signed_balance_defect, 0.0, 1e-10);
 }
+
+TOXAL_TEST(energy_balance_3d_preserves_small_load_between_opposing_loads) {
+    ScalarDiffusion3DProblem problem;
+    problem.mesh = {{{0,0,0}, {1,0,0}, {0,1,0}, {0,0,1}}, {{0,1,2,3}}};
+    problem.diffusivity = [](double, double, double) { return 2.0; };
+    for (std::size_t node = 0; node < 4; ++node) {
+        problem.dirichlet_constraints.push_back({node, 0.0});
+    }
+    const auto field = std::vector<double>(4);
+    const double large = std::ldexp(1.0, 80);
+    for (const auto& loads : {std::vector<double>{large, 1.0, -large, 0.0},
+                              std::vector<double>{-large, 1.0, large, 0.0}}) {
+        const auto report = evaluate_diffusion_energy_balance_3d_with_assembled_load(
+            problem, field, loads);
+        TOXAL_REQUIRE(report.generated_heat == 1.0);
+        TOXAL_REQUIRE(report.constraint_outward_heat == 1.0);
+        TOXAL_REQUIRE(report.signed_balance_defect == 0.0);
+    }
+}

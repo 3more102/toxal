@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <limits>
 #include <streambuf>
 #include <sstream>
 #include <stdexcept>
@@ -233,6 +234,25 @@ TOXAL_TEST(gmsh22_streams_ascii_rows_without_changing_coordinate_semantics) {
     TOXAL_REQUIRE(wrapped.exterior_physical_tags == original.exterior_physical_tags);
     TOXAL_REQUIRE(wrapped.volume_physical_tags == original.volume_physical_tags);
     TOXAL_REQUIRE(wrapped.physical_names == original.physical_names);
+}
+
+TOXAL_TEST(gmsh22_extreme_coordinate_ranges_round_underflow_and_reject_overflow) {
+    const auto read_y = [](const std::string& token) {
+        return parse(replaced(sample_mesh(), "90 0 0 1", "90 0 " + token + " 1"))
+            .mesh.nodes[0].y;
+    };
+
+    const auto positive_zero = read_y("+1e-99999999999999999999999999");
+    TOXAL_REQUIRE(positive_zero == 0. && !std::signbit(positive_zero));
+    const auto negative_zero = read_y("-0." + std::string(400, '0') + "1e+2");
+    TOXAL_REQUIRE(negative_zero == 0. && std::signbit(negative_zero));
+    TOXAL_REQUIRE(read_y("4e-324") == std::numeric_limits<double>::denorm_min());
+    TOXAL_REQUIRE(std::signbit(read_y("-2e-324")));
+    TOXAL_REQUIRE(read_y("-2e-324") == 0.);
+
+    reject(replaced(sample_mesh(), "90 0 0 1",
+                    "90 0 " + std::string(400, '9') + "e-2 1"));
+    reject(replaced(sample_mesh(), "90 0 0 1", "90 0 -0.1e99999999999999999999999 1"));
 }
 
 TOXAL_TEST(gmsh22_fast_rows_reject_partial_or_nonfinite_coordinate_tokens) {

@@ -31,6 +31,25 @@ void prescribe(std::vector<std::optional<double>>& prescribed,
     prescribed[node] = value;
 }
 
+// The mesh-level heat ledger can contain millions of contributions and
+// significant cancellation. In particular, MSVC's long double is binary64;
+// compensate the reductions instead of relying on an extended accumulator.
+class HeatSum {
+public:
+    void add(long double amount) noexcept {
+        const long double next = sum_ + amount;
+        correction_ += std::abs(sum_) >= std::abs(amount)
+            ? (sum_ - next) + amount : (amount - next) + sum_;
+        sum_ = next;
+    }
+
+    long double total() const noexcept { return sum_ + correction_; }
+
+private:
+    long double sum_{0.0L};
+    long double correction_{0.0L};
+};
+
 double checked(long double amount, const char* message) {
     if (!std::isfinite(amount) ||
         std::abs(amount) > static_cast<long double>(std::numeric_limits<double>::max())) {
@@ -125,13 +144,13 @@ DiffusionEnergyBalance3D evaluate_diffusion_energy_balance_3d_with_assembled_loa
     }
 
     std::vector<long double> residual(n, 0.0L);
-    long double generation = 0.0L;
+    HeatSum generation;
     for (std::size_t i = 0; i < assembled_source_W.size(); ++i) {
         residual[i] = -static_cast<long double>(assembled_source_W[i]);
-        generation += assembled_source_W[i];
+        generation.add(assembled_source_W[i]);
     }
-    long double outward_neumann = 0.0L;
-    long double outward_robin = 0.0L;
+    HeatSum outward_neumann;
+    HeatSum outward_robin;
 
     // Reuse precisely the solver's element integration rule and material
     // selection. Accumulate residual Au - b in original, unconstrained DOFs.
@@ -152,7 +171,7 @@ DiffusionEnergyBalance3D evaluate_diffusion_energy_balance_3d_with_assembled_loa
                 if (!std::isfinite(density)) {
                     throw std::overflow_error("Energy balance combined source density overflowed.");
                 }
-                generation += static_cast<long double>(density) * weight;
+                generation.add(static_cast<long double>(density) * weight);
                 for (std::size_t i = 0; i < 4; ++i) {
                     const double load = density * shape[i] * weight;
                     if (!std::isfinite(load)) {
@@ -179,7 +198,7 @@ DiffusionEnergyBalance3D evaluate_diffusion_energy_balance_3d_with_assembled_loa
                 throw std::invalid_argument("Energy balance Neumann flux is nonfinite.");
             }
             const double weight = jacobian * q.weight;
-            outward_neumann += static_cast<long double>(outward) * weight;
+            outward_neumann.add(static_cast<long double>(outward) * weight);
             for (std::size_t i = 0; i < 3; ++i) {
                 const double load = outward * q.shape[i] * weight;
                 if (!std::isfinite(load)) {
@@ -209,8 +228,8 @@ DiffusionEnergyBalance3D evaluate_diffusion_energy_balance_3d_with_assembled_loa
             for (std::size_t i = 0; i < 3; ++i) {
                 temperature += static_cast<long double>(nodal_values[face[i]]) * q.shape[i];
             }
-            outward_robin += static_cast<long double>(h) *
-                             (temperature - ambient) * weight;
+            outward_robin.add(static_cast<long double>(h) *
+                             (temperature - ambient) * weight);
             for (std::size_t i = 0; i < 3; ++i) {
                 const double load = ambient_load * q.shape[i] * weight;
                 if (!std::isfinite(load)) {
@@ -228,7 +247,7 @@ DiffusionEnergyBalance3D evaluate_diffusion_energy_balance_3d_with_assembled_loa
         }
     }
 
-    long double constrained_residual = 0.0L;
+    HeatSum constrained_residual;
     long double max_free_residual = 0.0L;
     std::size_t fixed_count = 0;
     for (std::size_t node = 0; node < n; ++node) {
@@ -237,18 +256,18 @@ DiffusionEnergyBalance3D evaluate_diffusion_energy_balance_3d_with_assembled_loa
         }
         if (prescribed[node]) {
             ++fixed_count;
-            constrained_residual += residual[node];
+            constrained_residual.add(residual[node]);
         } else {
             max_free_residual = std::max(max_free_residual, std::abs(residual[node]));
         }
     }
-    const long double dirichlet_outward = -constrained_residual;
-    const long double defect = generation - outward_neumann -
-                               outward_robin - dirichlet_outward;
+    const long double dirichlet_outward = -constrained_residual.total();
+    const long double defect = generation.total() - outward_neumann.total() -
+                               outward_robin.total() - dirichlet_outward;
     return {
-        checked(generation, "Generated heat exceeds finite range."),
-        checked(outward_neumann, "Neumann heat exceeds finite range."),
-        checked(outward_robin, "Robin heat exceeds finite range."),
+        checked(generation.total(), "Generated heat exceeds finite range."),
+        checked(outward_neumann.total(), "Neumann heat exceeds finite range."),
+        checked(outward_robin.total(), "Robin heat exceeds finite range."),
         checked(dirichlet_outward, "Constraint reaction exceeds finite range."),
         checked(defect, "Energy balance defect exceeds finite range."),
         checked(max_free_residual, "Free equation residual exceeds finite range."),
