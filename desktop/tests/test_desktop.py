@@ -19,11 +19,12 @@ from PySide6.QtWidgets import QApplication, QFileDialog, QToolBar
 
 from toxal_desktop.app import Window, configure_application
 from toxal_desktop.field import NodalField
-from toxal_desktop.mesh_inspection import MeshInspection
+from toxal_desktop.mesh_inspection import MeshInspection, PhysicalGroup
 from toxal_desktop.mesh_bundle import replay
 from toxal_desktop.mesh_result import MeshField, MeshSummary
 from toxal_desktop.mesh_study import MeshStudyDialog
 from toxal_desktop.step_study import StepStudyDialog
+from toxal_desktop.step_mesh import _read_surface_bounds
 
 
 class DesktopWorkflow(unittest.TestCase):
@@ -286,6 +287,21 @@ class DesktopWorkflow(unittest.TestCase):
         self.assertEqual(len(set(tags)), 2)
         return tags, len(nodes) - len(fixed)
 
+    def test_step_surface_bounds_must_match_verified_tags(self):
+        bounds = self.directory / "bounds.txt"
+        prefix = "TOXAL_STEP_BOUNDS 1\n"
+        a, b = "5 0 0 0 0 1 2\n", "8 1 0 0 1 1 2\n"
+        groups = (PhysicalGroup(2, 5, 1, ""), PhysicalGroup(2, 8, 1, ""))
+        bounds.write_text(prefix + b + a, encoding="ascii")
+        self.assertEqual(_read_surface_bounds(bounds, groups), (
+            (5, (0, 0, 0, 0, 1, 2)), (8, (1, 0, 0, 1, 1, 2))))
+        for bad in (a, a+a, a+b.replace("8", "9", 1), a+b.replace(" 1", " NaN", 1),
+                    a+b.replace("8 1", "8 2"), a+b+" "*65536):
+            with self.subTest(report=bad[:80]):
+                bounds.write_text(prefix + bad, encoding="ascii")
+                with self.assertRaises(ValueError):
+                    _read_surface_bounds(bounds, groups)
+
     def select_step_surfaces(self, study, hot, cold):
         for menu, tag in ((study.tag_a, hot), (study.tag_b, cold)):
             index = menu.findData(tag)
@@ -324,6 +340,16 @@ class DesktopWorkflow(unittest.TestCase):
         study.show()
         try:
             (group_a, group_b), _ = self.step_caps(converted, 0, (0.0, 0.1))
+            bounds = dict(dialog.conversion.surface_bounds)
+            for tag, x in ((group_a, 0.0), (group_b, 0.1)):
+                lo_x, lo_y, lo_z, hi_x, hi_y, hi_z = bounds[int(tag)]
+                for actual, exact in zip((lo_x, lo_y, lo_z, hi_x, hi_y, hi_z),
+                                         (x, 0, 0, x, 0.06, 0.04)):
+                    self.assertAlmostEqual(actual, exact, delta=5e-7)
+                label = dialog.conversion.describe_bounds()[int(tag)]
+                self.assertIn(f"CAD surface {tag} bounds: {label}", dialog.status.toPlainText())
+                index = study.tag_a.findData(tag)
+                self.assertEqual(study.tag_a.itemData(index, Qt.ItemDataRole.ToolTipRole), label)
             self.assertEqual(study.tag_a.count(), 7)  # Six exterior surfaces, plus the prompt.
             self.assertEqual(study.tag_a.currentData(), "")
             self.assertFalse(study.tag_a.isEditable())
@@ -335,6 +361,7 @@ class DesktopWorkflow(unittest.TestCase):
             self.assertFalse(self.wait_for_import(study, study.start))
             self.assertFalse(study.bundle.isEnabled())
             self.select_step_surfaces(study, group_a, group_b)
+            self.assertEqual(study.tag_b.toolTip(), dialog.conversion.describe_bounds()[int(group_b)])
             self.assertTrue(self.wait_for_import(study, study.start))
             self.assertLess(abs(study.summary.balance_defect_w), 1e-8)
             for i in range(study.summary.nodes):

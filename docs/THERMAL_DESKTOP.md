@@ -159,3 +159,8 @@ validated exterior surface groups in the accepted conversion. The menu shows
 the physical tag, available group name and triangle count. It starts with no
 boundary selected and rejects using the same surface twice. Standalone imported
 Gmsh meshes still take explicit numeric tags.
+
+The conversion report and surface tooltips show the approximate CAD bounding
+coordinates (X, Y, Z, in metres) for each tag. These are OpenCASCADE bounding
+boxes, which may extend slightly past a face. They identify candidate faces
+without changing the mesh, solver conditions, or insulated-boundary defaults.

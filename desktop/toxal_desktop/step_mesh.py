@@ -1,6 +1,7 @@
 """Convert a bounded single-solid STEP file via a separately installed Gmsh."""
 
 import argparse
+from dataclasses import dataclass
 import math
 import os
 from pathlib import Path
@@ -9,7 +10,7 @@ import subprocess
 import tempfile
 import time
 
-from .mesh_inspection import MeshInspection
+from .mesh_inspection import MeshInspection, _reals, _uint
 
 
 _LIMIT = 16 * 1024 * 1024
@@ -33,9 +34,13 @@ If (#s() < 2 || #s() > 512)
   Error("STEP solid must have between 2 and 512 boundary surfaces");
   Exit;
 EndIf
+Printf("TOXAL_STEP_BOUNDS 1") > "bounds.txt";
 For i In {0:#s()-1}
   t = Abs(s(i));
   Physical Surface(Sprintf("STEP surface %g", t), t) = {t};
+  face() = BoundingBox Surface{t};
+  Printf("%g %.17g %.17g %.17g %.17g %.17g %.17g", t,
+         face(0), face(1), face(2), face(3), face(4), face(5)) >> "bounds.txt";
 EndFor
 Physical Volume("STEP solid", 1) = {v(0)};
 Mesh.MeshSizeMin = mesh_size;
@@ -44,6 +49,40 @@ Mesh.ElementOrder = 1;
 Mesh.Binary = 0;
 Mesh.MshFileVersion = 2.2;
 """
+
+
+@dataclass(frozen=True)
+class StepConversion:
+    inspection: MeshInspection
+    surface_bounds: tuple[tuple[int, tuple[float, ...]], ...]
+
+    def describe_bounds(self):
+        def axes(bounds):
+            return ", ".join(f"{axis} [{lo:.6g}, {hi:.6g}]" for axis, lo, hi in
+                             zip("XYZ", bounds[:3], bounds[3:]))
+
+        return {tag: f"{axes(bounds)} m" for tag, bounds in self.surface_bounds}
+
+
+def _read_surface_bounds(path, surfaces):
+    with path.open("rb") as stream:
+        data = stream.read(65537)
+    if len(data) > 65536:
+        raise ValueError("STEP surface bounds report exceeds its size limit.")
+    rows = data.decode("ascii").splitlines()
+    if not rows or rows[0] != "TOXAL_STEP_BOUNDS 1" or len(rows) != len(surfaces) + 1:
+        raise ValueError("Incomplete STEP surface bounds report.")
+    expected = {group.tag for group in surfaces}
+    seen = {}
+    for row in rows[1:]:
+        word, _, coordinates = row.partition(" ")
+        tag = _uint(word)
+        bounds = _reals(coordinates, 6)
+        if (tag not in expected or tag in seen or
+                any(lo > hi for lo, hi in zip(bounds[:3], bounds[3:]))):
+            raise ValueError("STEP surface bounds disagree with the validated mesh tags.")
+        seen[tag] = bounds
+    return tuple(sorted(seen.items()))
 
 
 class StepConversionCancelled(ValueError):
@@ -84,7 +123,7 @@ def _launch(executable, args, cwd, timeout, cancel=None):
 
 
 def mesh_step(source, destination, size_m, gmsh, runner, *, cancel=None):
-    """Return native mesh inspection data. Never replace output on failure."""
+    """Return native mesh inspection and matching CAD bounds; do not publish on failure."""
     _check_cancel(cancel)
     if (not math.isfinite(size_m) or size_m <= 0 or
             source.suffix.lower() not in {".step", ".stp"} or not source.is_file()):
@@ -122,11 +161,12 @@ def mesh_step(source, destination, size_m, gmsh, runner, *, cancel=None):
                 any(g.tag <= 0 for g in surface) or len(volume) != 1 or volume[0].tag != 1
                 or info.minimum_mean_ratio <= 0):
             raise ValueError("Generated mesh is outside the tagged single-solid solver scope.")
+        bounds = _read_surface_bounds(work / "bounds.txt", surface)
         # The staging directory is on the destination volume. Publish only after
         # geometric and tag checks, rather than forwarding Gmsh's exit code alone.
         _check_cancel(cancel)
         os.replace(generated, destination)
-    return info
+    return StepConversion(info, bounds)
 
 
 def main():
@@ -142,13 +182,14 @@ def main():
     if not gmsh or not runner:
         parser.error("Specify installed Gmsh and toxal-run or add both to PATH.")
     try:
-        info = mesh_step(args.step, args.output, args.size_m, Path(gmsh), Path(runner))
+        result = mesh_step(args.step, args.output, args.size_m, Path(gmsh), Path(runner))
     except (OSError, ValueError, subprocess.TimeoutExpired) as error:
         parser.exit(1, f"STEP conversion refused: {error}\n")
-    rows = info.describe("Converted STEP").splitlines()
+    rows = result.inspection.describe("Converted STEP").splitlines()
     rows[0] = f"{args.output.name} · STEP converted to a tagged mesh in metres"
     rows[2] = rows[2].replace("source units", "m")
     rows[3] = rows[3].replace("source units³", "m³")
+    rows.extend(f"CAD surface {tag} bounds: {coords}" for tag, coords in result.describe_bounds().items())
     print("\n".join(rows))
     return 0
 

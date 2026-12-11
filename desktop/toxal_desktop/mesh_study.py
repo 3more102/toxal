@@ -16,12 +16,14 @@ from .mesh_result import MeshField, MeshSummary
 class _SurfaceSelector(QComboBox):
     """Present validated surfaces but send only their numeric IDs to the solver."""
 
-    def __init__(self, groups):
+    def __init__(self, groups, surface_bounds):
         super().__init__()
         self.addItem("Choose a surface…", "")
         for group in groups:
             name = f" · {group.name}" if group.name else ""
             self.addItem(f"{group.tag}{name} · {group.count} triangles", str(group.tag))
+            if group.tag in surface_bounds:
+                self.setItemData(self.count() - 1, surface_bounds[group.tag], Qt.ItemDataRole.ToolTipRole)
 
     def text(self):
         return self.currentData()
@@ -31,7 +33,7 @@ class MeshStudyDialog(QDialog):
     finished_study = Signal(bool)
     INPUT_LIMIT = 16 * 1024 * 1024
 
-    def __init__(self, parent, runner, source, atomic_export, *, inspected_groups=None):
+    def __init__(self, parent, runner, source, atomic_export, *, inspected_groups=None, surface_bounds=None):
         super().__init__(parent)
         self.runner = runner
         self.source = Path(source)
@@ -59,7 +61,12 @@ class MeshStudyDialog(QDialog):
             self.tag_a, self.tag_b = QLineEdit(), QLineEdit()
         else:
             groups = tuple(group for group in inspected_groups if group.dimension == 2 and group.tag > 0)
-            self.tag_a, self.tag_b = _SurfaceSelector(groups), _SurfaceSelector(groups)
+            bounds = surface_bounds or {}
+            self.tag_a, self.tag_b = _SurfaceSelector(groups, bounds), _SurfaceSelector(groups, bounds)
+            for selector in (self.tag_a, self.tag_b):
+                selector.currentIndexChanged.connect(
+                    lambda index, menu=selector: menu.setToolTip(
+                        menu.itemData(index, Qt.ItemDataRole.ToolTipRole) or ""))
         self.k.setText("1")
         self.inputs = (self.k, self.tag_a, self.t_a, self.tag_b, self.t_b)
         for label, widget in zip(("Conductivity (W/m·K)", "First surface tag",

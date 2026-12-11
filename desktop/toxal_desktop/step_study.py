@@ -20,12 +20,12 @@ class _Conversion(QThread):
         super().__init__(parent)
         self.args = (step, mesh, size_m, gmsh, runner)
         self.cancel_requested = Event()
-        self.info = None
+        self.result = None
         self.error = None
 
     def run(self):
         try:
-            self.info = mesh_step(*self.args, cancel=self.cancel_requested)
+            self.result = mesh_step(*self.args, cancel=self.cancel_requested)
         except (ValueError, OSError, subprocess.TimeoutExpired) as error:
             self.error = str(error)
 
@@ -42,7 +42,7 @@ class StepStudyDialog(QDialog):
         self.workspace = tempfile.TemporaryDirectory(prefix="toxal-step-study-")
         self.mesh = Path(self.workspace.name) / "converted.msh"
         self.job = None
-        self.inspection = None
+        self.conversion = None
         self.setWindowTitle("Convert STEP and solve steady heat")
         self.setMinimumWidth(580)
         layout = QFormLayout(self)
@@ -75,11 +75,11 @@ class StepStudyDialog(QDialog):
         for widget in (self.size, self.convert, self.close_button):
             widget.setEnabled(idle)
         self.cancel_conversion.setEnabled(not idle and not self.job.cancel_requested.is_set())
-        self.export.setEnabled(idle and self.inspection is not None)
-        self.solve.setEnabled(idle and self.inspection is not None)
+        self.export.setEnabled(idle and self.conversion is not None)
+        self.solve.setEnabled(idle and self.conversion is not None)
 
     def invalidate(self):
-        self.inspection = None
+        self.conversion = None
         self.status.clear()
         self.controls()
 
@@ -109,12 +109,14 @@ class StepStudyDialog(QDialog):
 
     def completed(self):
         job, self.job = self.job, None
-        self.inspection = None if job.cancel_requested.is_set() else job.info
-        if self.inspection is not None:
-            text = self.inspection.describe("Converted STEP").splitlines()
+        self.conversion = None if job.cancel_requested.is_set() else job.result
+        if self.conversion is not None:
+            text = self.conversion.inspection.describe("Converted STEP").splitlines()
             text[0] = "Verified mesh (metre coordinates). Review the physical surface IDs."
             text[2] = text[2].replace("source units", "m")
             text[3] = text[3].replace("source units³", "m³")
+            text.extend(f"CAD surface {tag} bounds: {coords}"
+                        for tag, coords in self.conversion.describe_bounds().items())
             self.status.setPlainText("\n".join(text))
         elif job.cancel_requested.is_set():
             self.status.setPlainText("STEP conversion cancelled.")
@@ -122,10 +124,10 @@ class StepStudyDialog(QDialog):
             self.status.setPlainText(job.error or "No verified mesh was produced.")
         job.deleteLater()
         self.controls()
-        self.converted.emit(self.inspection is not None)
+        self.converted.emit(self.conversion is not None)
 
     def export_dialog(self):
-        if self.inspection is None:
+        if self.conversion is None:
             return
         target, _ = QFileDialog.getSaveFileName(self, "Export accepted mesh", "converted.msh",
                                                "Gmsh meshes (*.msh)")
@@ -142,9 +144,10 @@ class StepStudyDialog(QDialog):
             self.status.setPlainText(str(error))
 
     def load_study(self):
-        if self.inspection is not None:
+        if self.conversion is not None:
             return MeshStudyDialog(self, self.runner, self.mesh, self.atomic_export,
-                                   inspected_groups=self.inspection.groups)
+                                   inspected_groups=self.conversion.inspection.groups,
+                                   surface_bounds=self.conversion.describe_bounds())
 
     def solve_dialog(self):
         dialog = self.load_study()
