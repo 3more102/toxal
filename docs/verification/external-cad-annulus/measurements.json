@@ -1,0 +1,28 @@
+{
+  "gmsh_version": "4.15.2",
+  "meshes": [
+    {
+      "tetrahedra": 715,
+      "nodes": 262,
+      "min_mean_ratio": 0.38805407945185294,
+      "temperature_rms_K": 0.0166940939365511,
+      "hot_outward_W": -117.73794453463215,
+      "cold_outward_W": 117.72416057139516,
+      "expected_flux_magnitude_W": 117.80972450961724,
+      "max_cap_relative_flux_error": 0.0007262892649841922,
+      "fem_balance_defect_W": 5.852419243668194e-12
+    },
+    {
+      "tetrahedra": 4481,
+      "nodes": 1202,
+      "min_mean_ratio": 0.3917377495083396,
+      "temperature_rms_K": 0.004547741517827487,
+      "hot_outward_W": -117.7432670192807,
+      "cold_outward_W": 117.77564194357801,
+      "expected_flux_magnitude_W": 117.80972450961724,
+      "max_cap_relative_flux_error": 0.0005641086982689708,
+      "fem_balance_defect_W": 8.274740701669225e-12
+    }
+  ],
+  "quality_gate_rejected_before_export": true
+}
