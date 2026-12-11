@@ -671,6 +671,9 @@ if(TOXAL_BUILD_TESTS)
             COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/verification/experiments/check_adaptive_nonlinear_restart_3d.py"
                 "$<TARGET_FILE:toxal_adaptive_nonlinear_restart_3d>")
+        add_test(NAME toxal_mesh_inspection
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/verification/verify_mesh_inspection.py"
+            "$<TARGET_FILE:toxal-run>" "${CMAKE_CURRENT_SOURCE_DIR}/tests/data")
         foreach(suite wall generated persistence)
             add_test(NAME toxal_thermal_project_${suite}
                 COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/verification/verify_thermal_project.py"

@@ -206,7 +206,7 @@ void parse_entities(
                     throw std::invalid_argument("Gmsh node block references missing entity.");
                 }
                 std::vector<std::uint64_t> ids;
-                ids.reserve(nblock);
+                // Grow only for node IDs actually read from the file.
                 for (std::size_t i = 0; i < nblock; ++i) {
                     const auto id = tag(stream);
                     ids.push_back(id);

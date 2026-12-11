@@ -57,3 +57,27 @@ checkpoint readers accept the exact earlier signatures without
 weakening version, mesh, or integrity validation. New project and
 checkpoint output uses the current format name. Keep original copies
 if you still need to open the files with an earlier executable.
+
+## Inspect an externally generated tetrahedral mesh
+
+The installed runner can inspect a local Gmsh mesh before setting up a study:
+
+```sh
+toxal-run inspect-mesh part.msh --min-mean-ratio 0.20
+```
+
+It uses the SDK's existing Gmsh 2.2/4.1 ASCII first-order tetrahedral reader.
+This interactive command accepts regular files of up to 16 MiB. It performs no
+CAD conversion, meshing or solve. Coordinates are not rescaled; bounds and
+volume use the input units and their cube. Use metres for thermal studies.
+
+The ASCII response starts with `TOXAL_MESH 1`. Fixed records are `nodes`,
+`tetrahedra`, `exterior_faces`, `bounds_min` and `bounds_max` (XYZ triples),
+`volume`, `minimum_mean_ratio`, `minimum_dihedral_degrees`, and
+`worst_tetrahedron` (the first, zero-based minimum-mean-ratio element). Then
+each sorted `group DIMENSION TAG COUNT NAME_HEX` row reports the count of
+exterior triangles (dimension 2) or tetrahedra (dimension 3) with that physical
+tag. Tag 0 is unassigned. The name stores original bytes as lowercase hex
+(normally UTF-8), or `-` when no name exists. Declared but unused groups are
+not listed. The runner exits nonzero and emits no success record for invalid
+meshes or if the optional threshold in (0, 1] is not met.

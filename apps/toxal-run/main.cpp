@@ -1,14 +1,25 @@
+#include "toxal/io/gmsh_tetrahedral.hpp"
 #include "toxal/io/thermal_project.hpp"
 
 #include <algorithm>
+#include <charconv>
+#include <cmath>
+#include <cstdint>
+#include <fstream>
 #include <filesystem>
 #include <iomanip>
 #include <iostream>
 #include <limits>
 #include <locale>
+#include <map>
+#include <numbers>
+#include <optional>
 #include <span>
-#include <vector>
+#include <sstream>
+#include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 namespace {
 namespace fs = std::filesystem;
@@ -17,7 +28,88 @@ constexpr std::string_view usage =
     "Usage: toxal-run check PROJECT\n"
     "       toxal-run show PROJECT\n"
     "       toxal-run save-as PROJECT OUTPUT.toxal\n"
-    "       toxal-run solve PROJECT [--vtk OUTPUT.vtk]\n";
+    "       toxal-run solve PROJECT [--vtk OUTPUT.vtk]\n"
+    "       toxal-run inspect-mesh MESH [--min-mean-ratio VALUE]\n";
+
+// Bound memory read from the selected regular file even if it grows after stat.
+constexpr std::uintmax_t mesh_byte_limit = 16U * 1024U * 1024U;
+
+std::optional<double> mesh_threshold(std::span<const fs::path> args) {
+    if (args.size() == 3U) return std::nullopt;
+    const auto text = args[4].generic_string();
+    double value{};
+    const auto result = std::from_chars(text.data(), text.data() + text.size(), value);
+    if (result.ec != std::errc{} || result.ptr != text.data() + text.size() ||
+        !std::isfinite(value) || !(value > 0.) || value > 1.) {
+        throw std::invalid_argument("Minimum mean ratio must be in (0, 1].");
+    }
+    return value;
+}
+
+int inspect_mesh(const fs::path& path, const std::optional<double> threshold) {
+    if (!fs::is_regular_file(path)) {
+        throw std::invalid_argument("Mesh inspection requires a regular file.");
+    }
+    const auto size = fs::file_size(path);
+    if (size > mesh_byte_limit) {
+        throw std::invalid_argument("Mesh inspection input exceeds the 16 MiB limit.");
+    }
+    std::ifstream file(path, std::ios::binary);
+    if (!file) throw std::runtime_error("Could not open mesh file.");
+    std::string bytes(static_cast<std::size_t>(size), '\0');
+    if (!file.read(bytes.data(), static_cast<std::streamsize>(size)) ||
+        file.peek() != std::char_traits<char>::eof() || file.bad()) {
+        throw std::runtime_error("Mesh file changed size or could not be read.");
+    }
+    std::istringstream stream(std::move(bytes));
+    const auto imported = toxal::io::read_gmsh_tetrahedra(stream);
+    const auto quality = toxal::fem::evaluate_mesh_quality_3d(imported.mesh);
+    const auto worst = std::min_element(quality.elements.begin(), quality.elements.end(),
+        [](const auto& left, const auto& right) { return left.mean_ratio < right.mean_ratio; });
+    const auto worst_index = worst - quality.elements.begin();
+    if (threshold && quality.minimum_mean_ratio < *threshold) {
+        throw std::invalid_argument("Mesh mean-ratio quality gate failed at tetrahedron " +
+            std::to_string(worst_index) + ".");
+    }
+    auto low = imported.mesh.nodes.front();
+    auto high = low;
+    for (const auto& node : imported.mesh.nodes) {
+        low.x = std::min(low.x, node.x);
+        low.y = std::min(low.y, node.y);
+        low.z = std::min(low.z, node.z);
+        high.x = std::max(high.x, node.x);
+        high.y = std::max(high.y, node.y);
+        high.z = std::max(high.z, node.z);
+    }
+    std::map<std::pair<int, int>, std::size_t> groups;
+    for (const auto tag : imported.exterior_physical_tags) ++groups[{2, tag}];
+    for (const auto tag : imported.volume_physical_tags) ++groups[{3, tag}];
+
+    std::cout.imbue(std::locale::classic());
+    std::cout << std::setprecision(std::numeric_limits<double>::max_digits10)
+              << "TOXAL_MESH 1\nnodes " << imported.mesh.nodes.size()
+              << "\ntetrahedra " << imported.mesh.elements.size()
+              << "\nexterior_faces " << imported.exterior_faces.size()
+              << "\nbounds_min " << low.x << ' ' << low.y << ' ' << low.z
+              << "\nbounds_max " << high.x << ' ' << high.y << ' ' << high.z
+              << "\nvolume " << quality.total_volume
+              << "\nminimum_mean_ratio " << quality.minimum_mean_ratio
+              << "\nminimum_dihedral_degrees "
+              << quality.minimum_dihedral_angle * (180. / std::numbers::pi)
+              << "\nworst_tetrahedron " << worst_index << '\n';
+    constexpr std::string_view hex = "0123456789abcdef";
+    for (const auto& [key, count] : groups) {
+        std::cout << "group " << key.first << ' ' << key.second << ' ' << count << ' ';
+        const auto name = imported.physical_names.find(key);
+        if (name == imported.physical_names.end()) std::cout << '-';
+        else for (const auto raw : name->second) {
+            const auto byte = static_cast<unsigned char>(raw);
+            std::cout << hex[byte >> 4U] << hex[byte & 15U];
+        }
+        std::cout << '\n';
+    }
+    return 0;
+}
 
 int run(std::span<const fs::path> args) {
     const auto argc = args.size();
@@ -30,6 +122,9 @@ int run(std::span<const fs::path> args) {
         return 2;
     }
     const auto& command = args[1];
+    if (command == "inspect-mesh" && (argc == 3 || (argc == 5 && args[3] == "--min-mean-ratio"))) {
+        return inspect_mesh(args[2], mesh_threshold(args));
+    }
     const bool check = command == "check" && argc == 3;
     const bool show = command == "show" && argc == 3;
     const bool save = command == "save-as" && argc == 4;
