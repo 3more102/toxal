@@ -286,6 +286,15 @@ class DesktopWorkflow(unittest.TestCase):
         self.assertEqual(len(set(tags)), 2)
         return tags, len(nodes) - len(fixed)
 
+    def select_step_surfaces(self, study, hot, cold):
+        for menu, tag in ((study.tag_a, hot), (study.tag_b, cold)):
+            index = menu.findData(tag)
+            self.assertGreater(index, 0)
+            menu.setCurrentIndex(index)
+        study.k.setText("2")
+        study.t_a.setText("400")
+        study.t_b.setText("300")
+
     @unittest.skipUnless(os.environ.get("TOXAL_TEST_GMSH"), "Optional real Gmsh executable not supplied.")
     def test_real_step_dialog_converts_then_solves(self):
         gmsh = Path(os.environ["TOXAL_TEST_GMSH"]).resolve(strict=True)
@@ -315,14 +324,26 @@ class DesktopWorkflow(unittest.TestCase):
         study.show()
         try:
             (group_a, group_b), _ = self.step_caps(converted, 0, (0.0, 0.1))
-            for widget, value in zip(study.inputs, ("2", group_a, "400", group_b, "300")):
-                widget.setText(value)
+            self.assertEqual(study.tag_a.count(), 7)  # Six exterior surfaces, plus the prompt.
+            self.assertEqual(study.tag_a.currentData(), "")
+            self.assertFalse(study.tag_a.isEditable())
+            study.t_a.setText("400")
+            study.t_b.setText("300")
+            self.assertFalse(self.wait_for_import(study, study.start))
+            self.assertFalse(study.export.isEnabled())
+            self.select_step_surfaces(study, group_a, group_a)
+            self.assertFalse(self.wait_for_import(study, study.start))
+            self.assertFalse(study.bundle.isEnabled())
+            self.select_step_surfaces(study, group_a, group_b)
             self.assertTrue(self.wait_for_import(study, study.start))
             self.assertLess(abs(study.summary.balance_defect_w), 1e-8)
             for i in range(study.summary.nodes):
                 (x, _, _), t = study.field.probe(i)
                 self.assertAlmostEqual(t, 400 - 1000*x, delta=5e-8)
             self.assertTrue(study.bundle_to(self.directory / "step-thermal.zip"))
+            study.tag_b.setCurrentIndex(0)
+            self.assertFalse(study.export.isEnabled())
+            self.assertFalse(study.bundle.isEnabled())
         finally:
             study.close()
         self.assertEqual(source.read_bytes(), original)
@@ -359,8 +380,8 @@ class DesktopWorkflow(unittest.TestCase):
             self.assertIsNotNone(study)
             study.show()
             try:
-                for widget, value in zip(study.inputs, ("2", hot, "400", cold, "300")):
-                    widget.setText(value)
+                self.assertEqual(study.tag_a.count(), 5)
+                self.select_step_surfaces(study, hot, cold)
                 self.assertTrue(self.wait_for_import(study, study.start))
                 errors = []
                 for i in range(study.summary.nodes):

@@ -6,18 +6,32 @@ import tempfile
 
 from PySide6.QtCore import QProcess, Qt, Signal
 from PySide6.QtWidgets import (
-    QDialog, QFileDialog, QFormLayout, QLabel, QLineEdit, QPushButton, QSpinBox,
+    QComboBox, QDialog, QFileDialog, QFormLayout, QLabel, QLineEdit, QPushButton, QSpinBox,
 )
 
 from .mesh_bundle import MeshSettings, field_digest, write_mesh_bundle
 from .mesh_result import MeshField, MeshSummary
 
 
+class _SurfaceSelector(QComboBox):
+    """Present validated surfaces but send only their numeric IDs to the solver."""
+
+    def __init__(self, groups):
+        super().__init__()
+        self.addItem("Choose a surface…", "")
+        for group in groups:
+            name = f" · {group.name}" if group.name else ""
+            self.addItem(f"{group.tag}{name} · {group.count} triangles", str(group.tag))
+
+    def text(self):
+        return self.currentData()
+
+
 class MeshStudyDialog(QDialog):
     finished_study = Signal(bool)
     INPUT_LIMIT = 16 * 1024 * 1024
 
-    def __init__(self, parent, runner, source, atomic_export):
+    def __init__(self, parent, runner, source, atomic_export, *, inspected_groups=None):
         super().__init__(parent)
         self.runner = runner
         self.source = Path(source)
@@ -40,14 +54,20 @@ class MeshStudyDialog(QDialog):
         description.setTextFormat(Qt.TextFormat.PlainText)
         description.setWordWrap(True)
         layout.addRow(description)
-        self.k, self.tag_a, self.t_a, self.tag_b, self.t_b = (QLineEdit() for _ in range(5))
+        self.k, self.t_a, self.t_b = (QLineEdit() for _ in range(3))
+        if inspected_groups is None:
+            self.tag_a, self.tag_b = QLineEdit(), QLineEdit()
+        else:
+            groups = tuple(group for group in inspected_groups if group.dimension == 2 and group.tag > 0)
+            self.tag_a, self.tag_b = _SurfaceSelector(groups), _SurfaceSelector(groups)
         self.k.setText("1")
         self.inputs = (self.k, self.tag_a, self.t_a, self.tag_b, self.t_b)
         for label, widget in zip(("Conductivity (W/m·K)", "First surface tag",
                                   "First temperature (K)", "Second surface tag",
                                   "Second temperature (K)"), self.inputs):
             layout.addRow(label, widget)
-            widget.textChanged.connect(self.invalidate)
+            change = widget.currentIndexChanged if isinstance(widget, _SurfaceSelector) else widget.textChanged
+            change.connect(self.invalidate)
         self.solve = QPushButton("Solve imported mesh")
         self.cancel_solve = QPushButton("Cancel solve")
         self.export = QPushButton("Export this result to VTK…")

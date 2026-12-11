@@ -153,3 +153,9 @@ node with the analytical axial solution `T(z) = 400 − 100 z` K. It checks that
 refinement lowers RMS error and that the steady energy imbalance is below
 (10^{-8}) W. This is a check of a curved single solid with insulated side
 walls, not a verification of arbitrary CAD or nonlinear physics.
+
+For STEP-converted studies, each temperature boundary is selected from the
+validated exterior surface groups in the accepted conversion. The menu shows
+the physical tag, available group name and triangle count. It starts with no
+boundary selected and rejects using the same surface twice. Standalone imported
+Gmsh meshes still take explicit numeric tags.
