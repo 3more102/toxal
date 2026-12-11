@@ -1,0 +1,7 @@
+1: LIVE_NONMATCHING_PHOTOTHERMAL tets=6240 free_nodes=1600 optical_W=0.00020202781927454 independent_stack_W=0.00020245713501673 background_W=2.6020852139652e-06 thermal_W=0.0002046299044885 wall_W=0.00020462990448847 residual_W=2.997382255559e-17 max_temp_error_K=0.17828085053293 seconds=0.01487632
+1: LIVE_NONMATCHING_PHOTOTHERMAL tets=49536 free_nodes=10368 optical_W=0.00020202781927454 independent_stack_W=0.00020245713501673 background_W=2.6020852139652e-06 thermal_W=0.0002046299044885 wall_W=0.00020462990448844 residual_W=5.9757075932937e-17 max_temp_error_K=0.059540564257617 seconds=0.141303865
+1: Executed 554 tests; 0 failed.
+
+100% tests passed out of 18
+
+Total Test time (real) =  10.31 sec

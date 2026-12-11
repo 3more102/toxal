@@ -1,0 +1,16 @@
+mode=full
+profile=frontier
+steps=34
+checkpoint_step=32
+minimum_solver_seconds=3600
+cap_mib=6500
+phase_timing=0
+early_release=0
+trace_mode=bounded
+required_disk_mib=1174
+started=2026-12-11T05:29:23Z
+phase=preflight,2026-12-11T05:29:23Z
+available_disk_mib=1333
+phase=preflight_only,2026-12-11T05:29:23Z
+PREFLIGHT_OK_ONLY
+finished=2026-12-11T05:29:23Z

@@ -1,11 +1,11 @@
 #include "nova/fem/mesh3d.hpp"
+#include "mesh3d_validation.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <limits>
-#include <map>
-#include <set>
 #include <stdexcept>
 #include <utility>
 
@@ -165,18 +165,40 @@ struct OrientedFace {
     };
 }
 
-struct FaceRecord {
-    BoundaryFace3D outward{};
-    bool interior{};
-};
-
 // Both faces have the same three vertex IDs. Cyclic permutations preserve winding.
 [[nodiscard]] bool same_winding(const BoundaryFace3D& a, const BoundaryFace3D& b) {
     return a == b || (a[0] == b[1] && a[1] == b[2]) ||
                      (a[0] == b[2] && a[1] == b[0]);
 }
 
-[[nodiscard]] std::map<FaceKey, FaceRecord> validated_faces(const TetrahedralMesh3D& mesh) {
+struct TopologyBin {
+    std::size_t begin{};
+    std::size_t end{};
+    std::size_t records{};
+};
+
+// Equal keys belong to the same least-vertex bin. An unusually large single
+// group signals the caller to retain the exact full-staging fallback.
+[[nodiscard]] std::vector<TopologyBin> bounded_topology_bins(
+    const std::vector<std::size_t>& counts, std::size_t target
+) {
+    std::vector<TopologyBin> bins;
+    std::size_t first=0, records=0;
+    for (std::size_t v=0; v<counts.size(); ++v) {
+        if (counts[v]>target) return {};
+        if (counts[v]>target-records) {
+            bins.push_back({first,v,records});
+            first=v;
+            records=0;
+        }
+        records+=counts[v];
+    }
+    if (records>0U) bins.push_back({first,counts.size(),records});
+    return bins;
+}
+
+template<class Index>
+[[nodiscard]] bool validate_tetrahedral_cells(const TetrahedralMesh3D& mesh, std::size_t staging_target) {
     const auto& nodes = mesh.nodes;
     const auto& elements = mesh.elements;
     if (nodes.empty()) {
@@ -194,8 +216,17 @@ struct FaceRecord {
 
     constexpr double degeneracy_factor =
         128.0 * std::numeric_limits<double>::epsilon();
-    std::set<std::array<std::size_t, 4>> unique_elements;
-    std::map<FaceKey, FaceRecord> records;
+    std::vector<std::array<Index, 4>> canonical_elements;
+    const bool bounded=staging_target>0U && elements.size()>staging_target;
+    std::vector<std::size_t> counts(bounded ? nodes.size() : 0U, 0U);
+    if (!bounded) canonical_elements.reserve(elements.size());
+    const auto append_canonical=[&](const Tetrahedron3D& tetrahedron) {
+        std::array<Index,4> key{};
+        std::transform(tetrahedron.begin(), tetrahedron.end(), key.begin(),
+                       [](std::size_t node) { return static_cast<Index>(node); });
+        std::sort(key.begin(), key.end());
+        canonical_elements.push_back(key);
+    };
     std::vector<bool> used(nodes.size(), false);
 
     for (const Tetrahedron3D& tetrahedron : elements) {
@@ -217,11 +248,8 @@ struct FaceRecord {
             }
         }
 
-        auto canonical_element = tetrahedron;
-        std::sort(canonical_element.begin(), canonical_element.end());
-        if (!unique_elements.insert(canonical_element).second) {
-            throw std::invalid_argument("Mesh contains a duplicate tetrahedron.");
-        }
+        if (bounded) ++counts[*std::min_element(tetrahedron.begin(),tetrahedron.end())];
+        else append_canonical(tetrahedron);
 
         const auto lengths = tetrahedron_edge_lengths(mesh, tetrahedron);
         double maximum_edge = 0.0;
@@ -246,45 +274,173 @@ struct FaceRecord {
             );
         }
 
-        for (const OrientedFace& face : outward_faces(mesh, tetrahedron)) {
-            const auto [it, inserted] = records.try_emplace(
-                canonical_face(face.nodes), FaceRecord{face.nodes, false}
-            );
-            if (!inserted) {
-                if (it->second.interior) {
-                    throw std::invalid_argument("More than two tetrahedra share a face.");
+    }
+    const auto check_duplicates=[&] {
+        std::sort(canonical_elements.begin(), canonical_elements.end());
+        if (std::adjacent_find(canonical_elements.begin(), canonical_elements.end()) !=
+            canonical_elements.end()) {
+            throw std::invalid_argument("Mesh contains a duplicate tetrahedron.");
+        }
+    };
+    if (!bounded) {
+        check_duplicates();
+    } else {
+        const auto bins=bounded_topology_bins(counts,staging_target);
+        // Keep counts and key staging from overlapping in memory.
+        std::vector<std::size_t>{}.swap(counts);
+        if (bins.empty()) {
+            canonical_elements.reserve(elements.size());
+            for (const auto& tetrahedron:elements) append_canonical(tetrahedron);
+            check_duplicates();
+        } else {
+            canonical_elements.reserve(staging_target);
+            for (const auto& bin:bins) {
+                canonical_elements.clear();
+                for (const auto& tetrahedron:elements) {
+                    const auto key=*std::min_element(tetrahedron.begin(),tetrahedron.end());
+                    if (bin.begin<=key && key<bin.end) append_canonical(tetrahedron);
                 }
-                if (same_winding(it->second.outward, face.nodes)) {
-                    throw std::invalid_argument("Tetrahedra occupy the same side of a shared face.");
+                if (canonical_elements.size()!=bin.records) {
+                    throw std::logic_error("Incorrect 3D cell staging count.");
                 }
-                it->second.interior = true;
+                check_duplicates();
             }
         }
     }
-    if (std::find(used.begin(), used.end(), false) != used.end()) {
+    return std::find(used.begin(), used.end(), false) == used.end();
+}
+
+[[nodiscard]] std::array<std::size_t,2> two_least_vertices(const Tetrahedron3D& tet) {
+    const auto a=std::minmax(tet[0],tet[1]), b=std::minmax(tet[2],tet[3]);
+    return a.first < b.first
+        ? std::array{a.first,std::min(a.second,b.first)}
+        : std::array{b.first,std::min(b.second,a.first)};
+}
+
+[[nodiscard]] std::vector<TopologyBin> bounded_face_bins(
+    const TetrahedralMesh3D& mesh, std::size_t target
+) {
+    std::vector<std::size_t> counts(mesh.nodes.size(),0);
+    for (const auto& tetrahedron:mesh.elements) {
+        const auto least=two_least_vertices(tetrahedron);
+        // A tetrahedron's smallest vertex is on three faces; the
+        // remaining one contains the second-smallest as its minimum.
+        counts[least[0]]+=3U;
+        ++counts[least[1]];
+    }
+    return bounded_topology_bins(counts,target);
+}
+
+template<class Index>
+[[nodiscard]] std::vector<BoundaryFace3D> validated_boundary_faces(
+    const TetrahedralMesh3D& mesh, bool return_boundary, std::size_t topology_target
+) {
+    // This staging dies before the face staging is allocated.
+    const bool all_nodes_used = validate_tetrahedral_cells<Index>(mesh,return_boundary ? 0U : topology_target);
+    struct PackedFace {
+        std::array<Index, 3> key;
+        // Element order, local face number, then one bit for winding.
+        Index code;
+    };
+    std::vector<PackedFace> faces;
+    if (mesh.elements.size() > faces.max_size() / 4U) {
+        throw std::length_error("3D mesh face staging exceeds storage limits.");
+    }
+    const auto count=mesh.elements.size()*4U;
+    const auto bins=(!return_boundary && topology_target>0U && count>topology_target)
+        ? bounded_face_bins(mesh,topology_target) : std::vector<TopologyBin>{};
+    faces.reserve(bins.empty() ? count : topology_target);
+    std::vector<BoundaryFace3D> boundary;
+    const char* first_face_error = nullptr;
+    Index first_bad_code = std::numeric_limits<Index>::max();
+
+    const auto scan=[&](std::size_t begin, std::size_t end, std::size_t expected) {
+        faces.clear();
+        for (std::size_t cell = 0; cell < mesh.elements.size(); ++cell) {
+            const auto& tetrahedron=mesh.elements[cell];
+            const auto in_bin=[&](std::size_t v) { return begin<=v && v<end; };
+            if (!bins.empty()) {
+                const auto least=two_least_vertices(tetrahedron);
+                if (!in_bin(least[0]) && !in_bin(least[1])) continue;
+            }
+            const auto outward = outward_faces(mesh, tetrahedron);
+            for (std::size_t side = 0; side < outward.size(); ++side) {
+                const auto& oriented = outward[side].nodes;
+                const auto key = canonical_face(oriented);
+                if (!bins.empty() && !in_bin(key[0])) continue;
+                const auto winding = static_cast<std::size_t>(same_winding(oriented, key));
+                faces.push_back({{static_cast<Index>(key[0]), static_cast<Index>(key[1]),
+                                  static_cast<Index>(key[2])},
+                                 static_cast<Index>(8U * cell + 2U * side + winding)});
+            }
+        }
+        if (faces.size()!=expected) throw std::logic_error("Incorrect 3D face staging count.");
+        std::sort(faces.begin(), faces.end(), [](const auto& a, const auto& b) {
+            return a.key != b.key ? a.key < b.key : a.code < b.code;
+        });
+        for (std::size_t start = 0; start < faces.size();) {
+            std::size_t end_match = start + 1U;
+            while (end_match < faces.size() && faces[end_match].key == faces[start].key) ++end_match;
+            const auto multiplicity = end_match - start;
+            const auto first = faces[start].code;
+            if (multiplicity == 1U) {
+                if (return_boundary) {
+                    boundary.push_back(outward_faces(mesh, mesh.elements[first / 8U])[(first / 2U) % 4U].nodes);
+                }
+            } else {
+                const auto second = faces[start+1U].code;
+                const bool folded = ((first ^ second) & 1U) == 0U;
+                const char* error = folded ? "Tetrahedra occupy the same side of a shared face." :
+                    multiplicity > 2U ? "More than two tetrahedra share a face." : nullptr;
+                if (error) {
+                    const Index code = folded ? second : faces[start+2U].code;
+                    if (!first_face_error || code < first_bad_code) {
+                        first_face_error = error;
+                        first_bad_code = code;
+                    }
+                }
+            }
+            start = end_match;
+        }
+    };
+    if (bins.empty()) scan(0,mesh.nodes.size(),count);
+    else for (const auto& bin:bins) scan(bin.begin,bin.end,bin.records);
+    if (first_face_error) throw std::invalid_argument(first_face_error);
+    if (!all_nodes_used) {
         throw std::invalid_argument("Every 3D mesh vertex must belong to a tetrahedron.");
     }
-    return records;
+    return boundary;
+}
+
+[[nodiscard]] std::vector<BoundaryFace3D> validated_faces(
+    const TetrahedralMesh3D& mesh, bool return_boundary, std::size_t topology_target = 0
+) {
+    // Guard both the vertex narrowing and the packed ordinal arithmetic.
+    // Use native indices if the compact representation cannot hold the input.
+    constexpr auto max_compact = std::numeric_limits<std::uint32_t>::max();
+    if (mesh.nodes.size() <= max_compact && mesh.elements.size() <= max_compact / 8U) {
+        return validated_boundary_faces<std::uint32_t>(mesh, return_boundary, topology_target);
+    }
+    if (mesh.elements.size() > std::numeric_limits<std::size_t>::max() / 8U) {
+        throw std::length_error("3D mesh face ordinals exceed storage limits.");
+    }
+    return validated_boundary_faces<std::size_t>(mesh, return_boundary, topology_target);
 }
 
 } // namespace
 
 void TetrahedralMesh3D::validate() const {
-    static_cast<void>(validated_faces(*this));
+    static_cast<void>(validated_faces(*this, false));
+}
+
+void detail::validate_checkpoint_mesh_3d(const TetrahedralMesh3D& mesh, std::size_t topology_staging_target) {
+    static_cast<void>(validated_faces(mesh,false,topology_staging_target));
 }
 
 std::vector<BoundaryFace3D> extract_boundary_faces_3d(
     const TetrahedralMesh3D& mesh
 ) {
-    const auto records = validated_faces(mesh);
-    std::vector<BoundaryFace3D> boundary_faces;
-    for (const auto& [key, record] : records) {
-        static_cast<void>(key);
-        if (!record.interior) {
-            boundary_faces.push_back(record.outward);
-        }
-    }
-    return boundary_faces;
+    return validated_faces(mesh, true);
 }
 
 MeshQuality3D evaluate_mesh_quality_3d(const TetrahedralMesh3D& mesh) {

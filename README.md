@@ -32,7 +32,7 @@ The following reflects functionality represented in the current source tree. **E
 | **3D transient heat** | P1 tetrahedra; implicit time integration, adaptive steps, per-step energy accounting, time-varying boundary data, state checkpoints | Experimental |
 | **3D electrothermal FEM** | Stationary DC conduction → Joule heating → thermal diffusion; temperature-dependent sigma(T)/k(T), segregated implicit transient coupling, adaptive step doubling and versioned step-boundary restart | Experimental C++ APIs |\n| **Optics reference models** | Normal-incidence multilayer scattering, passive Drude dispersion, planar SPP and prescribed-intensity Kerr phase | Experimental analytical C++ API; not Maxwell FEM |
 | **3D electrostatics** | Scalar/tensor permittivity, electric potential, field/displacement and energy; electrode-charge and capacitance diagnostics; restricted floating-terminal Schur workflow | Experimental |
-| **3D linear elasticity** | Small-strain isotropic P1 tetrahedral solver with fully prescribed nodal displacements, body forces, face tractions, and stress/strain recovery | Experimental C++ API |
+| **3D linear elasticity** | Small-strain isotropic P1 tetrahedral solver with Cartesian nodal restraints, body forces, face tractions, and stress and reaction recovery | Experimental C++ API |
 | **Mesh infrastructure** | Validated 2D triangle/3D tetrahedron topology, quality metrics, 2D uniform refinement, 3D uniform and marked local refinement, field transfer | Developing |
 | **3D error indicators / adaptation** | P1 cell residuals, interior flux jumps and selected natural-boundary residuals; restricted one-cycle solve–estimate–mark–refine–resolve workflow | Experimental |
 | **Numerical solvers** | CSR sparse algebra; CG, BiCGSTAB, restarted GMRES; Jacobi and CG-only IC(0); Newton nonlinear solves | Core components |
@@ -48,10 +48,14 @@ See [optics reference models and limitations](docs/OPTICS_FOUNDATION.md).
 | --- | --- |
 | Steady 3D conduction, materials, boundary groups and verification | [Steady conduction on tagged 3D solids](docs/STEADY_CONDUCTION_3D.md) |
 | Transient 3D heat, time integrators and energy diagnostics | [Transient 3D heat](docs/TRANSIENT_HEAT_3D.md) |
+| Conservative heat-source transfer across Cartesian grids | [3D cell-average transfer](docs/FVM_CELL_TRANSFER_3D.md) |
+| Planar optical heating on nonmatching Cartesian grids | [Optical heat source and runnable transient example](docs/CARTESIAN_OPTICAL_HEAT_3D.md#runnable-transient-example) |
 | Imported-mesh transient CLI | [Gmsh transient heat](docs/GMSH_TRANSIENT_HEAT_3D.md) |
 | 2D/3D temporal adaptation | [Adaptive heat 2D](docs/ADAPTIVE_HEAT_2D.md) · [Adaptive heat 3D](docs/ADAPTIVE_HEAT_3D.md) |
 | Electrothermal adaptive stepping and restart | [Adaptive electrothermal integration](docs/ADAPTIVE_TRANSIENT_ELECTROTHERMAL_3D.md) · [Versioned checkpoint](docs/ADAPTIVE_ELECTROTHERMAL_CHECKPOINT_3D.md) |\n| Electrostatics, capacitance and floating conductors | [3D electrostatics](docs/ELECTROSTATICS_3D.md) |
 | 3D mesh refinement and residual indicators | [Tetrahedral refinement](docs/UNIFORM_TETRA_REFINEMENT_3D.md) · [Residual error indicators](docs/RESIDUAL_ERROR_ESTIMATOR_3D.md) |
+| Sparse assembly and duplicate accumulation | [CSR triplet assembly](docs/CSR_TRIPLET_ASSEMBLY.md) |
+| Nonsymmetric linear solves and restart memory | [GMRES workspace](docs/GMRES_WORKSPACE.md) |
 | Conventions and analytical verification | [Numerical conventions](docs/NUMERICAL_CONVENTIONS.md) · [3D spatial error norms](docs/VERIFICATION_3D_ERROR_NORMS.md) |
 
 ## Quick start

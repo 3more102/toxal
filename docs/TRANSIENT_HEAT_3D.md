@@ -177,6 +177,12 @@ but clears those stored vectors; the final `result.temperature` is still
 returned. This avoids an O(number of steps × number of nodes) full-field
 result history, although on-disk VTK frames themselves consume storage.
 
+For time-varying operator keys, `options.release_obsolete_ic0_early = true`
+can lower peak memory by dropping the old IC(0) factor before constructing
+a replacement. Unchanged operator keys keep their factor; the default
+also permits exact factor reuse across different keys. See the
+[measured memory tradeoff and Linux scale probe](verification/thermal-early-factor-release.md).
+
 ```sh
 ./build/nova_transient_heat_3d --vtk-series thermal_case.pvd
 ```
@@ -196,4 +202,12 @@ fields, Dirichlet projection, error propagation and optional history elision.
 
 ## Explicit limits and next milestone
 
-Initial 3D support includes static or prescribed time-varying scalar/tensor conductivity and volumetric capacity, additive time-dependent volumetric sources, Dirichlet constraints/faces, Neumann face fluxes and Robin transfer/ambient functions; fixed-step and experimental fixed-mesh adaptive time integration; conforming straight-sided P1 tetrahedral meshes; and an in-memory C++ API. Dynamic capacity uses conservative enthalpy storage. Temperature-dependent constitutive laws, latent heat, radiation, moving meshes and spatial error-driven tetrahedral refinement remain unsupported. The default result history retains every CG solution vector for API compatibility; optional streaming elides them. Next: spatial error-driven refinement and independent temporal-convergence benchmarks on spatially varying manufactured solutions.
+Initial 3D support includes static or prescribed time-varying scalar/tensor conductivity and volumetric capacity, additive time-dependent volumetric sources, Dirichlet constraints/faces, Neumann face fluxes and Robin transfer/ambient functions; fixed-step and experimental fixed-mesh adaptive time integration; conforming straight-sided P1 tetrahedral meshes; and an in-memory C++ API. Dynamic capacity uses conservative enthalpy storage. Temperature-dependent tensor conductivity and positive enthalpy secants are available through the separate experimental nonlinear Backward Euler API; see the [verified material laws and limits](verification/thermal-m2-reference.md). Latent heat, radiation, moving meshes and spatial error-driven tetrahedral refinement remain unsupported here. The default result history retains every CG solution vector for API compatibility; optional streaming elides them. Next: spatial error-driven refinement and independent temporal-convergence benchmarks on spatially varying manufactured solutions.
+
+## Related example: scheduled finite-volume heating
+
+For prescribed wall pulses and independently timed internal heating on a
+rectangular slab, see the [3D finite-volume tutorial](../verification/experiments/FVM_WALL_HEAT_3D.md#runnable-heating-and-cooling-example).
+It is a separate cell-centered FVM solver rather than the nodal FEM model
+described above. The example exports an energy ledger and final temperature
+profile as CSV.

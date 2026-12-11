@@ -2,6 +2,9 @@
 #include "nova/physics/nonlinear_electrothermal_3d.hpp"
 
 #include <algorithm>
+#include <array>
+#include <iostream>
+#include <numeric>
 #include <cmath>
 #include <limits>
 #include <stdexcept>
@@ -15,8 +18,8 @@ bool x_face(const TetrahedralMesh3D& mesh, const BoundaryFace3D& face, double x)
         [&](std::size_t i) { return mesh.nodes[i].x == x; });
 }
 
-NonlinearElectrothermal3DProblem plate(double left = 0.0, double right = 10.0) {
-    const auto box = make_box_mesh_3d(0, 1, 0, 1, 0, 1, 2, 2, 2);
+NonlinearElectrothermal3DProblem plate(double left = 0.0, double right = 10.0, std::size_t subdivisions = 2) {
+    const auto box = make_box_mesh_3d(0, 1, 0, 1, 0, 1, subdivisions, subdivisions, subdivisions);
     NonlinearElectrothermal3DProblem p;
     p.base.electrical.mesh = box.mesh;
     p.base.thermal.mesh = box.mesh;
@@ -432,4 +435,108 @@ NOVA_TEST(nonlinear_electrothermal_3d_adaptive_matches_fixed_converged_dual_mate
         NOVA_REQUIRE_NEAR(fixed.fields.thermal_solution.values[i],
                           adaptive.fields.thermal_solution.values[i], 1e-6);
     }
+}
+
+NOVA_TEST(nonlinear_electrothermal_3d_analytical_two_way_plate_and_warm_start) {
+    constexpr double voltage = 10.0, sigma0 = 2.0, k0 = 4.0, alpha = 0.06;
+    constexpr double beta = sigma0 / (2.0 * k0);
+    // In a unit plate with no extra heating, integrating constant electric
+    // current and energy yields T(V) and x(V) directly. This oracle invokes
+    // neither FEM nor the nonlinear iteration and does not sample its input.
+    const auto exact_t = [](double v) { return 300.0 + beta * v * (voltage - v); };
+    const auto coordinate_integral = [](double v) {
+        return v + alpha * beta * v * v * (voltage / 2.0 - v / 3.0);
+    };
+    const double exact_power = voltage * sigma0 * coordinate_integral(voltage);
+    std::array<double, 3> v_error{}, t_error{}, p_error{};
+    nova::linalg::SolverOptions inner;
+    inner.relative_tolerance = 1e-13;
+    inner.preconditioner = nova::linalg::PreconditionerType::IncompleteCholesky0;
+    NonlinearElectrothermal3DOptions outer;
+    outer.absolute_tolerance_kelvin = 1e-8;
+    outer.relative_tolerance = 0;
+    for (std::size_t level = 0; level < t_error.size(); ++level) {
+        const std::size_t subdivisions = 4u << level;
+        auto p = plate(0, voltage, subdivisions);
+        p.conductivity_scale = [](double t) { return 1.0 + alpha * (t - 300.0); };
+        p.thermal_conductivity_scale = p.conductivity_scale;
+        auto r = solve_nonlinear_electrothermal_3d(p, outer, inner, inner);
+        NOVA_REQUIRE(r.converged);
+        NOVA_REQUIRE(r.max_fixed_point_residual_kelvin <= outer.absolute_tolerance_kelvin);
+        NOVA_REQUIRE_NEAR(r.fields.thermal_balance.signed_balance_defect, 0.0, 1e-8);
+        NOVA_REQUIRE_NEAR(r.fields.thermal_balance.constraint_outward_heat,
+                          r.fields.total_joule_power_watts, 1e-8);
+        const auto& nodes = p.base.electrical.mesh.nodes;
+        for (std::size_t i = 0; i < nodes.size(); ++i) {
+            const double target = nodes[i].x * coordinate_integral(voltage);
+            double lo = 0.0, hi = voltage;
+            for (unsigned step = 0; step < 54; ++step) {
+                const double v = std::midpoint(lo, hi);
+                if (coordinate_integral(v) < target) lo = v; else hi = v;
+            }
+            const double v = std::midpoint(lo, hi);
+            v_error[level] = std::max(v_error[level],
+                std::abs(r.fields.electrical_solution.values[i] - v));
+            t_error[level] = std::max(t_error[level],
+                std::abs(r.fields.thermal_solution.values[i] - exact_t(v)));
+        }
+        p_error[level] = std::abs(r.fields.total_joule_power_watts - exact_power);
+        std::cout << "dual_plate,n=" << subdivisions << ",nodes=" << nodes.size()
+                  << ",voltage_error_V=" << v_error[level]
+                  << ",temperature_error_K=" << t_error[level]
+                  << ",power_error_W=" << p_error[level]
+                  << ",balance_W=" << r.fields.thermal_balance.signed_balance_defect
+                  << ",cold_picard_iterations=" << r.iterations << '\n';
+        if (level == 1) {
+            auto previous = plate(0, 9.9, subdivisions);
+            previous.conductivity_scale = p.conductivity_scale;
+            previous.thermal_conductivity_scale = p.thermal_conductivity_scale;
+            const auto low = solve_nonlinear_electrothermal_3d(previous, outer, inner, inner);
+            NOVA_REQUIRE(low.converged);
+            p.initial_nodal_temperature_kelvin = low.fields.thermal_solution.values;
+            const auto warm = solve_nonlinear_electrothermal_3d(p, outer, inner, inner);
+            NOVA_REQUIRE(warm.converged);
+            NOVA_REQUIRE(warm.iterations < r.iterations);
+            NOVA_REQUIRE(warm.max_fixed_point_residual_kelvin <= outer.absolute_tolerance_kelvin);
+            NOVA_REQUIRE(p.initial_nodal_temperature_kelvin == low.fields.thermal_solution.values);
+            NOVA_REQUIRE_NEAR(warm.fields.total_joule_power_watts,
+                              r.fields.total_joule_power_watts, 1e-6);
+            for (std::size_t i = 0; i < nodes.size(); ++i) {
+                NOVA_REQUIRE_NEAR(warm.fields.thermal_solution.values[i],
+                                  r.fields.thermal_solution.values[i], 5e-8);
+            }
+            std::cout << "dual_plate,warm_picard_iterations=" << warm.iterations << '\n';
+        }
+    }
+    for (std::size_t level = 1; level < t_error.size(); ++level) {
+        NOVA_REQUIRE(t_error[level] < t_error[level - 1] / 2.7);
+        NOVA_REQUIRE(v_error[level] < v_error[level - 1] / 2.7);
+        NOVA_REQUIRE(p_error[level] < p_error[level - 1] / 2.7);
+    }
+    NOVA_REQUIRE(t_error.back() < 0.1);
+    NOVA_REQUIRE(v_error.back() < 0.1);
+    NOVA_REQUIRE(p_error.back() < 0.5);
+}
+
+NOVA_TEST(nonlinear_electrothermal_3d_initial_nodal_field_contract) {
+    auto p = plate();
+    NonlinearElectrothermal3DOptions controls;
+    controls.max_iterations = 1;
+    const auto original = solve_nonlinear_electrothermal_3d(p, controls);
+    NOVA_REQUIRE(!original.converged);
+    p.initial_nodal_temperature_kelvin = original.last_temperature_iterate;
+    p.initial_temperature_kelvin = std::numeric_limits<double>::quiet_NaN();
+    const auto explicit_field = solve_nonlinear_electrothermal_3d(p, controls);
+    NOVA_REQUIRE(!explicit_field.converged);
+    NOVA_REQUIRE(explicit_field.last_temperature_iterate == p.initial_nodal_temperature_kelvin);
+    NOVA_REQUIRE(explicit_field.fields.thermal_solution.values == original.fields.thermal_solution.values);
+    auto& guess = p.initial_nodal_temperature_kelvin;
+    guess.pop_back();
+    NOVA_REQUIRE(rejects([&] { (void)solve_nonlinear_electrothermal_3d(p); }));
+    guess.push_back(0.0);
+    NOVA_REQUIRE(rejects([&] { (void)solve_nonlinear_electrothermal_3d(p); }));
+    guess.back() = std::numeric_limits<double>::infinity();
+    NOVA_REQUIRE(rejects([&] { (void)solve_nonlinear_electrothermal_3d(p); }));
+    guess.back() = std::numeric_limits<double>::quiet_NaN();
+    NOVA_REQUIRE(rejects([&] { (void)solve_nonlinear_electrothermal_3d(p); }));
 }

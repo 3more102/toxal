@@ -1,0 +1,24 @@
+--- a/ic0_factor_kernel.hpp
++++ b/ic0_factor_kernel.hpp
+@@ -139,6 +139,7 @@
+-    // Scatter each known component into the preceding rows for L^T.
+-    for (std::size_t i = diagonal.size(); i-- > 0;) {
+-        // All scatter destinations are strictly earlier columns, so this solved
+-        // component remains invariant for the entire row.
+-        const double solved = result[i] / diagonal[i];
+-        result[i] = solved;
++    for (std::size_t i=diagonal.size();i-- >0;) {
++        // A scatter destination is always strictly earlier. Infinity or NaN
++        // cannot become finite under FMA with the other two operands finite.
++        // Check that accumulated value before it could feed another row.
++        if (!std::isfinite(result[i])) throw std::overflow_error("IC(0) backward update overflow.");
++        const double solved=result[i]/diagonal[i];
++        result[i]=solved;
+@@ -146,4 +147,3 @@
+-        for (auto p = row_offsets[i]; p < row_offsets[i+1]; ++p) {
+-            auto& value = result[columns[p]];
+-            value = std::fma(-lower[p], solved, value);
+-            if (!std::isfinite(value)) throw std::overflow_error("IC(0) backward update overflow.");
++        for (auto j=row_offsets[i];j<row_offsets[i+1];++j) {
++            auto& value=result[columns[j]];
++            value=std::fma(-lower[j],solved,value);

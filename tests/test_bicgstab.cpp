@@ -210,3 +210,75 @@ NOVA_TEST(bicgstab_rejects_unrepresentable_initial_residual_norm) {
     }
     NOVA_REQUIRE(threw);
 }
+
+NOVA_TEST(bicgstab_reports_explicit_residual_at_iteration_cap) {
+    using namespace nova::linalg;
+    const auto matrix = CsrMatrix::from_triplets(2, 2, {
+        {0, 0, 4.0}, {0, 1, 1.0}, {1, 0, -2.0}, {1, 1, 3.0}
+    });
+    // The small Krylov correction is rounded when added to this large guess.
+    constexpr double scale = 0x1p50;
+    const std::vector<double> guess{scale, scale};
+    const std::vector<double> rhs{5.0 * scale + 1.0, scale + 1.0};
+    const SolverOptions options{1, 0.0, 0.125};
+    const auto result = solve_bicgstab(matrix, rhs, options, guess);
+
+    NOVA_REQUIRE(!result.converged);
+    NOVA_REQUIRE(result.iterations == 1);
+    NOVA_REQUIRE(result.message.find("maximum iteration") != std::string::npos);
+    const auto ax = matrix.multiply(result.solution);
+    const double physical_norm = std::hypot(rhs[0] - ax[0], rhs[1] - ax[1]);
+    NOVA_REQUIRE_NEAR(physical_norm, 1.0, 0.0);
+    NOVA_REQUIRE_NEAR(result.residual_norm, physical_norm, 0.0);
+}
+
+NOVA_TEST(bicgstab_accepts_true_convergence_at_iteration_cap) {
+    using namespace nova::linalg;
+    const auto matrix = CsrMatrix::from_triplets(2, 2, {
+        {0, 0, 4.0}, {0, 1, 1.0}, {1, 0, -2.0}, {1, 1, 3.0}
+    });
+    constexpr double scale = 0x1p50;
+    const std::vector<double> guess{scale, scale};
+    // Expands independently from the exactly representable solution
+    // (scale + 0.5, scale + 1.0).
+    const std::vector<double> rhs{5.0 * scale + 3.0, scale + 2.0};
+    const SolverOptions options{1, 0.0, 0.125};
+    const auto result = solve_bicgstab(matrix, rhs, options, guess);
+
+    NOVA_REQUIRE(result.iterations == 1);
+    NOVA_REQUIRE(result.converged);
+    NOVA_REQUIRE_NEAR(result.solution[0], scale + 0.5, 0.0);
+    NOVA_REQUIRE_NEAR(result.solution[1], scale + 1.0, 0.0);
+    NOVA_REQUIRE_NEAR(result.residual_norm, 0.0, 0.0);
+}
+
+NOVA_TEST(bicgstab_reports_physical_residual_after_recurrence_breakdown) {
+    using namespace nova::linalg;
+    const auto matrix = CsrMatrix::from_triplets(3, 3, {
+        {0, 0, -4.0}, {0, 1, -1.0}, {0, 2, -3.0},
+        {1, 0, 3.0}, {1, 1, -1.0},
+        {2, 1, -2.0}, {2, 2, -2.0}
+    });
+    constexpr double k = 0x1p50;
+    const std::vector<double> guess(3, k);
+    const std::vector<double> rhs{-8.0 * k - 4.0, 2.0 * k + 5.0, -4.0 * k - 1.0};
+    const auto result = solve_bicgstab(matrix, rhs, SolverOptions{30, 0.0, 0.01}, guess);
+    NOVA_REQUIRE(!result.converged);
+    NOVA_REQUIRE(result.iterations == 4);
+    NOVA_REQUIRE(result.message.find("breakdown: rho") != std::string::npos);
+    NOVA_REQUIRE((result.solution == std::vector<double>{k + 4.0, k + 6.25, k - 6.0}));
+    // The rounded physical row products for this returned field leave
+    // residual (0, -1, -1). The recursive estimate is only 0.9.
+    NOVA_REQUIRE_NEAR(result.residual_norm, std::sqrt(2.0), 1.0e-15);
+}
+
+NOVA_TEST(bicgstab_reports_infinite_residual_for_unrepresentable_iterate) {
+    using namespace nova::linalg;
+    const auto matrix = CsrMatrix::from_triplets(1, 1, {{0, 0, 0x1p-1000}});
+    const std::vector<double> rhs{0x1p1000};
+    const auto result = solve_bicgstab(matrix, rhs, SolverOptions{1, 1.0e-12, 0.0});
+    NOVA_REQUIRE(!result.converged);
+    NOVA_REQUIRE(result.iterations == 1);
+    NOVA_REQUIRE(result.message.find("non-finite") != std::string::npos);
+    NOVA_REQUIRE(result.residual_norm == std::numeric_limits<double>::infinity());
+}

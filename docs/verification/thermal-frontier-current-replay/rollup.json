@@ -1,0 +1,23 @@
+{
+  "passed": {
+    "full": 0,
+    "half-hour": 0
+  },
+  "runs": [
+    {
+      "directory": "evidence",
+      "mode": "frontier-replay",
+      "profile": "frontier",
+      "planned_steps": 2,
+      "started": "2026-12-11T06:03:27+00:00",
+      "cap_mib": 6500,
+      "state": "diagnostic_only",
+      "fields": 3,
+      "accepted_steps": 2,
+      "solver_seconds": 194.874196712,
+      "returned": true,
+      "peak_rss_kib": 5284732,
+      "peak_virtual_kib": 5409740
+    }
+  ]
+}

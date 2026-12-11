@@ -1,0 +1,4 @@
+1: [PASS] bicgstab_reports_explicit_residual_at_iteration_cap
+1: [PASS] bicgstab_accepts_true_convergence_at_iteration_cap
+1: [PASS] nonlinear_electrothermal_3d_history_on_iteration_cap_and_invalid_damping
+1: Executed 547 tests; 0 failed.

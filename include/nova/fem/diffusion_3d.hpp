@@ -6,6 +6,7 @@
 
 #include <cstddef>
 #include <functional>
+#include <span>
 #include <vector>
 
 namespace nova::fem {
@@ -76,5 +77,12 @@ struct ScalarDiffusion3DResult {
     const ScalarDiffusion3DProblem& problem,
     const linalg::SolverOptions& solver_options = {}
 );
+
+// Steady P1 solve with additional preassembled signed source loads (W) in
+// mesh-node order, including constrained nodes. An empty span means no load.
+// Existing cell/spatial sources and boundary loads remain additive.
+[[nodiscard]] ScalarDiffusion3DResult solve_scalar_diffusion_3d_with_assembled_load(
+    const ScalarDiffusion3DProblem& problem, std::span<const double> assembled_source_W,
+    const linalg::SolverOptions& solver_options = {});
 
 } // namespace nova::fem

@@ -1,0 +1,6 @@
+Linux x86_64
+g++ (Debian 14.2.0-19) 14.2.0
+model name	: INTEL(R) XEON(R) PLATINUM 8573C
+GCC Release, process affinity CPU 8, 768 MiB RLIMIT_AS
+Each process runs aligned, rotated, and frozen-conductivity cases; each case integrates two accepted 0.25 s steps.
+Linux wait4 ru_maxrss (KiB), elapsed wall clock on a shared host; no other solver builds/tests launched by this batch during timing.

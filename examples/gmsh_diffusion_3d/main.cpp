@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <charconv>
+#include <chrono>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
@@ -35,7 +36,7 @@ constexpr const char* usage =
     "       [--convection face-tag-or-name h T_ambient] [--source Q]\n"
     "       [--heat-source volume-tag-or-name Q] ... [--vtk result.vtk]\n"
     "       [--flux-report] [--balance-report] [--jump-report] [--quality-report]\n"
-    "       [--min-mean-ratio q]\n"
+    "       [--min-mean-ratio q] [--phase-timings]\n"
     "   or: nova_gmsh_diffusion_3d mesh.msh --check-mesh [--min-mean-ratio q]";
 
 template<class T>
@@ -83,6 +84,7 @@ struct Settings {
     std::optional<fs::path> vtk;
     bool unit_example{};
     bool flux_report{};
+    bool phase_timings{};
     bool balance_report{};
     bool jump_report{};
     bool quality_report{};
@@ -145,6 +147,9 @@ Settings read_settings(int argc, char** argv,
         } else if (option == "--jump-report") {
             if (settings.jump_report) throw std::invalid_argument("Duplicate --jump-report.");
             settings.jump_report = true;
+        } else if (option == "--phase-timings") {
+            if (settings.phase_timings) throw std::invalid_argument("Duplicate --phase-timings.");
+            settings.phase_timings = true;
         } else if (option == "--balance-report") {
             if (settings.balance_report) throw std::invalid_argument("Duplicate --balance-report.");
             settings.balance_report = true;
@@ -306,9 +311,12 @@ void export_result(const fs::path& target, const ScalarDiffusion3DProblem& probl
 int main(int argc, char** argv) {
     try {
         if (argc < 3) throw std::invalid_argument(usage);
+        using Clock = std::chrono::steady_clock;
+        const auto phase_start = Clock::now();
         std::ifstream input(argv[1]);
         if (!input) throw std::runtime_error("Cannot open Gmsh input: " + std::string(argv[1]));
         auto imported = nova::io::read_gmsh_tetrahedra(input);
+        const auto mesh_ready = Clock::now();
         const auto settings = read_settings(argc, argv, imported);
         if (settings.vtk && fs::exists(*settings.vtk) && fs::equivalent(*settings.vtk, argv[1])) {
             throw std::invalid_argument("VTK output would overwrite the input mesh.");
@@ -346,7 +354,9 @@ int main(int argc, char** argv) {
         options.preconditioner = nova::linalg::PreconditionerType::Jacobi;
         options.relative_tolerance = settings.unit_example ? 1e-11 : 1e-12;
         if (!settings.unit_example) options.absolute_tolerance = 0.0;
+        const auto solve_start = Clock::now();
         const auto result = solve_scalar_diffusion_3d(problem, options);
+        const auto solve_end = Clock::now();
         if (!result.linear_solver.converged) throw std::runtime_error(result.linear_solver.message);
         if (settings.vtk) export_result(
             *settings.vtk, problem, result.values, imported.volume_physical_tags,
@@ -406,6 +416,15 @@ int main(int argc, char** argv) {
                   << "CG iterations: " << result.linear_solver.iterations << '\n'
                   << "True residual: " << result.linear_solver.residual_norm << '\n'
                   << "Scalar range: " << *lo << " to " << *hi << '\n';
+        if (settings.phase_timings) {
+            const auto elapsed = [](auto first, auto last) {
+                return std::chrono::duration<double>(last - first).count();
+            };
+            std::cout << "Timing mesh import [s]: " << elapsed(phase_start, mesh_ready) << '\n'
+                      << "Timing problem binding [s]: " << elapsed(mesh_ready, solve_start) << '\n'
+                      << "Timing assembly and solve [s]: " << elapsed(solve_start, solve_end) << '\n'
+                      << "Timing diagnostics [s]: " << elapsed(solve_end, Clock::now()) << '\n';
+        }
         return 0;
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';

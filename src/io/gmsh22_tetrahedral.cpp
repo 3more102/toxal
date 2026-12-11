@@ -1,4 +1,4 @@
-#include "nova/io/gmsh22_tetrahedral.hpp"
+#include "gmsh22_tetrahedral_internal.hpp"
 
 #include <algorithm>
 #include <array>
@@ -14,6 +14,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -22,14 +23,17 @@ namespace {
 
 using FaceKey = std::array<std::size_t, 3>;
 
-[[nodiscard]] std::string line_or_throw(std::istream& input) {
-    std::string line;
+void read_line(std::istream& input, std::string& line) {
     if (!std::getline(input, line)) {
         throw std::invalid_argument("Unexpected end of Gmsh MSH 2.2 file.");
     }
     if (!line.empty() && line.back() == '\r') {
         line.pop_back();
     }
+}
+[[nodiscard]] std::string line_or_throw(std::istream& input) {
+    std::string line;
+    read_line(input, line);
     return line;
 }
 
@@ -41,18 +45,21 @@ void expect_line(std::istream& input, const char* expected) {
     }
 }
 
-[[nodiscard]] std::vector<std::string> words(const std::string& line) {
-    std::istringstream stream(line);
-    stream.imbue(std::locale::classic());
-    std::vector<std::string> result;
-    std::string word;
-    while (stream >> word) {
-        result.push_back(std::move(word));
+// Match classic-locale ASCII whitespace without streams, token copies
+// or a fresh allocation for every mesh row. Views are local to one row.
+void words(std::string_view line, std::vector<std::string_view>& result) {
+    constexpr std::string_view whitespace = " \t\r\n\f\v";
+    result.clear();
+    auto start = line.find_first_not_of(whitespace);
+    while (start != std::string_view::npos) {
+        const auto end = line.find_first_of(whitespace, start);
+        result.push_back(line.substr(start, end == std::string_view::npos ? end : end - start));
+        if (end == std::string_view::npos) break;
+        start = line.find_first_not_of(whitespace, end);
     }
-    return result;
 }
 
-[[nodiscard]] std::uint64_t positive_integer(const std::string& token) {
+[[nodiscard]] std::uint64_t positive_integer(const std::string_view token) {
     std::uint64_t result{};
     const auto converted = std::from_chars(
         token.data(), token.data() + token.size(), result
@@ -64,7 +71,7 @@ void expect_line(std::istream& input, const char* expected) {
     return result;
 }
 
-[[nodiscard]] std::size_t count_integer(const std::string& token) {
+[[nodiscard]] std::size_t count_integer(const std::string_view token) {
     std::uint64_t result{};
     const auto converted = std::from_chars(
         token.data(), token.data() + token.size(), result
@@ -77,7 +84,7 @@ void expect_line(std::istream& input, const char* expected) {
     return static_cast<std::size_t>(result);
 }
 
-[[nodiscard]] int signed_tag(const std::string& token) {
+[[nodiscard]] int signed_tag(const std::string_view token) {
     int result{};
     const auto converted = std::from_chars(
         token.data(), token.data() + token.size(), result
@@ -89,19 +96,35 @@ void expect_line(std::istream& input, const char* expected) {
     return result;
 }
 
-[[nodiscard]] double finite_coordinate(const std::string& token) {
-    std::istringstream stream(token);
-    stream.imbue(std::locale::classic());
-    double result{};
-    stream >> std::noskipws >> result;
-    if (!stream || !stream.eof() || !std::isfinite(result)) {
-        throw std::invalid_argument("Invalid Gmsh node coordinate.");
+[[nodiscard]] double finite_coordinate(const std::string_view token) {
+    auto digits = token;
+    if (digits.starts_with('+')) {
+        digits.remove_prefix(1);
+        if (digits.empty() || digits.starts_with('-') || digits.starts_with('+')) {
+            throw std::invalid_argument("Invalid Gmsh node coordinate.");
+        }
     }
-    return result;
+    double result{};
+    const auto end = digits.data() + digits.size();
+    const auto converted = std::from_chars(digits.data(), end, result, std::chars_format::general);
+    if (converted.ec == std::errc{} && converted.ptr == end && std::isfinite(result)) {
+        return result;
+    }
+    // The classic stream rounded very small decimals to signed zero.
+    // from_chars reports out_of_range; preserve the old behavior there.
+    if (converted.ec == std::errc::result_out_of_range && converted.ptr == end) {
+        std::istringstream stream{std::string(token)};
+        stream.imbue(std::locale::classic());
+        stream >> std::noskipws >> result;
+        if (stream && stream.eof() && std::isfinite(result)) return result;
+    }
+    throw std::invalid_argument("Invalid Gmsh node coordinate.");
 }
 
 [[nodiscard]] std::size_t single_count(std::istream& input) {
-    const auto data = words(line_or_throw(input));
+    const auto line = line_or_throw(input);
+    std::vector<std::string_view> data;
+    words(line, data);
     if (data.size() != 1U) {
         throw std::invalid_argument("Invalid Gmsh section count.");
     }
@@ -117,7 +140,14 @@ void expect_line(std::istream& input, const char* expected) {
 
 GmshTetrahedralMesh3D read_gmsh22_tetrahedra(std::istream& input) {
     expect_line(input, "$MeshFormat");
-    const auto format = words(line_or_throw(input));
+    return detail::read_gmsh22_after_format_line(input, line_or_throw(input));
+}
+
+GmshTetrahedralMesh3D detail::read_gmsh22_after_format_line(
+    std::istream& input, std::string_view format_line
+) {
+    std::vector<std::string_view> format;
+    words(format_line, format);
     if (format.size() != 3U || format[0] != "2.2" ||
         format[1] != "0" || format[2] != "8") {
         throw std::invalid_argument("Only ASCII Gmsh MSH 2.2 with 8-byte doubles is supported.");
@@ -165,8 +195,12 @@ GmshTetrahedralMesh3D read_gmsh22_tetrahedra(std::istream& input) {
 
     std::map<std::uint64_t, std::size_t> ids;
     const std::size_t node_count = single_count(input);
+    std::string row;
+    std::vector<std::string_view> data;
+    data.reserve(12);
     for (std::size_t i = 0; i < node_count; ++i) {
-        const auto data = words(line_or_throw(input));
+        read_line(input, row);
+        words(row, data);
         if (data.size() != 4U) {
             throw std::invalid_argument("Gmsh node record must contain ID and three coordinates.");
         }
@@ -187,7 +221,8 @@ GmshTetrahedralMesh3D read_gmsh22_tetrahedra(std::istream& input) {
     std::set<std::uint64_t> element_ids;
     std::map<FaceKey, int> boundary_tags;
     for (std::size_t i = 0; i < element_count; ++i) {
-        const auto data = words(line_or_throw(input));
+        read_line(input, row);
+        words(row, data);
         if (data.size() < 3U) {
             throw std::invalid_argument("Incomplete Gmsh element record.");
         }
@@ -253,6 +288,9 @@ GmshTetrahedralMesh3D read_gmsh22_tetrahedra(std::istream& input) {
         }
     }
 
+    if (input.bad()) {
+        throw std::invalid_argument("Could not read Gmsh mesh stream.");
+    }
     // Extraction validates the complete tetrahedral topology in the same pass.
     result.exterior_faces = fem::extract_boundary_faces_3d(result.mesh);
     result.exterior_physical_tags.reserve(result.exterior_faces.size());

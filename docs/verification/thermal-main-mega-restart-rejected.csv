@@ -1,0 +1,6 @@
+case,trace_created,message
+truncated,False,Invalid 3D thermal checkpoint: expected end
+trailing,False,3D thermal checkpoint has trailing data.
+nonfinite,False,Non-finite 3D thermal checkpoint temperature
+geometry,False,3D thermal checkpoint mesh coordinates mismatch.
+connectivity,False,3D thermal checkpoint mesh connectivity mismatch.

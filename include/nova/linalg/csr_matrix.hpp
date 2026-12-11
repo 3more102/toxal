@@ -6,6 +6,14 @@
 
 namespace nova::linalg {
 
+namespace detail {
+class StreamingCsrBuilder;
+class OrderedCsrBuilder;
+class CsrDirichletProjection;
+class CsrCombinationWalker;
+class CsrWorkspaceAccess;
+}
+
 struct Triplet {
     std::size_t row{};
     std::size_t column{};
@@ -14,6 +22,8 @@ struct Triplet {
 
 class CsrMatrix {
 public:
+    // Canonical columns, with duplicate contributions accumulated in input
+    // order. Apply the drop tolerance only after the complete sum.
     [[nodiscard]] static CsrMatrix from_triplets(
         std::size_t rows,
         std::size_t columns,
@@ -36,6 +46,9 @@ public:
         std::span<const double> vector
     ) const;
 
+    // Identical numeric policy to multiply(), without evaluating other rows.
+    [[nodiscard]] double multiply_row(std::size_t row, std::span<const double> vector) const;
+
     [[nodiscard]] double at(std::size_t row, std::size_t column) const;
     [[nodiscard]] std::vector<double> diagonal() const;
 
@@ -56,6 +69,16 @@ public:
     }
 
 private:
+    friend class detail::StreamingCsrBuilder;
+    friend class detail::OrderedCsrBuilder;
+    friend class detail::CsrDirichletProjection;
+    friend class detail::CsrCombinationWalker;
+    friend class detail::CsrWorkspaceAccess;
+
+    void multiply_rows_unchecked(
+        std::size_t first_row, std::span<const double> vector,
+        std::span<double> result) const;
+
     std::size_t rows_{};
     std::size_t columns_{};
     std::vector<std::size_t> row_offsets_;

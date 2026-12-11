@@ -225,3 +225,96 @@ NOVA_TEST(gmres_bounds_workspace_by_matrix_dimension) {
     NOVA_REQUIRE_NEAR(result.solution[2], -1.0, 1e-12);
     NOVA_REQUIRE(result.residual_norm < 1e-11);
 }
+
+NOVA_TEST(gmres_recycled_workspace_preserves_short_final_cycle_residual) {
+    using namespace nova::linalg;
+    const auto matrix=make_nonsymmetric_matrix();
+    const std::vector<double> rhs{6.0,3.0,0.0};
+    const std::vector<double> guess{0.5,-0.5,0.25};
+    for (const auto pc : {PreconditionerType::None,PreconditionerType::Jacobi}) {
+        GmresOptions opts{{3,1e-13,0.0,pc},2};
+        const auto result=solve_gmres(matrix,rhs,opts,guess);
+        NOVA_REQUIRE(!result.converged && result.iterations==3);
+        const auto& x=result.solution;
+        const auto ref=std::hypot(6-(4*x[0]+x[1]),3-(-2*x[0]+3*x[1]+x[2]),x[1]+2*x[2]);
+        NOVA_REQUIRE_NEAR(result.residual_norm,ref,1e-14);
+        NOVA_REQUIRE(ref>1e-8);
+        opts.solver.max_iterations=50;
+        const auto converged=solve_gmres(matrix,rhs,opts,guess);
+        NOVA_REQUIRE(converged.converged && converged.iterations>3);
+        NOVA_REQUIRE_NEAR(converged.solution[0],1.0,1e-11);
+        NOVA_REQUIRE_NEAR(converged.solution[1],2.0,1e-11);
+        NOVA_REQUIRE_NEAR(converged.solution[2],-1.0,1e-11);
+    }
+}
+
+NOVA_TEST(gmres_stops_on_the_first_needed_direction_with_a_large_restart_limit) {
+    using namespace nova::linalg;
+    constexpr std::size_t n=256;
+    std::vector<Triplet> entries;
+    std::vector<double> rhs(n,0.);
+    for (std::size_t i=0;i<n;++i) {
+        const auto scale=i%2==0?2.:4.;
+        entries.push_back({i,i,scale});
+        if (i+1<n) entries.push_back({i,i+1,.5});
+    }
+    const auto matrix=CsrMatrix::from_triplets(n,n,entries);
+    // Select a single first basis direction equal to an eigenvector (e_0).
+    rhs[0]=2.;
+    for (const auto pc : {PreconditionerType::None,PreconditionerType::Jacobi}) {
+        const auto r=solve_gmres(matrix,rhs,GmresOptions{{300,1e-13,0.,pc},n});
+        NOVA_REQUIRE(r.converged && r.iterations==1);
+        NOVA_REQUIRE_NEAR(r.residual_norm,0.,0.);
+        NOVA_REQUIRE_NEAR(r.solution[0],1.,0.);
+        for (std::size_t i=1;i<n;++i) NOVA_REQUIRE_NEAR(r.solution[i],0.,0.);
+    }
+}
+
+NOVA_TEST(gmres_does_not_report_stale_residual_after_unrepresentable_iterate) {
+    using namespace nova::linalg;
+    const auto matrix = CsrMatrix::from_triplets(1, 1, {{0, 0, 0.5}});
+    GmresOptions options;
+    options.restart = 1;
+    options.solver.relative_tolerance = 1e-12;
+    options.solver.absolute_tolerance = 0.;
+    options.solver.preconditioner = PreconditionerType::Jacobi;
+
+    // Right Jacobi makes the one-dimensional operator A M^-1 equal to 1.
+    // The least-squares coefficient is finite, but M^-1 then doubles it.
+    const auto failed = solve_gmres(matrix, std::vector<double>{1e308}, options);
+    NOVA_REQUIRE(!failed.converged && failed.iterations == 1);
+    NOVA_REQUIRE(failed.initial_residual_norm == 1e308);
+    NOVA_REQUIRE(!std::isfinite(failed.solution[0]));
+    NOVA_REQUIRE(failed.residual_norm == std::numeric_limits<double>::infinity());
+    NOVA_REQUIRE(failed.message.find("solution became non-finite") != std::string::npos);
+
+    const auto healthy = solve_gmres(matrix, std::vector<double>{4e307}, options);
+    NOVA_REQUIRE(healthy.converged && healthy.iterations == 1);
+    NOVA_REQUIRE(healthy.solution[0] == 8e307 && healthy.residual_norm == 0.);
+
+    // Before any iterate is published, the no-Jacobi solve instead overflows
+    // its least-squares coefficient. The old iterate and its norm are valid.
+    options.solver.preconditioner = PreconditionerType::None;
+    const auto before_update = solve_gmres(matrix, std::vector<double>{1e308}, options);
+    NOVA_REQUIRE(!before_update.converged && before_update.iterations == 1);
+    NOVA_REQUIRE(before_update.solution[0] == 0. && before_update.residual_norm == 1e308);
+    NOVA_REQUIRE(before_update.message.find("least-squares coefficient") != std::string::npos);
+}
+
+NOVA_TEST(gmres_reports_overflow_in_true_residual_for_finite_iterate) {
+    using namespace nova::linalg;
+    // The rounded quotient is finite, but multiplying that quotient by the
+    // scalar again rounds above DBL_MAX. The norm must not stay at DBL_MAX.
+    const auto matrix = CsrMatrix::from_triplets(1, 1, {{0, 0, 1.0 + 1.0/512.0}});
+    const double limit = std::numeric_limits<double>::max();
+    const auto r = solve_gmres(
+        matrix, std::vector<double>{limit},
+        GmresOptions{{10, 1e-12, 0., PreconditionerType::None}, 1}
+    );
+    NOVA_REQUIRE(!r.converged && r.iterations == 1);
+    NOVA_REQUIRE(std::isfinite(r.solution[0]));
+    NOVA_REQUIRE(std::isinf(matrix.multiply(r.solution)[0]));
+    NOVA_REQUIRE(r.initial_residual_norm == limit);
+    NOVA_REQUIRE(r.residual_norm == std::numeric_limits<double>::infinity());
+    NOVA_REQUIRE(r.message.find("recomputed true residual became non-finite") != std::string::npos);
+}

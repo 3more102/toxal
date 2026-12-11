@@ -47,6 +47,19 @@ ScalarDiffusion3DResult solve_scalar_diffusion_3d(
     const ScalarDiffusion3DProblem& problem,
     const linalg::SolverOptions& solver_options
 ) {
+    return solve_scalar_diffusion_3d_with_assembled_load(problem, {}, solver_options);
+}
+
+ScalarDiffusion3DResult solve_scalar_diffusion_3d_with_assembled_load(
+    const ScalarDiffusion3DProblem& problem, std::span<const double> assembled_source_W,
+    const linalg::SolverOptions& solver_options
+) {
+    if (!assembled_source_W.empty() &&
+        (assembled_source_W.size() != problem.mesh.nodes.size() ||
+         !std::all_of(assembled_source_W.begin(), assembled_source_W.end(),
+             [](double value) { return std::isfinite(value); }))) {
+        throw std::invalid_argument("Assembled 3D source needs one finite load per node.");
+    }
     detail::ExteriorFaceAssignments3D exterior(problem.mesh);
     const std::size_t node_count = problem.mesh.nodes.size();
     detail::DiffusionNullspace nullspace(node_count, problem.mesh.elements.size(),
@@ -139,6 +152,8 @@ ScalarDiffusion3DResult solve_scalar_diffusion_3d(
     );
 
     std::vector<double> rhs(node_count, 0.0);
+    if (!assembled_source_W.empty())
+        std::copy(assembled_source_W.begin(), assembled_source_W.end(), rhs.begin());
 
     for (std::size_t element = 0;
          element < problem.mesh.elements.size();

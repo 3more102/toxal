@@ -1,0 +1,18 @@
+{
+  "coordinate_tolerance_m": 2e-12,
+  "fixture": "Toxal-M4-transient-fixed-wall-P1-v1",
+  "max_heat_error_j": 0.5116096161838186,
+  "max_step_closure_j": 4.1100456371623295e-13,
+  "max_temperature_error_k": 0.37457748477686437,
+  "max_wall_error_j": 0.5116096161825254,
+  "mesh_match": true,
+  "nodes": 729,
+  "normalized_temperature_error": 0.007491549695537288,
+  "p1_heat_content_j": 802.2118865292265,
+  "reference_free_nodes": 567,
+  "result_packet_verified": true,
+  "runtime_verified": false,
+  "source_j": 100.0,
+  "tetrahedra": 3072,
+  "wall_in_j": -47.78811347077222
+}

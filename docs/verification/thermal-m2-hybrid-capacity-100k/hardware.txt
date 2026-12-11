@@ -1,0 +1,4 @@
+Linux-6.18.64-x86_64-with-glibc2.41
+INTEL(R) XEON(R) PLATINUM 8573C; CPU 8 only
+c++ (Debian 14.2.0-19) 14.2.0, Linux Release
+Child RLIMIT_AS: 805306368 bytes; SIGALRM 300 s per process

@@ -1,0 +1,5 @@
+materials,variant,frames,quadrature_samples,trace_bytes,trace_sha256,reason
+static,previous,0,18874368,0,e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855,Transient 3D source must be finite.
+static,candidate,0,18874368,0,e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855,Transient 3D source must be finite.
+dynamic,previous,2,18874368,13046592,1f2e493c5f512da5a2aff8b228adc6fbd5fba8d2294badd8bad5a3c652035966,Scalar 3D conductivity must be finite and positive.
+dynamic,candidate,2,18874368,13046592,1f2e493c5f512da5a2aff8b228adc6fbd5fba8d2294badd8bad5a3c652035966,Scalar 3D conductivity must be finite and positive.

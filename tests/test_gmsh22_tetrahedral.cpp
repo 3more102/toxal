@@ -1,10 +1,13 @@
 #include "test_framework.hpp"
 
 #include "nova/io/gmsh22_tetrahedral.hpp"
+#include "nova/io/gmsh_tetrahedral.hpp"
 #include "nova/fem/diffusion_3d.hpp"
 
 #include <algorithm>
 #include <array>
+#include <cmath>
+#include <streambuf>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -204,4 +207,49 @@ NOVA_TEST(gmsh22_import_rejects_ambiguous_or_corrupt_physical_names) {
     reject(replaced(sample_mesh(), "2 7 \"wall\"", "2 7 \"wall"));
     reject(replaced(sample_mesh(), "2 7 \"wall\"", "2 7 \"wall\" garbage"));
     reject(replaced(sample_mesh(), "2 7 \"wall\"", "2 nope \"wall\""));
+}
+
+NOVA_TEST(gmsh22_streams_ascii_rows_without_changing_coordinate_semantics) {
+    auto content = replaced(sample_mesh(), "90 0 0 1",
+                            "90\t+0.0  \v-1e-999\f+1.");
+    std::string crlf;
+    for (const auto c : content) {
+        if (c == '\n') crlf.push_back('\r');
+        crlf.push_back(c);
+    }
+    const auto original = parse(crlf);
+    struct NonseekableBuffer final : std::streambuf {
+        explicit NonseekableBuffer(std::string& text) {
+            setg(text.data(), text.data(), text.data() + text.size());
+        }
+    } buffer(crlf);
+    std::istream pipe(&buffer);
+    const auto wrapped = nova::io::read_gmsh_tetrahedra(pipe);
+    NOVA_REQUIRE(wrapped.mesh.nodes[0].x == 0.);
+    NOVA_REQUIRE(wrapped.mesh.nodes[0].y == 0. && std::signbit(wrapped.mesh.nodes[0].y));
+    NOVA_REQUIRE(wrapped.mesh.nodes[0].z == 1.);
+    NOVA_REQUIRE(wrapped.mesh.elements == original.mesh.elements);
+    NOVA_REQUIRE(wrapped.exterior_faces == original.exterior_faces);
+    NOVA_REQUIRE(wrapped.exterior_physical_tags == original.exterior_physical_tags);
+    NOVA_REQUIRE(wrapped.volume_physical_tags == original.volume_physical_tags);
+    NOVA_REQUIRE(wrapped.physical_names == original.physical_names);
+}
+
+NOVA_TEST(gmsh22_fast_rows_reject_partial_or_nonfinite_coordinate_tokens) {
+    for (const auto* value : {"+-1", "++1", "0x1p0", "1e", "1.0oops",
+                              "1e999", "-inf", "NaN", "0,5"}) {
+        const auto content = replaced(sample_mesh(), "90 0 0 1",
+                                      std::string("90 0 0 ") + value);
+        reject(content);
+        std::istringstream stream(content);
+        bool failed = false;
+        try {
+            static_cast<void>(nova::io::read_gmsh_tetrahedra(stream));
+        } catch (const std::invalid_argument&) {
+            failed = true;
+        }
+        NOVA_REQUIRE(failed);
+    }
+    reject(replaced(sample_mesh(), "90 0 0 1", "90 0 0 1 extra"));
+    reject(replaced(sample_mesh(), "200 4 2 42 1", "200 4 9999999999999999 42 1"));
 }

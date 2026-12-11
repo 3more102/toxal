@@ -1,0 +1,58 @@
+{
+  "tetrahedra": 786432,
+  "steps": 2,
+  "pairs": [
+    {
+      "baseline": {
+        "solver_s": 4.180604345,
+        "preconditioner_s": 1.0568896099999998,
+        "peak_rss_kib": 200308
+      },
+      "candidate": {
+        "solver_s": 3.90466475,
+        "preconditioner_s": 0.9727415710000002,
+        "peak_rss_kib": 200304
+      }
+    },
+    {
+      "baseline": {
+        "solver_s": 4.159226576,
+        "preconditioner_s": 1.078154244,
+        "peak_rss_kib": 200308
+      },
+      "candidate": {
+        "solver_s": 3.938955488,
+        "preconditioner_s": 0.947440683,
+        "peak_rss_kib": 200308
+      }
+    },
+    {
+      "baseline": {
+        "solver_s": 4.438896435,
+        "preconditioner_s": 1.108424864,
+        "peak_rss_kib": 200248
+      },
+      "candidate": {
+        "solver_s": 3.924511214,
+        "preconditioner_s": 0.9452542360000005,
+        "peak_rss_kib": 200308
+      }
+    },
+    {
+      "baseline": {
+        "solver_s": 4.933118213,
+        "preconditioner_s": 1.224077894,
+        "peak_rss_kib": 200308
+      },
+      "candidate": {
+        "solver_s": 3.953881045,
+        "preconditioner_s": 0.9470485110000002,
+        "peak_rss_kib": 200308
+      }
+    }
+  ],
+  "exact_field_sha256": "8e129db8ec65f6bd74537a66efc5c710cc44e40db03b9b624881dfa04c1dfac3",
+  "exact_ledger_sha256": "9d462d83c30db2363cd98da9953eddd42d52eb32023b0aace4edf3bee1d5c525",
+  "solver_paired_median_reduction_pct": 9.09430219205053,
+  "ic0_paired_median_reduction_pct": 13.422386867336611
+}

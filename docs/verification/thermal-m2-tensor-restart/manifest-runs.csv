@@ -1,0 +1,3 @@
+grid,tetrahedra,free_dof,identity_rejections,identity_verify_seconds,checkpoint_bytes,checkpoint_sha256,suffix_bytes,native_read_seconds,resume_solve_seconds,resume_peak_rss_kib,uninterrupted_peak_rss_kib,baseline_numeric_witness_equal
+32,196608,34848,9,0.005914,5897081,eaf62c3e4a67c85ee81bc89b12fe2a443c151d72fce0a0d4be747f46fc83190c,862488,0.12165013099999999,1.2811830550000001,82740,95208,true
+48,663552,115248,9,0.022914,23637429,0523cdfab86bf3bbb19f0a4f9c3430f4cfb049178188745bee78f51da80decd3,2823576,0.47093023099999998,5.8913466090000002,272524,314176,true

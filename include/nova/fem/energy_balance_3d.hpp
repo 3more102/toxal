@@ -36,4 +36,9 @@ struct DiffusionEnergyBalance3D {
     std::span<const double> nodal_values
 );
 
+// Include the same additional preassembled nodal source used by the steady solver.
+[[nodiscard]] DiffusionEnergyBalance3D evaluate_diffusion_energy_balance_3d_with_assembled_load(
+    const ScalarDiffusion3DProblem& problem, std::span<const double> nodal_values,
+    std::span<const double> assembled_source_W);
+
 } // namespace nova::fem

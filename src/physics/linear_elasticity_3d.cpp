@@ -1,7 +1,7 @@
 #include "nova/physics/linear_elasticity_3d.hpp"
 
 #include "nova/fem/tetrahedron_h1.hpp"
-#include "../fem/constrained_diffusion.hpp"
+#include "../linalg/streaming_csr_builder.hpp"
 
 #include <algorithm>
 #include <array>
@@ -80,6 +80,49 @@ struct LameParameters {
     return face;
 }
 
+// Rank of the Cartesian restrictions on u(p)=t+omega cross (p-origin).
+// Normalize the geometry before checking the 6-column row space. Reorthogonalize
+// twice and reject numerically dependent restraints rather than trusting CG
+// to identify rigid motions from a particular load vector.
+bool restrains_rigid_motion(const fem::TetrahedralMesh3D& mesh,
+    const std::vector<const DisplacementConstraint3D*>& constraints) {
+    const auto& origin = mesh.nodes[constraints.front()->node];
+    double scale = 0.;
+    for (const auto* c : constraints) {
+        const auto delta = between(origin, mesh.nodes[c->node]);
+        if (!finite(delta)) return false;
+        for (const double value : delta) scale = std::max(scale, std::abs(value));
+    }
+    if (!(scale > 0.)) return false;
+
+    std::array<std::array<double,6>,6> orthogonal{};
+    std::size_t rank = 0;
+    for (const auto* c : constraints) {
+        const auto delta = between(origin, mesh.nodes[c->node]);
+        const double x = delta[0]/scale, y = delta[1]/scale, z = delta[2]/scale;
+        const std::array<std::array<double,6>,3> rows{{
+            {1.,0.,0.,0.,z,-y},{0.,1.,0.,-z,0.,x},{0.,0.,1.,y,-x,0.}}};
+        for (std::size_t axis = 0; axis < 3; ++axis) {
+            if (!c->active[axis]) continue;
+            auto v = rows[axis];
+            for (int pass = 0; pass < 2; ++pass) {
+                for (std::size_t r = 0; r < rank; ++r) {
+                    double projection = 0.;
+                    for (std::size_t j = 0; j < v.size(); ++j) projection += v[j]*orthogonal[r][j];
+                    for (std::size_t j = 0; j < v.size(); ++j) v[j] -= projection*orthogonal[r][j];
+                }
+            }
+            double length2 = 0.;
+            for (const auto value : v) length2 += value*value;
+            const double length = std::sqrt(length2);
+            if (length <= 128.*std::numeric_limits<double>::epsilon()) continue;
+            for (std::size_t j = 0; j < v.size(); ++j) orthogonal[rank][j] = v[j]/length;
+            if (++rank == 6) return true;
+        }
+    }
+    return false;
+}
+
 // Full-vector vertex constraints remove all six rigid motions if, and only
 // if, the anchored points contain a noncollinear triple on each component.
 void require_rigid_mode_anchors(
@@ -95,10 +138,9 @@ void require_rigid_mode_anchors(
             if (first != other) parents[other] = first;
         }
     }
-    std::map<std::size_t, std::vector<std::size_t>> fixed_by_component;
+    std::map<std::size_t, std::vector<const DisplacementConstraint3D*>> fixed_by_component;
     for (const auto& constraint : constraints) {
-        fixed_by_component[find_root(parents, constraint.node)].push_back(
-            constraint.node);
+        fixed_by_component[find_root(parents, constraint.node)].push_back(&constraint);
     }
     std::set<std::size_t> components;
     for (std::size_t i = 0; i < mesh.nodes.size(); ++i) {
@@ -106,16 +148,26 @@ void require_rigid_mode_anchors(
     }
     for (const auto component : components) {
         const auto found = fixed_by_component.find(component);
+        if (found != fixed_by_component.end() &&
+            std::any_of(found->second.begin(), found->second.end(), [](const auto* c) {
+                return !std::all_of(c->active.begin(), c->active.end(), [](bool active) { return active; });
+            })) {
+            if (!restrains_rigid_motion(mesh, found->second)) {
+                throw std::invalid_argument(
+                    "Partial 3D elastic displacement constraints leave a rigid body mode.");
+            }
+            continue;
+        }
         if (found == fixed_by_component.end() || found->second.size() < 3) {
             throw std::invalid_argument(
                 "Each 3D elastic component needs three noncollinear fully fixed vertices.");
         }
         const auto& nodes = found->second;
-        const auto& first = mesh.nodes[nodes.front()];
+        const auto& first = mesh.nodes[nodes.front()->node];
         ElasticVector3D direction{};
         double longest = 0.0;
-        for (const auto node : nodes) {
-            const auto trial = between(first, mesh.nodes[node]);
+        for (const auto* c : nodes) {
+            const auto trial = between(first, mesh.nodes[c->node]);
             const double length2 = norm_squared(trial);
             if (length2 > longest) {
                 longest = length2;
@@ -126,8 +178,8 @@ void require_rigid_mode_anchors(
             throw std::invalid_argument("Degenerate 3D elastic displacement anchors.");
         }
         bool independent = false;
-        for (const auto node : nodes) {
-            const auto trial = between(first, mesh.nodes[node]);
+        for (const auto* c : nodes) {
+            const auto trial = between(first, mesh.nodes[c->node]);
             const double trial_norm2 = norm_squared(trial);
             if (trial_norm2 == 0.0) continue;
             const double sin2_numerator = norm_squared(cross(direction, trial));
@@ -238,8 +290,11 @@ LinearElasticity3DResult solve_linear_elasticity_3d(
             throw std::invalid_argument(
                 "Duplicate 3D elastic vertex constraint or non-finite displacement.");
         }
+        if (std::none_of(condition.active.begin(), condition.active.end(), [](bool active) { return active; })) {
+            throw std::invalid_argument("A 3D elastic displacement record must constrain at least one axis.");
+        }
         for (std::size_t i = 0; i < 3U; ++i) {
-            prescribed[3U * condition.node + i] = condition.value[i];
+            if (condition.active[i]) prescribed[3U * condition.node + i] = condition.value[i];
         }
     }
     require_rigid_mode_anchors(problem.mesh, problem.prescribed_displacements);
@@ -258,45 +313,29 @@ LinearElasticity3DResult solve_linear_elasticity_3d(
         }
     }
 
-    constexpr std::size_t entries_per_cell = 12U * 12U;
-    std::vector<linalg::Triplet> entries;
-    if (cell_count > entries.max_size() / entries_per_cell) {
-        throw std::length_error("3D elasticity stiffness exceeds storage capacity.");
-    }
-    entries.reserve(cell_count * entries_per_cell);
+    std::vector<fem::TetrahedronP1PhysicalGradients3D> geometries;
+    geometries.reserve(cell_count);
     std::vector<double> rhs(3U * node_count, 0.0);
+    std::vector<ElasticVector3D> force_residual;
+    if (problem.recover_nodal_force_residual) force_residual.resize(node_count);
 
     for (std::size_t e = 0; e < cell_count; ++e) {
         const auto& tet = problem.mesh.elements[e];
-        const auto geometry = fem::evaluate_tetrahedron_p1_physical_gradients_3d(
-            problem.mesh, e);
+        geometries.push_back(fem::evaluate_tetrahedron_p1_physical_gradients_3d(problem.mesh, e));
+        const auto& geometry = geometries.back();
         const double volume = std::abs(geometry.signed_jacobian_determinant) / 6.0;
-        const auto& mat = materials[e];
         const auto& grad = geometry.gradients;
         const auto force = problem.cell_body_force_density.empty()
             ? ElasticVector3D{} : problem.cell_body_force_density[e];
         for (std::size_t a = 0; a < 4U; ++a) {
             for (std::size_t i = 0; i < 3U; ++i) {
                 const auto row = 3U * tet[a] + i;
-                rhs[row] += volume * force[i] / 4.0;
+                const auto body_load = volume * force[i] / 4.0;
+                rhs[row] += body_load;
+                if (!force_residual.empty()) force_residual[tet[a]][i] -= body_load;
                 // C:(alpha*deltaT*I) = (3*lambda+2*mu)*alpha*deltaT*I.
                 // Move this eigenstress to the applied-load side of weak form.
                 rhs[row] += volume * thermal_pressure[e] * grad[a][i];
-                for (std::size_t b = 0; b < 4U; ++b) {
-                    const double dot = grad[a][0] * grad[b][0] +
-                                       grad[a][1] * grad[b][1] +
-                                       grad[a][2] * grad[b][2];
-                    for (std::size_t j = 0; j < 3U; ++j) {
-                        const double stiffness = volume * (
-                            mat.lambda * grad[a][i] * grad[b][j] +
-                            mat.mu * grad[a][j] * grad[b][i] +
-                            (i == j ? mat.mu * dot : 0.0));
-                        if (!std::isfinite(stiffness)) {
-                            throw std::overflow_error("Non-finite 3D elastic stiffness.");
-                        }
-                        entries.push_back({row, 3U * tet[b] + j, stiffness});
-                    }
-                }
                 if (!std::isfinite(rhs[row])) {
                     throw std::overflow_error("Non-finite 3D elastic nodal load.");
                 }
@@ -315,7 +354,9 @@ LinearElasticity3DResult solve_linear_elasticity_3d(
         for (const auto node : face) {
             for (std::size_t i = 0; i < 3U; ++i) {
                 const auto row = 3U * node + i;
-                rhs[row] += area * condition.traction[i] / 3.0;
+                const auto traction_load = area * condition.traction[i] / 3.0;
+                rhs[row] += traction_load;
+                if (!force_residual.empty()) force_residual[node][i] -= traction_load;
                 if (!std::isfinite(rhs[row])) {
                     throw std::overflow_error("Non-finite 3D elastic traction load.");
                 }
@@ -323,22 +364,74 @@ LinearElasticity3DResult solve_linear_elasticity_3d(
         }
     }
 
-    auto solved = fem::detail::solve_constrained_diffusion(
-        std::move(entries), std::move(rhs), prescribed, solver_options);
-
+    // Assemble only after all physical loads are present. Eliminate each
+    // prescribed column in element order, before duplicate reduction, to
+    // preserve the original RHS arithmetic for nonzero displacements.
+    const auto dof = rhs.size();
+    auto assemble = [&] {
+        linalg::detail::StreamingCsrBuilder builder(dof, dof, true);
+        for (std::size_t e = 0; e < cell_count; ++e) {
+            const auto& tet = problem.mesh.elements[e];
+            const auto& geometry = geometries[e];
+            const double volume = std::abs(geometry.signed_jacobian_determinant) / 6.0;
+            const auto& mat = materials[e];
+            const auto& grad = geometry.gradients;
+            for (std::size_t a = 0; a < 4U; ++a) {
+                for (std::size_t i = 0; i < 3U; ++i) {
+                    const auto row = 3U * tet[a] + i;
+                    for (std::size_t b = 0; b < 4U; ++b) {
+                        const double dot = grad[a][0]*grad[b][0] + grad[a][1]*grad[b][1] +
+                                           grad[a][2]*grad[b][2];
+                        for (std::size_t j = 0; j < 3U; ++j) {
+                            const auto col = 3U * tet[b] + j;
+                            const double k = volume * (
+                                mat.lambda * grad[a][i] * grad[b][j] +
+                                mat.mu * grad[a][j] * grad[b][i] +
+                                (i == j ? mat.mu * dot : 0.0));
+                            if (!std::isfinite(k)) {
+                                throw std::overflow_error("Non-finite 3D elastic stiffness.");
+                            }
+                            if (prescribed[row]) continue;
+                            if (prescribed[col]) {
+                                rhs[row] -= k * *prescribed[col];
+                                if (!std::isfinite(rhs[row])) {
+                                    throw std::overflow_error("Diffusion Dirichlet RHS correction overflowed.");
+                                }
+                            } else if (k != 0.0) {
+                                builder.add(row, col, k);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        for (std::size_t row = 0; row < dof; ++row) {
+            if (prescribed[row]) builder.add(row, row, 1.0);
+        }
+        return std::move(builder).finish();
+    };
     LinearElasticity3DResult result;
-    result.linear_solver = std::move(solved);
+    result.linear_solver = [&] {
+        const auto matrix = assemble();
+        std::vector<double> initial(dof, 0.0);
+        for (std::size_t row = 0; row < dof; ++row) {
+            if (prescribed[row]) initial[row] = rhs[row] = *prescribed[row];
+        }
+        return linalg::solve_conjugate_gradient(matrix, rhs, solver_options, initial);
+    }();
     result.displacement.resize(node_count);
     for (std::size_t node = 0; node < node_count; ++node) {
         for (std::size_t i = 0; i < 3U; ++i) {
             result.displacement[node][i] = result.linear_solver.solution[3U * node + i];
         }
     }
+    if (result.linear_solver.converged) {
+        result.nodal_force_residual_N = std::move(force_residual);
+    }
     result.cell_strain.reserve(cell_count);
     result.cell_stress.reserve(cell_count);
     for (std::size_t e = 0; e < cell_count; ++e) {
-        const auto geometry = fem::evaluate_tetrahedron_p1_physical_gradients_3d(
-            problem.mesh, e);
+        const auto& geometry = geometries[e];
         const double volume = std::abs(geometry.signed_jacobian_determinant) / 6.0;
         std::array<ElasticVector3D, 3> gradient{};
         for (std::size_t a = 0; a < 4U; ++a) {
@@ -366,6 +459,21 @@ LinearElasticity3DResult solve_linear_elasticity_3d(
         result.strain_energy_joules += 0.5 * volume * work;
         if (!std::isfinite(result.strain_energy_joules)) {
             throw std::overflow_error("Non-finite 3D elastic strain energy.");
+        }
+        if (!result.nodal_force_residual_N.empty()) {
+            // The recovered Cauchy stress already subtracts thermal strain.
+            // Integrating sigma * grad(N_a) gives the original, uneliminated
+            // internal force. No global stiffness copy is needed.
+            for (std::size_t a = 0; a < 4U; ++a) {
+                const auto& g = geometry.gradients[a];
+                auto& r = result.nodal_force_residual_N[problem.mesh.elements[e][a]];
+                r[0] += volume * (stress[0]*g[0] + stress[3]*g[1] + stress[5]*g[2]);
+                r[1] += volume * (stress[3]*g[0] + stress[1]*g[1] + stress[4]*g[2]);
+                r[2] += volume * (stress[5]*g[0] + stress[4]*g[1] + stress[2]*g[2]);
+                if (!finite(r)) {
+                    throw std::overflow_error("Non-finite 3D elastic nodal force residual.");
+                }
+            }
         }
         result.cell_strain.push_back(strain);
         result.cell_stress.push_back(stress);

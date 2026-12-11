@@ -1,0 +1,40 @@
+timed_phases_s=loads_s:0.141462669,material_s:0.660238349,operators_s:0.141466583,rhs_s:0.042235277,linear_s:2.107191226,diagnostics_s:0.006788321
+cg_breakdown=setup_s:0.079117571,matvec_s:0.696422073,preconditioner_s:1.07039141,matvec_calls:340,preconditioner_calls:336,factor_builds:2
+accepted_frame_memory_peak_rss_kib=200308, peak_virtual_kib=206828, cap_kib=1048576
+independently_checked_fields=3, accepted_steps=2, solver_seconds=4.243700653, returned=1, verified_ledger_rows=2
+timed_phases_s=loads_s:0.148025578,material_s:0.542618003,operators_s:0.094807485,rhs_s:0.040231008,linear_s:1.923518375,diagnostics_s:0.007113908
+cg_breakdown=setup_s:0.076258354,matvec_s:0.643127232,preconditioner_s:0.949589186,matvec_calls:340,preconditioner_calls:336,factor_builds:2
+accepted_frame_memory_peak_rss_kib=200308, peak_virtual_kib=206828, cap_kib=1048576
+independently_checked_fields=3, accepted_steps=2, solver_seconds=3.857598743, returned=1, verified_ledger_rows=2
+timed_phases_s=loads_s:0.129039164,material_s:0.606900981,operators_s:0.110816950,rhs_s:0.040319509,linear_s:2.090952554,diagnostics_s:0.005707364
+cg_breakdown=setup_s:0.074763586,matvec_s:0.675112916,preconditioner_s:1.05688961,matvec_calls:340,preconditioner_calls:336,factor_builds:2
+accepted_frame_memory_peak_rss_kib=200308, peak_virtual_kib=206828, cap_kib=1048576
+independently_checked_fields=3, accepted_steps=2, solver_seconds=4.180604345, returned=1, verified_ledger_rows=2
+timed_phases_s=loads_s:0.126727939,material_s:0.571472005,operators_s:0.110836435,rhs_s:0.038909608,linear_s:1.942785673,diagnostics_s:0.010304137
+cg_breakdown=setup_s:0.075071045,matvec_s:0.645504288,preconditioner_s:0.972741571,matvec_calls:340,preconditioner_calls:336,factor_builds:2
+accepted_frame_memory_peak_rss_kib=200304, peak_virtual_kib=206828, cap_kib=1048576
+independently_checked_fields=3, accepted_steps=2, solver_seconds=3.904664750, returned=1, verified_ledger_rows=2
+timed_phases_s=loads_s:0.129464533,material_s:0.558284734,operators_s:0.122950407,rhs_s:0.041977104,linear_s:1.933207891,diagnostics_s:0.006228586
+cg_breakdown=setup_s:0.078770752,matvec_s:0.650046091,preconditioner_s:0.947440683,matvec_calls:340,preconditioner_calls:336,factor_builds:2
+accepted_frame_memory_peak_rss_kib=200308, peak_virtual_kib=206828, cap_kib=1048576
+independently_checked_fields=3, accepted_steps=2, solver_seconds=3.938955488, returned=1, verified_ledger_rows=2
+timed_phases_s=loads_s:0.152231974,material_s:0.582761223,operators_s:0.146737905,rhs_s:0.043422307,linear_s:2.134632676,diagnostics_s:0.010922401
+cg_breakdown=setup_s:0.075234793,matvec_s:0.724258755,preconditioner_s:1.07815424,matvec_calls:340,preconditioner_calls:336,factor_builds:2
+accepted_frame_memory_peak_rss_kib=200308, peak_virtual_kib=206828, cap_kib=1048576
+independently_checked_fields=3, accepted_steps=2, solver_seconds=4.159226576, returned=1, verified_ledger_rows=2
+timed_phases_s=loads_s:0.154146978,material_s:0.608037259,operators_s:0.130101396,rhs_s:0.049560224,linear_s:2.167532105,diagnostics_s:0.011274760
+cg_breakdown=setup_s:0.082974437,matvec_s:0.700183607,preconditioner_s:1.10842486,matvec_calls:340,preconditioner_calls:336,factor_builds:2
+accepted_frame_memory_peak_rss_kib=200248, peak_virtual_kib=206828, cap_kib=1048576
+independently_checked_fields=3, accepted_steps=2, solver_seconds=4.438896435, returned=1, verified_ledger_rows=2
+timed_phases_s=loads_s:0.128656750,material_s:0.568358527,operators_s:0.112425363,rhs_s:0.041945351,linear_s:1.938627022,diagnostics_s:0.006972767
+cg_breakdown=setup_s:0.078338427,matvec_s:0.654208629,preconditioner_s:0.945254236,matvec_calls:340,preconditioner_calls:336,factor_builds:2
+accepted_frame_memory_peak_rss_kib=200308, peak_virtual_kib=206828, cap_kib=1048576
+independently_checked_fields=3, accepted_steps=2, solver_seconds=3.924511214, returned=1, verified_ledger_rows=2
+timed_phases_s=loads_s:0.134038330,material_s:0.536966701,operators_s:0.170797767,rhs_s:0.044006894,linear_s:1.959404331,diagnostics_s:0.007273988
+cg_breakdown=setup_s:0.093028658,matvec_s:0.659460417,preconditioner_s:0.947048511,matvec_calls:340,preconditioner_calls:336,factor_builds:2
+accepted_frame_memory_peak_rss_kib=200308, peak_virtual_kib=206828, cap_kib=1048576
+independently_checked_fields=3, accepted_steps=2, solver_seconds=3.953881045, returned=1, verified_ledger_rows=2
+timed_phases_s=loads_s:0.150574798,material_s:0.649485937,operators_s:0.106579662,rhs_s:0.045866677,linear_s:2.375259131,diagnostics_s:0.010036308
+cg_breakdown=setup_s:0.08625733,matvec_s:0.767712838,preconditioner_s:1.22407789,matvec_calls:340,preconditioner_calls:336,factor_builds:2
+accepted_frame_memory_peak_rss_kib=200308, peak_virtual_kib=206828, cap_kib=1048576
+independently_checked_fields=3, accepted_steps=2, solver_seconds=4.933118213, returned=1, verified_ledger_rows=2

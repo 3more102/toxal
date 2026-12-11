@@ -22,6 +22,11 @@ struct NonlinearElectrothermal3DProblem {
     // When set, thermal material must be a complete per-cell scalar or tensor.
     std::function<double(double)> thermal_conductivity_scale;
     double initial_temperature_kelvin{300.0};
+    // Optional nodal warm start in electrical/thermal mesh order. An empty
+    // vector uses the uniform value above. This is a nonlinear initial guess,
+    // not a transient initial condition; prescribed boundaries are unchanged.
+    // Every supplied temperature must be positive and finite.
+    std::vector<double> initial_nodal_temperature_kelvin;
 };
 
 struct NonlinearElectrothermal3DOptions {

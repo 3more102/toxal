@@ -1,0 +1,8 @@
+1: NONMATCHING_PLANAR_HEAT cells=408 generated_W=42 removed_W=42 max_temperature_error_K=0.01550265980849
+1: NONMATCHING_PLANAR_HEAT cells=3168 generated_W=42 removed_W=42 max_temperature_error_K=0.007303676031439
+1: NONMATCHING_PLANAR_HEAT cells=24960 generated_W=42 removed_W=41.99999999999 max_temperature_error_K=0.00293349936966
+1: Executed 551 tests; 0 failed.
+
+100% tests passed out of 18
+
+Total Test time (real) =  10.66 sec

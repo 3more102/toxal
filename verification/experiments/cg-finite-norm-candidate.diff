@@ -1,0 +1,134 @@
+diff --git a/src/linalg/conjugate_gradient.cpp b/src/linalg/conjugate_gradient.cpp
+index cc6867e..843eda6 100644
+--- a/src/linalg/conjugate_gradient.cpp
++++ b/src/linalg/conjugate_gradient.cpp
+@@ -39 +39 @@ using detail::dot_ratio;
+-using detail::euclidean_norm;
++using detail::finite_euclidean_norm;
+@@ -166 +166,2 @@ SolverResult solve_conjugate_gradient_impl(
+-    if (!all_finite(residual)) {
++    const auto initial_norm = finite_euclidean_norm(residual);
++    if (!initial_norm) {
+@@ -171 +172 @@ SolverResult solve_conjugate_gradient_impl(
+-    result.initial_residual_norm = euclidean_norm(residual);
++    result.initial_residual_norm = *initial_norm;
+@@ -234,3 +235,2 @@ SolverResult solve_conjugate_gradient_impl(
+-            result.residual_norm = all_finite(residual)
+-                ? euclidean_norm(residual)
+-                : std::numeric_limits<double>::infinity();
++            result.residual_norm = finite_euclidean_norm(residual).value_or(
++                std::numeric_limits<double>::infinity());
+@@ -267 +267,3 @@ SolverResult solve_conjugate_gradient_impl(
+-        if (!all_finite(solution) || !all_finite(residual)) {
++        // Keep the solution-first rejection order. A normal nonnegative sum
++        // of residual squares replaces the extra common-case finite scan.
++        if (!all_finite(solution)) {
+@@ -271,0 +274,5 @@ SolverResult solve_conjugate_gradient_impl(
++        const auto recursive_norm = finite_euclidean_norm(residual);
++        if (!recursive_norm) {
++            return breakdown(iteration + 1,
++                "CG breakdown: solution or residual became non-finite.");
++        }
+@@ -273 +280 @@ SolverResult solve_conjugate_gradient_impl(
+-        result.residual_norm = euclidean_norm(residual);
++        result.residual_norm = *recursive_norm;
+@@ -287 +294,2 @@ SolverResult solve_conjugate_gradient_impl(
+-            if (!all_finite(residual)) {
++            const auto true_norm = finite_euclidean_norm(residual);
++            if (!true_norm) {
+@@ -294 +302 @@ SolverResult solve_conjugate_gradient_impl(
+-            result.residual_norm = euclidean_norm(residual);
++            result.residual_norm = *true_norm;
+diff --git a/src/linalg/krylov_norm.hpp b/src/linalg/krylov_norm.hpp
+index 61d5a20..d26256d 100644
+--- a/src/linalg/krylov_norm.hpp
++++ b/src/linalg/krylov_norm.hpp
+@@ -2,0 +3 @@
++#include <algorithm>
+@@ -3,0 +5 @@
++#include <optional>
+@@ -8 +10 @@ namespace nova::linalg::detail {
+-[[nodiscard]] inline double euclidean_norm(std::span<const double> vector) {
++[[nodiscard]] inline double euclidean_sum_squares(std::span<const double> vector) {
+@@ -11 +13,4 @@ namespace nova::linalg::detail {
+-    if (std::isnormal(squared)) return std::sqrt(squared);
++    return squared;
++}
++
++[[nodiscard]] inline double scaled_euclidean_norm(std::span<const double> vector) {
+@@ -28,0 +34,20 @@ namespace nova::linalg::detail {
++[[nodiscard]] inline double euclidean_norm(std::span<const double> vector) {
++    const double squared = euclidean_sum_squares(vector);
++    if (std::isnormal(squared)) return std::sqrt(squared);
++    return scaled_euclidean_norm(vector);
++}
++
++// A normal sum of nonnegative squares certifies finite input under IEEE
++// arithmetic. An infinite sum alone cannot distinguish a nonfinite input
++// from legitimate overflow of finite squares. Return nullopt only for
++// nonfinite inputs, not for an unrepresentable norm of finite inputs.
++[[nodiscard]] inline std::optional<double> finite_euclidean_norm(std::span<const double> vector) {
++    const double squared = euclidean_sum_squares(vector);
++    if (std::isnormal(squared)) return std::sqrt(squared);
++    if (!std::isfinite(squared) &&
++        !std::all_of(vector.begin(), vector.end(), [](double x) {return std::isfinite(x);})) {
++        return std::nullopt;
++    }
++    return scaled_euclidean_norm(vector);
++}
++
+diff --git a/tests/test_conjugate_gradient.cpp b/tests/test_conjugate_gradient.cpp
+index 3b352e3..21878a7 100644
+--- a/tests/test_conjugate_gradient.cpp
++++ b/tests/test_conjugate_gradient.cpp
+@@ -4,0 +5 @@
++#include "../src/linalg/krylov_norm.hpp"
+@@ -6,0 +8,3 @@
++#include <bit>
++#include <cstdint>
++#include <limits>
+@@ -363,0 +368,44 @@ NOVA_TEST(conjugate_gradient_reports_infinite_residual_for_a_nonfinite_iterate)
++
++NOVA_TEST(cg_finite_norm_distinguishes_nonfinite_entries_from_finite_range_limits) {
++    using nova::linalg::detail::finite_euclidean_norm;
++    for (const auto invalid : {std::numeric_limits<double>::infinity(),
++                              -std::numeric_limits<double>::infinity(),
++                               std::numeric_limits<double>::quiet_NaN()}) {
++        for (std::size_t i=0; i<4; ++i) {
++            std::array values{1e295,1e-295,0.0,-2.0};
++            values[i]=invalid;
++            NOVA_REQUIRE(!finite_euclidean_norm(values).has_value());
++        }
++    }
++    const auto representable=finite_euclidean_norm(std::array{3e200,4e200});
++    NOVA_REQUIRE(representable.has_value());
++    NOVA_REQUIRE_NEAR(*representable/1e200,5.0,1e-14);
++    const double max=std::numeric_limits<double>::max();
++    const auto unrepresentable=finite_euclidean_norm(std::array{max,max});
++    NOVA_REQUIRE(unrepresentable.has_value());
++    NOVA_REQUIRE(std::isinf(*unrepresentable));
++}
++
++NOVA_TEST(cg_finite_norm_is_bitwise_equal_to_previous_norm_across_binary64_scales) {
++    using nova::linalg::detail::euclidean_norm;
++    using nova::linalg::detail::finite_euclidean_norm;
++    const auto same=[&](std::span<const double> v) {
++        const auto actual=finite_euclidean_norm(v);
++        NOVA_REQUIRE(actual.has_value());
++        NOVA_REQUIRE(std::bit_cast<std::uint64_t>(*actual)==std::bit_cast<std::uint64_t>(euclidean_norm(v)));
++    };
++    same({});
++    same(std::array{0.0,-0.0});
++    same(std::array{std::numeric_limits<double>::denorm_min(),
++                    -std::numeric_limits<double>::denorm_min()});
++    auto state=std::uint64_t{0xbea8c730c4f328c7ULL};
++    for (int e=-1074;e<=1020;e+=3) {
++        std::array<double,37> input{};
++        for (auto& entry:input) {
++            state=state*6364136223846793005ULL+1442695040888963407ULL;
++            const int signed_numerator=static_cast<int>((state>>32U)&511U)-256;
++            entry=std::scalbn(static_cast<double>(signed_numerator)/128.,e);
++        }
++        same(input);
++    }
++}

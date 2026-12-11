@@ -6,6 +6,7 @@
 #include <cmath>
 #include <limits>
 #include <stdexcept>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -42,15 +43,14 @@ double normalized_step_error(
     const std::vector<double>& initial,
     const std::vector<double>& full,
     const std::vector<double>& half,
-    const AdaptiveHeat3DOptions& options
+    const AdaptiveHeat3DOptions& options,
+    double divisor
 ) {
     if (initial.empty() || full.size() != initial.size() ||
         half.size() != initial.size()) {
         throw std::invalid_argument("Adaptive 3D trial state dimensions disagree.");
     }
 
-    const double divisor =
-        options.scheme == TransientHeat3DScheme::BackwardEuler ? 1.0 : 3.0;
     long double squared = 0.0L;
     for (std::size_t i = 0; i < initial.size(); ++i) {
         const double scale = options.absolute_tolerance +
@@ -81,12 +81,21 @@ TransientHeatStepDiagnostics3D combine_half_budgets(
     if (half.size() != 2U) {
         throw std::logic_error("Adaptive 3D expected two half-step budgets.");
     }
+    const auto finite_sum = [](double last, double first, const char* channel) {
+        const double value = last + first;
+        if (!std::isfinite(value)) {
+            throw std::overflow_error(
+                std::string("Adaptive 3D combined ") + channel + " is non-finite.");
+        }
+        return value;
+    };
     TransientHeatStepDiagnostics3D combined = half.back();
-    combined.source_energy += half.front().source_energy;
-    combined.neumann_energy += half.front().neumann_energy;
-    combined.robin_energy += half.front().robin_energy;
-    combined.dirichlet_energy += half.front().dirichlet_energy;
-    combined.balance_residual += half.front().balance_residual;
+    const auto& first = half.front();
+    combined.source_energy = finite_sum(combined.source_energy, first.source_energy, "source energy");
+    combined.neumann_energy = finite_sum(combined.neumann_energy, first.neumann_energy, "Neumann energy");
+    combined.robin_energy = finite_sum(combined.robin_energy, first.robin_energy, "Robin energy");
+    combined.dirichlet_energy = finite_sum(combined.dirichlet_energy, first.dirichlet_energy, "Dirichlet energy");
+    combined.balance_residual = finite_sum(combined.balance_residual, first.balance_residual, "balance residual");
     return combined;
 }
 
@@ -123,11 +132,38 @@ AdaptiveHeat3DResult solve_adaptive_heat_3d(
         if (result.attempts.size() >= options.max_attempts) {
             throw std::runtime_error("Adaptive 3D maximum attempts exceeded.");
         }
-        const double dt = std::min(step, options.end_time - time);
-        if (!(dt > 0.0) || !std::isfinite(dt) ||
-            !std::isfinite(time + dt) || !(time + dt > time)) {
+        const double requested_dt = std::min(step, options.end_time - time);
+        const double next = std::min(options.end_time, time + requested_dt);
+        const double midpoint = time + 0.5 * requested_dt;
+        if (!(requested_dt > 0.0) || !std::isfinite(requested_dt) ||
+            !std::isfinite(next) || !(time < midpoint && midpoint < next)) {
             throw std::runtime_error(
-                "Adaptive 3D time cannot advance representably.");
+                "Adaptive 3D time cannot advance with a representable midpoint.");
+        }
+        const double span = next - time;
+        const double left = midpoint - time;
+        const double right = next - midpoint;
+        const double half_dt = 0.5 * requested_dt;
+        // Preserve the established equal-step arithmetic unless the absolute
+        // clock rounds one of the actual intervals materially away from it.
+        constexpr double relative_clock_slack =
+            256.0 * std::numeric_limits<double>::epsilon();
+        const bool unequal = std::abs(left - half_dt) > relative_clock_slack * half_dt ||
+            std::abs(right - half_dt) > relative_clock_slack * half_dt;
+        const double dt = unequal ? span : requested_dt;
+        double divisor = order == 1.0 ? 1.0 : 3.0;
+        if (unequal) {
+            if (time + span != next || time + left != midpoint || midpoint + right != next) {
+                throw std::runtime_error("Adaptive 3D cannot replay the rounded time endpoints.");
+            }
+            // For order p, the refined leading error coefficient scales as
+            // left^(p+1)+right^(p+1); the full one scales as span^(p+1).
+            const double fraction = std::pow(left / span, order + 1.0) +
+                std::pow(right / span, order + 1.0);
+            divisor = (1.0 - fraction) / fraction;
+            if (!(divisor > 0.0) || !std::isfinite(divisor)) {
+                throw std::runtime_error("Adaptive 3D cannot compare the rounded time intervals.");
+            }
         }
 
         TransientHeat3DOptions fixed;
@@ -139,25 +175,51 @@ AdaptiveHeat3DResult solve_adaptive_heat_3d(
         fixed.retain_step_solutions = false;
         const auto full = detail::solve_prepared_transient_heat_3d(
             prepared, fixed, state, full_step_cache);
+        if (options.release_full_trial_cache) {
+            full_step_cache.discard_operator_slot();
+            full_step_cache.cached_cg.release_cached_factor();
+        }
 
-        fixed.time_step = 0.5 * dt;
-        fixed.steps = 2U;
-        auto half = detail::solve_prepared_transient_heat_3d(
-            prepared, fixed, state, half_step_cache);
+        auto half = [&] {
+            if (!unequal) {
+                fixed.time_step = half_dt;
+                fixed.steps = 2U;
+                return detail::solve_prepared_transient_heat_3d(
+                    prepared, fixed, state, half_step_cache);
+            }
+            fixed.time_step = left;
+            auto first = detail::solve_prepared_transient_heat_3d(
+                prepared, fixed, state, half_step_cache);
+            fixed.start_time = midpoint;
+            fixed.time_step = right;
+            auto second = detail::solve_prepared_transient_heat_3d(
+                prepared, fixed, first.temperature, half_step_cache);
+            second.diagnostics.insert(second.diagnostics.begin(), first.diagnostics.front());
+            second.linear_solvers.insert(
+                second.linear_solvers.begin(), std::move(first.linear_solvers.front()));
+            return second;
+        }();
+        if (options.release_half_trial_cache_after_pair) {
+            half_step_cache.discard_operator_slot();
+            half_step_cache.cached_cg.release_cached_factor();
+        }
 
         const double error = normalized_step_error(
-            state, full.temperature, half.temperature, options);
+            state, full.temperature, half.temperature, options, divisor);
         const bool accepted = error <= 1.0;
         result.attempts.push_back({time, dt, error, accepted});
 
         if (accepted) {
+            // The final state and callback are not committed if the finite
+            // substep ledgers cannot be combined into one finite interval.
+            const auto diagnostic = combine_half_budgets(half.diagnostics);
             state = std::move(half.temperature);
-            result.diagnostics.push_back(combine_half_budgets(half.diagnostics));
+            result.diagnostics.push_back(diagnostic);
             for (auto& solver : half.linear_solvers) {
                 result.substep_solvers.push_back(std::move(solver));
             }
             ++result.accepted_steps;
-            time = std::min(options.end_time, time + dt);
+            time = next;
             if (options.on_step) {
                 options.on_step(result.accepted_steps, time, state);
             }

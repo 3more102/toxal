@@ -1,0 +1,3 @@
+variant,trace_bytes,trace_sha256,invalid_endpoint_rejected,frames,cells,endpoint_samples,message
+control,6606912,4f7fe6b44bffab8c3b086a6def00f297594b73f8974e67b7e960237d47119631,1,2,2359296,9437184,Scalar 3D conductivity must be finite and positive.
+streamed,6606912,4f7fe6b44bffab8c3b086a6def00f297594b73f8974e67b7e960237d47119631,1,2,2359296,9437184,Scalar 3D conductivity must be finite and positive.

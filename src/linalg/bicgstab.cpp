@@ -1,4 +1,5 @@
 #include "nova/linalg/bicgstab.hpp"
+#include "csr_workspace_access.hpp"
 #include "krylov_dot.hpp"
 #include "krylov_norm.hpp"
 
@@ -69,18 +70,16 @@ SolverResult solve_bicgstab(
 
     std::vector<double> inverse_diagonal;
     if (options.preconditioner == PreconditionerType::Jacobi) {
-        const std::vector<double> diagonal = matrix.diagonal();
-        inverse_diagonal.resize(diagonal.size(), 0.0);
-
-        for (std::size_t index = 0; index < diagonal.size(); ++index) {
-            if (!std::isfinite(diagonal[index]) || diagonal[index] == 0.0) {
+        inverse_diagonal = matrix.diagonal();
+        for (double& diagonal : inverse_diagonal) {
+            if (!std::isfinite(diagonal) || diagonal == 0.0) {
                 throw std::invalid_argument(
                     "BiCGSTAB Jacobi preconditioning requires a finite, nonzero diagonal."
                 );
             }
 
-            inverse_diagonal[index] = 1.0 / diagonal[index];
-            if (!std::isfinite(inverse_diagonal[index])) {
+            diagonal = 1.0 / diagonal;
+            if (!std::isfinite(diagonal)) {
                 throw std::invalid_argument(
                     "BiCGSTAB Jacobi inverse diagonal is outside the supported numeric range."
                 );
@@ -88,29 +87,23 @@ SolverResult solve_bicgstab(
         }
     }
 
-    const auto apply_preconditioner = [&](const std::vector<double>& vector) {
-        if (options.preconditioner == PreconditionerType::None) {
-            return vector;
+    const auto apply_preconditioner = [&](
+        std::span<const double> input, std::span<double> work
+    ) -> std::span<const double> {
+        if (inverse_diagonal.empty()) return input;
+        for (std::size_t index = 0; index < input.size(); ++index) {
+            work[index] = inverse_diagonal[index] * input[index];
         }
-
-        std::vector<double> result(vector.size(), 0.0);
-        for (std::size_t index = 0; index < vector.size(); ++index) {
-            result[index] = inverse_diagonal[index] * vector[index];
-        }
-        return result;
+        return work;
     };
 
     const auto compute_true_residual = [&](
-        const std::vector<double>& solution
+        std::span<const double> solution, std::span<double> residual
     ) {
-        const std::vector<double> product =
-            matrix.multiply(std::span<const double>(solution));
-        std::vector<double> residual(right_hand_side.size(), 0.0);
-
+        detail::CsrWorkspaceAccess::multiply(matrix, solution, residual);
         for (std::size_t index = 0; index < residual.size(); ++index) {
-            residual[index] = right_hand_side[index] - product[index];
+            residual[index] = right_hand_side[index] - residual[index];
         }
-        return residual;
     };
 
     std::vector<double> solution(matrix.columns(), 0.0);
@@ -118,7 +111,8 @@ SolverResult solve_bicgstab(
         std::copy(initial_guess.begin(), initial_guess.end(), solution.begin());
     }
 
-    std::vector<double> residual = compute_true_residual(solution);
+    std::vector<double> residual(matrix.rows());
+    compute_true_residual(solution, residual);
     if (!all_finite(residual)) {
         throw std::overflow_error("Initial BiCGSTAB residual is non-finite.");
     }
@@ -146,9 +140,35 @@ SolverResult solve_bicgstab(
         return result;
     }
 
-    std::vector<double> shadow_residual;
-    std::vector<double> direction(residual.size(), 0.0);
-    std::vector<double> previous_product(residual.size(), 0.0);
+    // Recurrence coefficients can fail after earlier corrections were
+    // rounded into the physical iterate. Report the norm of the field we
+    // actually return, never a prior recursive estimate. Reuse the residual
+    // buffer: no caller will resume the recurrence after a breakdown.
+    const auto breakdown = [&](std::size_t iterations, const char* message, bool audit = true) {
+        if (audit && all_finite(solution)) {
+            compute_true_residual(solution, residual);
+            result.residual_norm = all_finite(residual)
+                ? detail::euclidean_norm(residual)
+                : std::numeric_limits<double>::infinity();
+        } else {
+            // Either the iterate is non-finite, or the caller already found
+            // that its explicit norm cannot be represented.
+            result.residual_norm = std::numeric_limits<double>::infinity();
+        }
+        result.solution = std::move(solution);
+        result.iterations = iterations;
+        result.message = message;
+        return std::move(result);
+    };
+
+    std::vector<double> shadow_residual(residual.size());
+    std::vector<double> direction(residual.size());
+    // The previous A*p is dead once the direction is updated.
+    std::vector<double> product(residual.size());
+    std::vector<double> intermediate_residual(residual.size());
+    std::vector<double> second_product(residual.size());
+    std::vector<double> direction_work(inverse_diagonal.size());
+    std::vector<double> intermediate_work(inverse_diagonal.size());
 
     detail::ScaledDot previous_rho{};
     double alpha = 1.0;
@@ -170,10 +190,8 @@ SolverResult solve_bicgstab(
         const auto rho = detail::dot(shadow_residual, residual);
 
         if (near_orthogonal(rho, shadow_norm, residual_norm)) {
-            result.solution = std::move(solution);
-            result.iterations = iteration;
-            result.message = "BiCGSTAB breakdown: rho became zero or numerically singular.";
-            return result;
+            return breakdown(iteration,
+                "BiCGSTAB breakdown: rho became zero or numerically singular.");
         }
 
         if (restart) {
@@ -182,74 +200,63 @@ SolverResult solve_bicgstab(
         } else {
             const double beta = detail::dot_ratio(rho, previous_rho) * (alpha / omega);
             if (!std::isfinite(beta)) {
-                result.solution = std::move(solution);
-                result.iterations = iteration;
-                result.message = "BiCGSTAB breakdown: beta became non-finite.";
-                return result;
+                return breakdown(iteration,
+                    "BiCGSTAB breakdown: beta became non-finite.");
             }
 
             for (std::size_t index = 0; index < direction.size(); ++index) {
                 direction[index] = residual[index] +
-                    beta * (direction[index] - omega * previous_product[index]);
+                    beta * (direction[index] - omega * product[index]);
             }
         }
 
-        const std::vector<double> preconditioned_direction =
-            apply_preconditioner(direction);
-        const std::vector<double> product =
-            matrix.multiply(std::span<const double>(preconditioned_direction));
+        const auto preconditioned_direction = apply_preconditioner(direction, direction_work);
+        detail::CsrWorkspaceAccess::multiply(matrix, preconditioned_direction, product);
 
         const auto denominator = detail::dot(shadow_residual, product);
 
         if (near_orthogonal(denominator, shadow_norm, detail::euclidean_norm(product))) {
-            result.solution = std::move(solution);
-            result.iterations = iteration;
-            result.message = "BiCGSTAB breakdown: alpha denominator became zero or numerically singular.";
-            return result;
+            return breakdown(iteration,
+                "BiCGSTAB breakdown: alpha denominator became zero or numerically singular.");
         }
 
         alpha = detail::dot_ratio(rho, denominator);
         if (!std::isfinite(alpha)) {
-            result.solution = std::move(solution);
-            result.iterations = iteration;
-            result.message = "BiCGSTAB breakdown: alpha became non-finite.";
-            return result;
+            return breakdown(iteration,
+                "BiCGSTAB breakdown: alpha became non-finite.");
         }
 
-        std::vector<double> intermediate_residual(residual.size(), 0.0);
         for (std::size_t index = 0; index < residual.size(); ++index) {
             intermediate_residual[index] = residual[index] - alpha * product[index];
         }
 
         if (!all_finite(intermediate_residual)) {
-            result.solution = std::move(solution);
-            result.iterations = iteration + 1;
-            result.message = "BiCGSTAB breakdown: intermediate residual became non-finite.";
-            return result;
+            return breakdown(iteration + 1,
+                "BiCGSTAB breakdown: intermediate residual became non-finite.");
         }
 
         const double intermediate_norm = detail::euclidean_norm(intermediate_residual);
         if (!std::isfinite(intermediate_norm)) {
-            result.solution = std::move(solution);
-            result.iterations = iteration + 1;
-            result.message = "BiCGSTAB breakdown: intermediate residual norm became non-finite.";
-            return result;
+            return breakdown(iteration + 1,
+                "BiCGSTAB breakdown: intermediate residual norm became non-finite.");
         }
 
         if (residual_unit * intermediate_norm <= convergence_threshold) {
             for (std::size_t index = 0; index < solution.size(); ++index) {
                 solution[index] += residual_unit * (alpha * preconditioned_direction[index]);
             }
-
-            std::vector<double> true_residual = compute_true_residual(solution);
-            if (!all_finite(true_residual)) {
-                result.solution = std::move(solution);
-                result.iterations = iteration + 1;
-                result.message = "BiCGSTAB breakdown: recomputed true residual became non-finite.";
-                return result;
+            if (!all_finite(solution)) {
+                return breakdown(iteration + 1,
+                    "BiCGSTAB breakdown: solution became non-finite.", false);
             }
 
-            result.residual_norm = detail::euclidean_norm(true_residual);
+            compute_true_residual(solution, residual);
+            if (!all_finite(residual)) {
+                return breakdown(iteration + 1,
+                    "BiCGSTAB breakdown: recomputed true residual became non-finite.", false);
+            }
+
+            result.residual_norm = detail::euclidean_norm(residual);
             result.iterations = iteration + 1;
 
             if (std::isfinite(result.residual_norm) &&
@@ -263,36 +270,29 @@ SolverResult solve_bicgstab(
             }
 
             if (!std::isfinite(result.residual_norm)) {
-                result.solution = std::move(solution);
-                result.message = "BiCGSTAB breakdown: true residual norm became non-finite.";
-                return result;
+                return breakdown(result.iterations,
+                    "BiCGSTAB breakdown: true residual norm became non-finite.", false);
             }
 
-            residual = std::move(true_residual);
             restart = true;
             continue;
         }
 
-        const std::vector<double> preconditioned_intermediate =
-            apply_preconditioner(intermediate_residual);
-        const std::vector<double> second_product =
-            matrix.multiply(std::span<const double>(preconditioned_intermediate));
+        const auto preconditioned_intermediate =
+            apply_preconditioner(intermediate_residual, intermediate_work);
+        detail::CsrWorkspaceAccess::multiply(matrix, preconditioned_intermediate, second_product);
 
         const double second_norm = detail::euclidean_norm(second_product);
         const auto stabilization_product = detail::dot(second_product, intermediate_residual);
         if (near_orthogonal(stabilization_product, second_norm, intermediate_norm)) {
-            result.solution = std::move(solution);
-            result.iterations = iteration + 1;
-            result.message = "BiCGSTAB breakdown: stabilization product is zero or numerically orthogonal.";
-            return result;
+            return breakdown(iteration + 1,
+                "BiCGSTAB breakdown: stabilization product is zero or numerically orthogonal.");
         }
 
         omega = detail::dot_ratio(stabilization_product, detail::norm_product(second_norm, second_norm));
         if (!std::isfinite(omega) || omega == 0.0) {
-            result.solution = std::move(solution);
-            result.iterations = iteration + 1;
-            result.message = "BiCGSTAB breakdown: omega became zero or non-finite.";
-            return result;
+            return breakdown(iteration + 1,
+                "BiCGSTAB breakdown: omega became zero or non-finite.");
         }
 
         for (std::size_t index = 0; index < solution.size(); ++index) {
@@ -306,10 +306,8 @@ SolverResult solve_bicgstab(
         }
 
         if (!all_finite(solution) || !all_finite(residual)) {
-            result.solution = std::move(solution);
-            result.iterations = iteration + 1;
-            result.message = "BiCGSTAB breakdown: solution or residual became non-finite.";
-            return result;
+            return breakdown(iteration + 1,
+                "BiCGSTAB breakdown: solution or residual became non-finite.");
         }
 
         result.iterations = iteration + 1;
@@ -317,24 +315,25 @@ SolverResult solve_bicgstab(
         result.residual_norm = residual_unit * residual_norm;
 
         if (!std::isfinite(result.residual_norm)) {
-            result.solution = std::move(solution);
-            result.message = "BiCGSTAB breakdown: residual norm became non-finite.";
-            return result;
+            return breakdown(result.iterations,
+                "BiCGSTAB breakdown: residual norm became non-finite.");
         }
 
-        if (result.residual_norm <= convergence_threshold) {
-            std::vector<double> true_residual = compute_true_residual(solution);
-            if (!all_finite(true_residual)) {
-                result.solution = std::move(solution);
-                result.message = "BiCGSTAB breakdown: recomputed true residual became non-finite.";
-                return result;
+        // A rounded correction can leave the true residual on either side
+        // of the recursive estimate. Certify the final iterate even when the
+        // estimate would not trigger the ordinary convergence check.
+        const bool at_iteration_limit = result.iterations == options.max_iterations;
+        if (result.residual_norm <= convergence_threshold || at_iteration_limit) {
+            compute_true_residual(solution, residual);
+            if (!all_finite(residual)) {
+                return breakdown(result.iterations,
+                    "BiCGSTAB breakdown: recomputed true residual became non-finite.", false);
             }
 
-            result.residual_norm = detail::euclidean_norm(true_residual);
+            result.residual_norm = detail::euclidean_norm(residual);
             if (!std::isfinite(result.residual_norm)) {
-                result.solution = std::move(solution);
-                result.message = "BiCGSTAB breakdown: true residual norm became non-finite.";
-                return result;
+                return breakdown(result.iterations,
+                    "BiCGSTAB breakdown: true residual norm became non-finite.", false);
             }
 
             if (result.residual_norm <= convergence_threshold) {
@@ -346,13 +345,12 @@ SolverResult solve_bicgstab(
                 return result;
             }
 
-            residual = std::move(true_residual);
+            if (at_iteration_limit) break;
             restart = true;
             continue;
         }
 
         previous_rho = rho;
-        previous_product = product;
     }
 
     result.solution = std::move(solution);

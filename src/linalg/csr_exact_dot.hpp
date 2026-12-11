@@ -116,21 +116,24 @@ inline void add_exact_product(ExactAccumulator& positive, ExactAccumulator& nega
     add_shifted_product(destination, product, shift);
 }
 
-[[nodiscard]] inline int compare_accumulators(const ExactAccumulator& left,
-                                              const ExactAccumulator& right) noexcept {
-    for (std::size_t i = left.size(); i-- > 0U;) {
-        if (left[i] < right[i]) return -1;
-        if (left[i] > right[i]) return 1;
+// Exclusive upper bound of a magnitude difference, or zero for equality.
+[[nodiscard]] inline std::size_t differing_limb_end(
+    const ExactAccumulator& left, const ExactAccumulator& right
+) noexcept {
+    for (std::size_t i = left.size(); i > 0U; --i) {
+        if (left[i - 1U] != right[i - 1U]) return i;
     }
     return 0;
 }
 
 [[nodiscard]] inline ExactAccumulator subtract_accumulators(
-    const ExactAccumulator& larger, const ExactAccumulator& smaller
+    const ExactAccumulator& larger, const ExactAccumulator& smaller, const std::size_t end
 ) noexcept {
     ExactAccumulator result{};
     std::uint64_t borrow = 0;
-    for (std::size_t i = 0; i < result.size(); ++i) {
+    // At the last differing limb, lhs exceeds rhs by at least one before
+    // borrowing, so no borrow can escape into the equal high limbs.
+    for (std::size_t i = 0; i < end; ++i) {
         const std::uint64_t lhs = larger[i];
         const std::uint64_t rhs = static_cast<std::uint64_t>(smaller[i]) + borrow;
         if (lhs >= rhs) {
@@ -165,18 +168,28 @@ inline void add_exact_product(ExactAccumulator& positive, ExactAccumulator& nega
     return false;
 }
 
-[[nodiscard]] inline std::uint64_t extract_bits(const ExactAccumulator& value,
-                                                const std::size_t first_bit,
-                                                const unsigned count) noexcept {
-    std::uint64_t result = 0;
-    for (unsigned i = 0; i < count; ++i) {
-        if (get_bit(value, first_bit + i)) result |= std::uint64_t{1} << i;
-    }
-    return result;
+// Read the 53 significant bits with at most three 32-bit limb loads.
+// Bits outside the accumulator are zero, including in a high-end window.
+[[nodiscard]] inline std::uint64_t extract_binary64_significand(
+    const ExactAccumulator& value, const std::size_t first_bit
+) noexcept {
+    constexpr unsigned digits = std::numeric_limits<double>::digits;
+    constexpr std::uint64_t mask = (std::uint64_t{1} << digits) - 1U;
+    const std::size_t word = first_bit / 32U;
+    const auto offset = static_cast<unsigned>(first_bit % 32U);
+    if (word >= value.size()) return 0;
+    std::uint64_t window = value[word];
+    if (word + 1U < value.size())
+        window |= static_cast<std::uint64_t>(value[word + 1U]) << 32U;
+    window >>= offset;
+    if (offset > 64U - digits && word + 2U < value.size())
+        window |= static_cast<std::uint64_t>(value[word + 2U]) << (64U - offset);
+    return window & mask;
 }
 
-[[nodiscard]] inline int highest_set_bit(const ExactAccumulator& value) noexcept {
-    for (std::size_t i = value.size(); i-- > 0U;) {
+[[nodiscard]] inline int highest_set_bit(const ExactAccumulator& value,
+                                         const std::size_t end) noexcept {
+    for (std::size_t i = end; i-- > 0U;) {
         if (value[i] != 0U) {
             return static_cast<int>(i * 32U + 31U - std::countl_zero(value[i]));
         }
@@ -185,15 +198,16 @@ inline void add_exact_product(ExactAccumulator& positive, ExactAccumulator& nega
 }
 
 [[nodiscard]] inline double round_exact_accumulator(const ExactAccumulator& magnitude,
-                                                    const bool negative) noexcept {
-    const int highest = highest_set_bit(magnitude);
+                                                    const bool negative,
+                                                    const std::size_t end = kAccumulatorLimbs) noexcept {
+    const int highest = highest_set_bit(magnitude, end);
     if (highest < 0) return 0.0;
     const int exact_exponent = highest + kProductBaseExponent;
     const bool subnormal = exact_exponent < -1022;
     const std::size_t shift = subnormal
         ? static_cast<std::size_t>(-1074 - kProductBaseExponent)
         : static_cast<std::size_t>(highest - 52);
-    std::uint64_t significand = extract_bits(magnitude, shift, 53U);
+    std::uint64_t significand = extract_binary64_significand(magnitude, shift);
     const bool guard = shift > 0U && get_bit(magnitude, shift - 1U);
     const bool sticky = shift > 1U && any_bits_below(magnitude, shift - 1U);
     if (guard && (sticky || (significand & 1U) != 0U)) ++significand;
@@ -202,6 +216,19 @@ inline void add_exact_product(ExactAccumulator& positive, ExactAccumulator& nega
         kProductBaseExponent + static_cast<int>(shift);
     const double result = std::scalbn(static_cast<double>(significand), output_exponent);
     return negative ? -result : result;
+}
+
+// Round the exact signed difference of two nonnegative accumulators.
+[[nodiscard]] inline double round_exact_difference(
+    const ExactAccumulator& positive, const ExactAccumulator& negative
+) noexcept {
+    const std::size_t end = differing_limb_end(positive, negative);
+    if (end == 0U) return 0.0;
+    const bool is_negative = negative[end - 1U] > positive[end - 1U];
+    const ExactAccumulator magnitude = is_negative
+        ? subtract_accumulators(negative, positive, end)
+        : subtract_accumulators(positive, negative, end);
+    return round_exact_accumulator(magnitude, is_negative, end);
 }
 
 // Exact finite-input dot product, rounded once to binary64 (ties to even).
@@ -215,13 +242,7 @@ inline void add_exact_product(ExactAccumulator& positive, ExactAccumulator& nega
     for (std::size_t i = 0; i < values.size(); ++i) {
         add_exact_product(positive, negative, values[i], vector[columns[i]]);
     }
-    const int comparison = compare_accumulators(positive, negative);
-    if (comparison == 0) return 0.0;
-    const bool is_negative = comparison < 0;
-    const ExactAccumulator magnitude = comparison > 0
-        ? subtract_accumulators(positive, negative)
-        : subtract_accumulators(negative, positive);
-    return round_exact_accumulator(magnitude, is_negative);
+    return round_exact_difference(positive, negative);
 }
 
 } // namespace nova::linalg::detail

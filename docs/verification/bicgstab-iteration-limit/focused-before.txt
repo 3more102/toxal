@@ -1,0 +1,3 @@
+[FAIL] bicgstab_reports_explicit_residual_at_iteration_cap: tests/test_bicgstab.cpp:232: result.residual_norm ~= physical_norm (actual=0.228665, expected=1, tolerance=0)
+[FAIL] bicgstab_accepts_true_convergence_at_iteration_cap: tests/test_bicgstab.cpp:249: requirement failed: result.converged
+Executed 11 tests; 2 failed.

@@ -1,0 +1,7 @@
+case,repeat,wall_seconds,process_peak_rss_KiB
+compact,1,0.087385,8320
+compact,2,0.090393,8320
+medium,1,0.726702,13760
+medium,2,0.681758,13756
+larger,1,7.951434,91484
+larger,2,12.367788,91180

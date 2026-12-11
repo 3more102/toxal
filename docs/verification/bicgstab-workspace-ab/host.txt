@@ -1,0 +1,7 @@
+c++ (Debian 14.2.0-19) 14.2.0
+cmake version 4.5.1
+Python 3.12.16
+Linux 6.18.64 #1 SMP Fri Nov 20 00:21:14 UTC 2026 x86_64 GNU/Linux
+model name	: INTEL(R) XEON(R) PLATINUM 8573C
+Logical CPU 2 for both baseline and candidate
+Compiler optimized Release -O3 -DNDEBUG; 8 AB/BA pairs per size

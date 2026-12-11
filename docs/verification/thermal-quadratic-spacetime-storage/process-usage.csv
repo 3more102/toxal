@@ -1,0 +1,7 @@
+mesh,repeat,elapsed_seconds,peak_rss_kib,virtual_memory_cap_kib
+compact,1,0.067919,6440,1048576
+compact,2,0.060103,6460,1048576
+medium,1,0.619702,13736,1048576
+medium,2,0.495039,13736,1048576
+larger,1,4.960184,91300,1048576
+larger,2,5.375325,91428,1048576

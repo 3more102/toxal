@@ -14,9 +14,19 @@ void validate_options(const NonlinearElectrothermal3DProblem& problem,
     if (!problem.conductivity_scale) {
         throw std::invalid_argument("Electrothermal feedback law is required.");
     }
-    if (!std::isfinite(problem.initial_temperature_kelvin) ||
-        problem.initial_temperature_kelvin <= 0.0) {
-        throw std::invalid_argument("Electrothermal initial temperature must be positive and finite.");
+    const auto positive_finite = [](double value) {
+        return std::isfinite(value) && value > 0.0;
+    };
+    const auto& initial = problem.initial_nodal_temperature_kelvin;
+    if (initial.empty()) {
+        if (!positive_finite(problem.initial_temperature_kelvin)) {
+            throw std::invalid_argument(
+                "Electrothermal initial temperature must be positive and finite.");
+        }
+    } else if (initial.size() != problem.base.electrical.mesh.nodes.size() ||
+               !std::all_of(initial.begin(), initial.end(), positive_finite)) {
+        throw std::invalid_argument(
+            "Electrothermal initial nodal temperatures must match the mesh and be positive and finite.");
     }
     if (options.max_iterations == 0 ||
         !std::isfinite(options.relaxation) ||
@@ -117,7 +127,9 @@ NonlinearElectrothermal3DResult solve_nonlinear_electrothermal_3d(
 ) {
     validate_options(problem, options);
     const auto n = problem.base.electrical.mesh.nodes.size();
-    std::vector<double> temperature(n, problem.initial_temperature_kelvin);
+    auto temperature = problem.initial_nodal_temperature_kelvin.empty()
+        ? std::vector<double>(n, problem.initial_temperature_kelvin)
+        : problem.initial_nodal_temperature_kelvin;
 
     NonlinearElectrothermal3DResult result;
     result.history.reserve(options.max_iterations);
@@ -139,7 +151,6 @@ NonlinearElectrothermal3DResult solve_nonlinear_electrothermal_3d(
             throw std::runtime_error("Electrothermal temperature field size mismatch.");
         }
         result.iterations = iteration;
-        result.last_temperature_iterate = temperature;
         result.max_fixed_point_residual_kelvin = 0.0;
         result.max_normalized_residual = 0.0;
         for (std::size_t node = 0; node < n; ++node) {
@@ -178,10 +189,12 @@ NonlinearElectrothermal3DResult solve_nonlinear_electrothermal_3d(
         diagnostic.max_solved_temperature_kelvin = *maximum;
         if (result.max_normalized_residual <= 1.0) {
             result.converged = true;
+            result.last_temperature_iterate = std::move(temperature);
             result.history.push_back(diagnostic);
             return result;
         }
         if (iteration == options.max_iterations) {
+            result.last_temperature_iterate = std::move(temperature);
             result.history.push_back(diagnostic);
             break;
         }

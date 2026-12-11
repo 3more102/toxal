@@ -1,5 +1,6 @@
 #include "nova/linalg/gmres.hpp"
 #include "krylov_norm.hpp"
+#include "csr_workspace_access.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -100,29 +101,20 @@ SolverResult solve_gmres(
         }
     }
 
-    const auto apply_preconditioner = [&](const std::vector<double>& vector) {
-        if (solver_options.preconditioner == PreconditionerType::None) {
-            return vector;
-        }
-
-        std::vector<double> result(vector.size(), 0.0);
-        for (std::size_t index = 0; index < vector.size(); ++index) {
-            result[index] = inverse_diagonal[index] * vector[index];
-        }
-        return result;
+    std::vector<double> preconditioned(inverse_diagonal.size());
+    const auto apply_preconditioner = [&](std::span<const double> input)
+        -> std::span<const double> {
+        if (inverse_diagonal.empty()) return input;
+        for (std::size_t i = 0; i < input.size(); ++i)
+            preconditioned[i] = inverse_diagonal[i] * input[i];
+        return preconditioned;
     };
 
-    const auto compute_true_residual = [&](
-        const std::vector<double>& solution
-    ) {
-        const std::vector<double> product =
-            matrix.multiply(std::span<const double>(solution));
-        std::vector<double> residual(right_hand_side.size(), 0.0);
-
-        for (std::size_t index = 0; index < residual.size(); ++index) {
-            residual[index] = right_hand_side[index] - product[index];
-        }
-        return residual;
+    std::vector<double> residual(right_hand_side.size());
+    const auto compute_true_residual = [&](std::span<const double> solution) {
+        detail::CsrWorkspaceAccess::multiply(matrix,solution,residual);
+        for (std::size_t i = 0; i < residual.size(); ++i)
+            residual[i] = right_hand_side[i] - residual[i];
     };
 
     std::vector<double> solution(matrix.columns(), 0.0);
@@ -130,7 +122,7 @@ SolverResult solve_gmres(
         std::copy(initial_guess.begin(), initial_guess.end(), solution.begin());
     }
 
-    std::vector<double> residual = compute_true_residual(solution);
+    compute_true_residual(solution);
     if (!all_finite(residual)) {
         throw std::overflow_error("Initial GMRES residual is non-finite.");
     }
@@ -158,6 +150,19 @@ SolverResult solve_gmres(
         return result;
     }
 
+    // Retain just the Arnoldi basis and one SpMV workspace across cycles.
+    // Jacobi is a fixed diagonal map, so recomputing it into one buffer for
+    // the update preserves the original rounding without storing a second basis.
+    const auto capacity = std::min({options.restart,matrix.columns(),solver_options.max_iterations});
+    // Restart is an upper bound, not an obligation to allocate a nearly
+    // full Krylov space when convergence may take only a few iterations.
+    // Retain reached vectors and Hessenberg columns for reuse after restarts.
+    std::vector<std::vector<double>> basis(capacity);
+    std::vector<std::vector<double>> hessenberg(capacity);
+    basis[0].resize(matrix.columns());
+    std::vector<double> cosine(capacity), sine(capacity), transformed_rhs(capacity+1);
+    std::vector<double> coefficients(capacity), work(matrix.rows()), lifted_correction;
+
     while (result.iterations < solver_options.max_iterations) {
         // At most n independent Krylov vectors exist. Also avoid reserving
         // storage for iterations that the remaining budget cannot execute.
@@ -184,23 +189,6 @@ SolverResult solve_gmres(
         }
         const double projected_threshold = convergence_threshold * lift;
 
-        std::vector<std::vector<double>> basis(
-            cycle_length + 1,
-            std::vector<double>(matrix.columns(), 0.0)
-        );
-        std::vector<std::vector<double>> preconditioned_basis(
-            cycle_length,
-            std::vector<double>(matrix.columns(), 0.0)
-        );
-        std::vector<std::vector<double>> hessenberg(
-            cycle_length + 1,
-            std::vector<double>(cycle_length, 0.0)
-        );
-
-        std::vector<double> cosine(cycle_length, 0.0);
-        std::vector<double> sine(cycle_length, 0.0);
-        std::vector<double> transformed_rhs(cycle_length + 1, 0.0);
-
         for (std::size_t index = 0; index < residual.size(); ++index) {
             basis[0][index] = residual[index] / beta;
         }
@@ -214,23 +202,22 @@ SolverResult solve_gmres(
              column < cycle_length &&
              result.iterations < solver_options.max_iterations;
              ++column) {
-            preconditioned_basis[column] = apply_preconditioner(basis[column]);
-            const std::vector<double> matrix_product =
-                matrix.multiply(std::span<const double>(preconditioned_basis[column]));
-
-            if (!all_finite(matrix_product)) {
+            detail::CsrWorkspaceAccess::multiply(matrix,apply_preconditioner(basis[column]),work);
+            if (!all_finite(work)) {
                 result.message = "GMRES breakdown: Arnoldi matrix product became non-finite.";
                 arnoldi_failure = true;
                 break;
             }
-
-            std::vector<double> work = matrix_product;
+            const double product_norm = detail::euclidean_norm(work);
+            // Store the populated part of this Hessenberg column together.
+            auto& column_values = hessenberg[column];
+            column_values.assign(column + 2, 0.0);
 
             // Two-pass modified Gram-Schmidt reduces loss of orthogonality.
             for (int pass = 0; pass < 2; ++pass) {
                 for (std::size_t row = 0; row <= column; ++row) {
                     const double correction = dot(work, basis[row]);
-                    hessenberg[row][column] += correction;
+                    column_values[row] += correction;
 
                     for (std::size_t index = 0; index < work.size(); ++index) {
                         work[index] -= correction * basis[row][index];
@@ -239,7 +226,6 @@ SolverResult solve_gmres(
             }
 
             const double next_basis_norm = detail::euclidean_norm(work);
-            const double product_norm = detail::euclidean_norm(matrix_product);
 
             if (!std::isfinite(next_basis_norm) || !std::isfinite(product_norm)) {
                 result.message = "GMRES breakdown: Arnoldi norm became non-finite.";
@@ -247,30 +233,24 @@ SolverResult solve_gmres(
                 break;
             }
 
-            hessenberg[column + 1][column] = next_basis_norm;
+            column_values[column + 1] = next_basis_norm;
             happy_breakdown = near_zero(next_basis_norm, product_norm);
-
-            if (!happy_breakdown) {
-                for (std::size_t index = 0; index < work.size(); ++index) {
-                    basis[column + 1][index] = work[index] / next_basis_norm;
-                }
-            }
 
             // Apply all previously computed Givens rotations to this column.
             for (std::size_t rotation = 0; rotation < column; ++rotation) {
                 const double upper =
-                    cosine[rotation] * hessenberg[rotation][column] +
-                    sine[rotation] * hessenberg[rotation + 1][column];
+                    cosine[rotation] * column_values[rotation] +
+                    sine[rotation] * column_values[rotation + 1];
                 const double lower =
-                    -sine[rotation] * hessenberg[rotation][column] +
-                    cosine[rotation] * hessenberg[rotation + 1][column];
+                    -sine[rotation] * column_values[rotation] +
+                    cosine[rotation] * column_values[rotation + 1];
 
-                hessenberg[rotation][column] = upper;
-                hessenberg[rotation + 1][column] = lower;
+                column_values[rotation] = upper;
+                column_values[rotation + 1] = lower;
             }
 
-            const double diagonal = hessenberg[column][column];
-            const double subdiagonal = hessenberg[column + 1][column];
+            const double diagonal = column_values[column];
+            const double subdiagonal = column_values[column + 1];
             const double rotation_norm = std::hypot(diagonal, subdiagonal);
 
             if (!std::isfinite(rotation_norm) || rotation_norm == 0.0) {
@@ -281,8 +261,8 @@ SolverResult solve_gmres(
 
             cosine[column] = diagonal / rotation_norm;
             sine[column] = subdiagonal / rotation_norm;
-            hessenberg[column][column] = rotation_norm;
-            hessenberg[column + 1][column] = 0.0;
+            column_values[column] = rotation_norm;
+            column_values[column + 1] = 0.0;
 
             const double rhs_value = transformed_rhs[column];
             transformed_rhs[column] = cosine[column] * rhs_value;
@@ -295,6 +275,13 @@ SolverResult solve_gmres(
                 happy_breakdown) {
                 break;
             }
+            if (column + 1 < cycle_length) {
+                auto& next_basis = basis[column + 1];
+                next_basis.resize(work.size());
+                for (std::size_t index = 0; index < work.size(); ++index) {
+                    next_basis[index] = work[index] / next_basis_norm;
+                }
+            }
         }
 
         if (used_iterations == 0) {
@@ -306,7 +293,6 @@ SolverResult solve_gmres(
         }
 
         // Back-substitute the upper-triangular least-squares system.
-        std::vector<double> coefficients(used_iterations, 0.0);
         for (std::size_t reverse = used_iterations; reverse > 0; --reverse) {
             const std::size_t row = reverse - 1;
             double value = transformed_rhs[row];
@@ -315,10 +301,10 @@ SolverResult solve_gmres(
             for (std::size_t column = row; column < used_iterations; ++column) {
                 row_scale = std::max(
                     row_scale,
-                    std::abs(hessenberg[row][column])
+                    std::abs(hessenberg[column][row])
                 );
                 if (column > row) {
-                    value -= hessenberg[row][column] * coefficients[column];
+                    value -= hessenberg[column][row] * coefficients[column];
                 }
             }
 
@@ -338,12 +324,12 @@ SolverResult solve_gmres(
 
         // Accumulate a lifted correction before rounding back to physical units.
         // The ordinary path adds directly to the iterate in its original order.
-        std::vector<double> lifted_correction;
-        if (subnormal_cycle) lifted_correction.resize(solution.size());
+        if (subnormal_cycle) lifted_correction.assign(solution.size(),0.0);
         auto& update = subnormal_cycle ? lifted_correction : solution;
         for (std::size_t column = 0; column < used_iterations; ++column) {
+            const auto direction = apply_preconditioner(basis[column]);
             for (std::size_t index = 0; index < solution.size(); ++index) {
-                update[index] += coefficients[column] * preconditioned_basis[column][index];
+                update[index] += coefficients[column] * direction[index];
             }
         }
         if (subnormal_cycle) {
@@ -353,13 +339,15 @@ SolverResult solve_gmres(
         }
 
         if (!all_finite(solution)) {
+            result.residual_norm = std::numeric_limits<double>::infinity();
             result.solution = std::move(solution);
             result.message = "GMRES breakdown: solution became non-finite.";
             return result;
         }
 
-        residual = compute_true_residual(solution);
+        compute_true_residual(solution);
         if (!all_finite(residual)) {
+            result.residual_norm = std::numeric_limits<double>::infinity();
             result.solution = std::move(solution);
             result.message = "GMRES breakdown: recomputed true residual became non-finite.";
             return result;

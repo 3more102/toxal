@@ -1,0 +1,4 @@
+[PASS] planar_photothermal_solves_nonmatching_live_optics_and_heat
+[PASS] planar_photothermal_dark_keeps_both_background_sources
+[PASS] planar_photothermal_rejects_bad_geometry_and_incomplete_thermal_solve
+Executed 3 tests; 0 failed.

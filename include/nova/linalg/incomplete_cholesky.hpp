@@ -7,6 +7,9 @@
 #include <vector>
 
 namespace nova::linalg {
+namespace detail {
+class CgWorkspaceAccess;
+}
 
 // Natural-order, zero-fill incomplete Cholesky for a symmetric matrix.
 // The lower factor has exactly the input's lower-triangular sparsity pattern.
@@ -25,6 +28,10 @@ public:
     [[nodiscard]] std::vector<double> apply(std::span<const double> rhs) const;
 
 private:
+    friend class detail::CgWorkspaceAccess;
+    void validate_rhs(std::span<const double> rhs) const;
+    void solve_in_place(std::span<double> values) const;
+
     std::vector<std::size_t> row_offsets_;
     std::vector<std::size_t> columns_;
     std::vector<double> lower_;

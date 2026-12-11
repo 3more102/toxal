@@ -1,4 +1,5 @@
 #include "nova/io/gmsh_tetrahedral.hpp"
+#include "gmsh22_tetrahedral_internal.hpp"
 
 #include <algorithm>
 #include <charconv>
@@ -299,8 +300,32 @@ void parse_entities(
 } // namespace
 
 GmshTetrahedralMesh3D read_gmsh_tetrahedra(std::istream& input) {
+    std::string marker, format;
+    if (!std::getline(input, marker)) {
+        throw std::invalid_argument("Truncated Gmsh MSH input.");
+    }
+    const bool marker_newline = !input.eof();
+    const bool has_format = static_cast<bool>(std::getline(input, format));
+    const bool format_newline = has_format && !input.eof();
+    if (input.bad()) {
+        throw std::invalid_argument("Could not read Gmsh mesh stream.");
+    }
+    // The strict 2.2 reader can continue after the first two lines. No
+    // seek or full mesh copy is needed, including for stdin-like streams.
+    if (marker == "$MeshFormat" || marker == "$MeshFormat\r") {
+        std::istringstream first(format);
+        first.imbue(std::locale::classic());
+        std::string version;
+        if ((first >> version) && version == "2.2") {
+            return detail::read_gmsh22_after_format_line(input, format);
+        }
+    }
+    // Preserve flexible token-based 4.1 preamble parsing and normalization.
     std::ostringstream bytes;
-    bytes << input.rdbuf();
+    bytes << marker;
+    if (marker_newline) bytes << '\n';
+    if (has_format) bytes << format;
+    if (format_newline) bytes << '\n' << input.rdbuf();
     if (input.bad()) {
         throw std::invalid_argument("Could not read Gmsh mesh stream.");
     }

@@ -1,0 +1,51 @@
+{
+  "passed": {
+    "full": 0,
+    "half-hour": 0
+  },
+  "runs": [
+    {
+      "directory": "full-preflight-rebuilt",
+      "mode": "full",
+      "profile": "frontier",
+      "planned_steps": 34,
+      "started": "2026-12-11T05:29:23+00:00",
+      "cap_mib": 6500,
+      "state": "preflight_only",
+      "fields": 0,
+      "accepted_steps": 0,
+      "solver_seconds": 0.0,
+      "returned": false
+    },
+    {
+      "directory": "smoke",
+      "mode": "smoke",
+      "profile": "wide",
+      "planned_steps": 4,
+      "started": "2026-12-11T05:29:23+00:00",
+      "cap_mib": 1600,
+      "state": "diagnostic_only",
+      "fields": 5,
+      "accepted_steps": 4,
+      "solver_seconds": 8.676355128,
+      "returned": true,
+      "peak_rss_kib": 275428,
+      "peak_virtual_kib": 281920
+    },
+    {
+      "directory": "smoke-all",
+      "mode": "smoke",
+      "profile": "wide",
+      "planned_steps": 4,
+      "started": "2026-12-11T05:29:58+00:00",
+      "cap_mib": 1600,
+      "state": "diagnostic_only",
+      "fields": 5,
+      "accepted_steps": 4,
+      "solver_seconds": 8.833727633,
+      "returned": true,
+      "peak_rss_kib": 275496,
+      "peak_virtual_kib": 281920
+    }
+  ]
+}

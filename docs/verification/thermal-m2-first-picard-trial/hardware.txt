@@ -1,0 +1,6 @@
+Linux x86_64
+model name	: INTEL(R) XEON(R) PLATINUM 8573C
+g++ (Debian 14.2.0-19) 14.2.0
+GCC Release -O3 -DNDEBUG; CPU 8; 768 MiB virtual-memory cap; peak RSS from wait4.
+Same archived core and witness in both executables; trial nonlinear solver object linked first.
+Three serial pairs per mesh; AB, BA, AB; controls and trial ran --profile.

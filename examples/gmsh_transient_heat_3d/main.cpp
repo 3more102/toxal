@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <charconv>
+#include <chrono>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
@@ -33,7 +34,7 @@ constexpr const char* usage =
     "       --steps N [--scheme be|cn] [--material-tensor VOL xx yy zz xy xz yz]\n"
     "       [--temperature SURF T] [--flux SURF q_out] [--convection SURF h T_inf]\n"
     "       [--source Q] [--heat-source VOL Q] [--vtk final.vtk | --vtk-series result.pvd]\n"
-    "       [--energy-csv budget.csv] [--quality-report] [--min-mean-ratio q]\n"
+    "       [--energy-csv budget.csv] [--phase-timings] [--quality-report] [--min-mean-ratio q]\n"
     "   or: nova_gmsh_transient_heat_3d mesh.msh --check-mesh [--min-mean-ratio q]\n"
     "       VOL and SURF accept numeric Gmsh physical tags or matching physical names.";
 
@@ -93,6 +94,7 @@ struct Settings {
     std::optional<fs::path> vtk_series;
     TransientHeat3DScheme scheme{TransientHeat3DScheme::BackwardEuler};
     bool scheme_set{};
+    bool phase_timings{};
     bool quality_report{};
     bool check_mesh_only{};
     std::optional<double> minimum_mean_ratio;
@@ -170,6 +172,9 @@ Settings read_settings(int argc, char** argv,
             const auto filename = next();
             if (filename.empty()) throw std::invalid_argument("Energy CSV output path is empty.");
             settings.energy_csv = fs::path(filename);
+        } else if (option == "--phase-timings") {
+            if (settings.phase_timings) throw std::invalid_argument("Duplicate --phase-timings.");
+            settings.phase_timings = true;
         } else if (option == "--quality-report") {
             if (settings.quality_report) throw std::invalid_argument("Duplicate --quality-report.");
             settings.quality_report = true;
@@ -210,7 +215,7 @@ Settings read_settings(int argc, char** argv,
             !settings.boundaries.empty() || settings.initial || settings.dt ||
             settings.steps || settings.source || settings.vtk || settings.vtk_series ||
              settings.energy_csv ||
-            settings.scheme_set) {
+            settings.scheme_set || settings.phase_timings) {
             throw std::invalid_argument("--check-mesh cannot be combined with simulation options.");
         }
     } else {
@@ -523,9 +528,12 @@ void validate_series_destination(
 int main(int argc, char** argv) {
     try {
         if (argc < 3) throw std::invalid_argument(usage);
+        using Clock = std::chrono::steady_clock;
+        const auto begin = Clock::now();
         std::ifstream file(argv[1]);
         if (!file) throw std::runtime_error("Cannot open Gmsh mesh: " + std::string(argv[1]));
         auto imported = nova::io::read_gmsh_tetrahedra(file);
+        const auto mesh_ready = Clock::now();
         const auto settings = read_settings(argc, argv, imported);
         if (settings.quality_report) {
             const auto quality = evaluate_mesh_quality_3d(imported.mesh);
@@ -615,7 +623,9 @@ int main(int argc, char** argv) {
                 frames.push_back({time, name});
             };
         }
+        const auto solve_begin = Clock::now();
         const auto result = solve_transient_heat_3d(problem, options);
+        const auto solve_end = Clock::now();
         if (settings.vtk) {
             export_vtk(*settings.vtk, problem, result.temperature,
                        imported.volume_physical_tags, generation);
@@ -641,6 +651,35 @@ int main(int argc, char** argv) {
                   << "steps " << options.steps << " final_time " << result.final_time
                   << " min_temperature " << *min_temp << " max_temperature " << *max_temp << "\n"
                   << "max_abs_energy_balance_residual " << max_balance << "\n";
+        if (settings.phase_timings) {
+            std::size_t iterations=0;
+            double source=0., neumann=0., robin=0., dirichlet=0.;
+            for (const auto& step : result.diagnostics) {
+                source+=step.source_energy;
+                neumann+=step.neumann_energy;
+                robin+=step.robin_energy;
+                dirichlet+=step.dirichlet_energy;
+            }
+            for (const auto& linear : result.linear_solvers) {
+                if (linear.iterations > std::numeric_limits<std::size_t>::max()-iterations)
+                    throw std::overflow_error("Iteration count exceeds the platform range.");
+                iterations+=linear.iterations;
+            }
+            if (!std::isfinite(source) || !std::isfinite(neumann) ||
+                !std::isfinite(robin) || !std::isfinite(dirichlet))
+                throw std::overflow_error("Cumulative thermal energy is non-finite.");
+            const auto seconds=[](auto a,auto b) { return std::chrono::duration<double>(b-a).count(); };
+            std::cout << "thermal_summary nodes " << result.temperature.size()
+                      << " tetrahedra " << problem.diffusion.mesh.elements.size()
+                      << " iterations " << iterations
+                      << " heat_content_j " << result.diagnostics.back().heat_content
+                      << " source_j " << source << " neumann_j " << neumann
+                      << " robin_j " << robin << " dirichlet_j " << dirichlet << '\n'
+                      << "phase_timing import_s " << seconds(begin,mesh_ready)
+                      << " binding_s " << seconds(mesh_ready,solve_begin)
+                      << " transient_s " << seconds(solve_begin,solve_end)
+                      << " output_s " << seconds(solve_end,Clock::now()) << '\n';
+        }
         if (settings.vtk_series) {
             std::cout << "ParaView collection " << settings.vtk_series->string()
                       << " frames " << frames.size() << "\n";

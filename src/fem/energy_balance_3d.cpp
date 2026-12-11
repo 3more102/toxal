@@ -45,6 +45,19 @@ DiffusionEnergyBalance3D evaluate_diffusion_energy_balance_3d(
     const ScalarDiffusion3DProblem& problem,
     std::span<const double> nodal_values
 ) {
+    return evaluate_diffusion_energy_balance_3d_with_assembled_load(problem, nodal_values, {});
+}
+
+DiffusionEnergyBalance3D evaluate_diffusion_energy_balance_3d_with_assembled_load(
+    const ScalarDiffusion3DProblem& problem, std::span<const double> nodal_values,
+    std::span<const double> assembled_source_W
+) {
+    if (!assembled_source_W.empty() &&
+        (assembled_source_W.size() != problem.mesh.nodes.size() ||
+         !std::all_of(assembled_source_W.begin(), assembled_source_W.end(),
+             [](double value) { return std::isfinite(value); }))) {
+        throw std::invalid_argument("Energy balance needs one finite assembled source load per node.");
+    }
     detail::ExteriorFaceAssignments3D exterior(problem.mesh);
     const auto& mesh = problem.mesh;
     const std::size_t n = mesh.nodes.size();
@@ -113,6 +126,10 @@ DiffusionEnergyBalance3D evaluate_diffusion_energy_balance_3d(
 
     std::vector<long double> residual(n, 0.0L);
     long double generation = 0.0L;
+    for (std::size_t i = 0; i < assembled_source_W.size(); ++i) {
+        residual[i] = -static_cast<long double>(assembled_source_W[i]);
+        generation += assembled_source_W[i];
+    }
     long double outward_neumann = 0.0L;
     long double outward_robin = 0.0L;
 

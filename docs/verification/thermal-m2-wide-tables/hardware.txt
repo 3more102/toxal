@@ -1,0 +1,3 @@
+model name	: INTEL(R) XEON(R) PLATINUM 8573C
+Linux x86_64
+c++ (Debian 14.2.0-19) 14.2.0

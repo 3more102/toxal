@@ -177,7 +177,11 @@ when the operator units change. Safe norms alone would leave that defect and
 the unscaled BiCGSTAB products in place. CSR row products use a binary64 fast
 path and the exact integer fallback described above when range or exact
 cancellation failure is detected. Krylov updates, coefficients and physical
-fields remain constrained by binary64 representation.
+fields remain constrained by binary64 representation. BiCGSTAB also audits
+the returned physical iterate when the recurrence breaks down: the reported
+norm is that of \(b-Ax\), or positive infinity if the iterate or its residual
+norm cannot be represented. This diagnostic does not turn a breakdown into a
+successful solve.
 
 The automated checks include exact nonsymmetric systems, a damped Newton solve
 with known root, and a layered, driven Maxwell problem. Its constant field is

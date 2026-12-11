@@ -1,0 +1,5 @@
+Linux x86_64
+model name	: INTEL(R) XEON(R) PLATINUM 8573C
+g++ (Debian 14.2.0-19) 14.2.0
+GCC Release, CPU 8, 768 MiB RLIMIT_AS, wait4 peak RSS.
+Four serial alternating pairs; each process ran two accepted physical steps.

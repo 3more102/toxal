@@ -27,6 +27,15 @@ struct AdaptiveHeat3DOptions {
     // macro-step fields only. Rejected/full-step trials are never published.
     // The vector reference is valid only during the callback; exceptions propagate.
     std::function<void(std::size_t, double, const std::vector<double>&)> on_step;
+    // Opt in to a lower peak ownership budget: discard the completed full
+    // trial's matrices, dynamic endpoints and IC(0) factor before the refined
+    // solve. The full temperature still drives the same error estimator.
+    // Full-trial caching across attempts is lost; half-step reuse is unchanged.
+    bool release_full_trial_cache{false};
+    // Drop the half-step slot after both half solves complete, before the
+    // next full trial. Reuse within the pair remains intact, but identical
+    // half operators and factors must be rebuilt across attempts.
+    bool release_half_trial_cache_after_pair{false};
 };
 
 struct AdaptiveHeatAttempt3D {
@@ -63,11 +72,14 @@ struct AdaptiveHeat3DResult {
 // Compare a full step with two half steps from the same initial nodal state.
 // Accept the two-half-step field, not an extrapolation. Rejected attempts
 // never modify the accepted field or its energy diagnostics.
-// p=1 for backward Euler, p=2 for Crank-Nicolson.
+// p=1 for backward Euler, p=2 for Crank-Nicolson. If the absolute clock
+// materially rounds the midpoint, use the represented substep widths and
+// their corresponding Richardson weight. A missing midpoint fails closed.
 // Prepares static mesh/material/load operators once per study and caches
 // separate full-step and half-step systems across trials. Step operators are
 // reused only when dt, scheme and endpoint Robin matrices match exactly.
 // Cached CG reuses IC(0) only when the constrained CSR system is identical.
+// The optional release policies can give up full- or half-cache reuse across trials.
 // Throws on invalid options, solver failure, unreachable tolerance at
 // min_step, non-advancing floating-point time, or max_attempts exhaustion.
 [[nodiscard]] AdaptiveHeat3DResult solve_adaptive_heat_3d(

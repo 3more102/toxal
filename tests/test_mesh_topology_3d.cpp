@@ -1,11 +1,13 @@
 #include "test_framework.hpp"
 
 #include "nova/fem/mesh3d.hpp"
+#include "../src/fem/mesh3d_validation.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 namespace {
@@ -176,4 +178,94 @@ NOVA_TEST(tetrahedral_mesh_rejects_a_folded_shared_face_and_an_unused_vertex) {
         NOVA_REQUIRE(rejected);
         mesh.elements.resize(1); // The last vertex now has no supporting cell.
     }
+}
+
+NOVA_TEST(flat_mesh_3d_preserves_ordered_outward_tuples) {
+    using namespace nova::fem;
+    auto box=make_box_mesh_3d(0,1,0,1,0,1,1,1,1);
+    std::swap(box.mesh.elements.front()[2],box.mesh.elements.front()[3]);
+    const std::vector<BoundaryFace3D> previous{
+        {0,3,1},{0,1,5},{0,2,3},{0,6,2},{0,5,4},{0,4,6},
+        {1,3,7},{5,1,7},{3,2,7},{2,6,7},{4,5,7},{6,4,7}
+    };
+    NOVA_REQUIRE(extract_boundary_faces_3d(box.mesh)==previous);
+    std::reverse(box.mesh.elements.begin(),box.mesh.elements.end());
+    NOVA_REQUIRE(extract_boundary_faces_3d(box.mesh)==previous);
+}
+
+NOVA_TEST(flat_mesh_3d_distinguishes_duplicate_folded_and_nonmanifold_topology) {
+    using namespace nova::fem;
+    const auto reason=[](const TetrahedralMesh3D& mesh) {
+        try { mesh.validate(); } catch(const std::invalid_argument& e) {
+            return std::string(e.what());
+        }
+        return std::string{};
+    };
+    TetrahedralMesh3D mesh{
+        {{0,0,0},{1,0,0},{0,1,0},{0,0,1},{0,0,-1},{.25,.25,.5}},
+        {{0,1,2,3},{2,0,1,3}}
+    };
+    NOVA_REQUIRE(reason(mesh)=="Mesh contains a duplicate tetrahedron.");
+    mesh.elements[1]={2,0,1,5};
+    NOVA_REQUIRE(reason(mesh)=="Tetrahedra occupy the same side of a shared face.");
+    mesh.elements.insert(mesh.elements.begin()+1,{0,2,1,4});
+    NOVA_REQUIRE(reason(mesh)=="More than two tetrahedra share a face.");
+}
+
+NOVA_TEST(checkpoint_topology_bins_preserve_exact_mesh_validation_and_diagnostic_order) {
+    using namespace nova::fem;
+    auto base=make_box_mesh_3d(0,1,0,1,0,1,3,3,3).mesh;
+    std::reverse(base.elements.begin(),base.elements.end());
+    for (const std::size_t target:{1U,67U,85U,199U,10000U}) {
+        detail::validate_checkpoint_mesh_3d(base,target);
+    }
+    const auto error=[](const auto& action) {
+        try { action(); }
+        catch (const std::invalid_argument& e) { return std::string(e.what()); }
+        catch (const std::out_of_range& e) { return std::string(e.what()); }
+        return std::string{};
+    };
+    for (const int variant:{0,1,2,3,4,5}) {
+        auto mesh=base;
+        const auto first=mesh.nodes.size();
+        mesh.nodes.insert(mesh.nodes.end(),{{3,3,3},{4,3,3},{3,4,3},{3,3,4},
+                                          {3,3,2},{3.5,3.5,4}});
+        mesh.elements.push_back({first,first+1,first+2,first+3});
+        mesh.elements.push_back({first+2,first+1,first,
+                                 variant==0 ? first+5 : first+4});
+        if (variant==1) mesh.elements.push_back({first,first+1,first+2,first+5});
+        if (variant==2) mesh.elements.push_back(mesh.elements.back());
+        if (variant==4) mesh.elements.back()[3]=mesh.nodes.size();
+        if (variant==5) mesh.elements.back()[3]=mesh.elements.back()[0];
+        const auto expected=error([&]{mesh.validate();});
+        NOVA_REQUIRE(!expected.empty());
+        for (const std::size_t target:{1U,67U,85U,199U,10000U}) {
+            NOVA_REQUIRE(error([&]{detail::validate_checkpoint_mesh_3d(mesh,target);})==expected);
+        }
+    }
+}
+
+
+NOVA_TEST(checkpoint_binned_duplicates_match_across_distant_element_order) {
+    using namespace nova::fem;
+    auto mesh=make_box_mesh_3d(0,1,0,1,0,1,4,3,2).mesh;
+    // 144 cells, fewer than 32 cells in any least-vertex group on this box.
+    // Place the duplicate at the other end in reversed vertex order; it must
+    // still go to the same bucket and retain the duplicate-specific error.
+    constexpr std::size_t target=32U;
+    std::vector<std::size_t> counts(mesh.nodes.size());
+    for (const auto& cell:mesh.elements) ++counts[*std::min_element(cell.begin(),cell.end())];
+    auto duplicate=mesh.elements.front();
+    const auto first=*std::min_element(duplicate.begin(),duplicate.end());
+    ++counts[first];
+    NOVA_REQUIRE(mesh.elements.size()>target);
+    NOVA_REQUIRE(*std::max_element(counts.begin(),counts.end())<=target);
+    std::reverse(duplicate.begin(),duplicate.end());
+    mesh.elements.push_back(duplicate);
+    bool rejected=false;
+    try { detail::validate_checkpoint_mesh_3d(mesh,target); }
+    catch (const std::invalid_argument& e) {
+        rejected=std::string(e.what())=="Mesh contains a duplicate tetrahedron.";
+    }
+    NOVA_REQUIRE(rejected);
 }

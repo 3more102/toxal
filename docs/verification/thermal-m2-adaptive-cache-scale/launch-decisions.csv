@@ -1,0 +1,3 @@
+n,cache,source_grid_peak_address_kib,projected_address_kib,cap_kib,decision
+64,release,633980,974972,1048576,two_completed
+64,keep,779068,1190597,1048576,not_run

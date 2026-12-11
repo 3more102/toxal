@@ -1,0 +1,3 @@
+variant,cells,mode,frames,source_samples,error,trace_bytes,trace_sha256
+control,2359296,static,0,9437184,Transient 3D source must be finite.,0,e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+candidate,2359296,static,0,9437184,Transient 3D source must be finite.,0,e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855

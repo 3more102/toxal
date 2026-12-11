@@ -1,10 +1,13 @@
 #pragma once
 
 #include "nova/fem/diffusion_3d.hpp"
+#include "nova/linalg/conjugate_gradient.hpp"
 #include "nova/linalg/csr_matrix.hpp"
 
+#include <array>
 #include <cstddef>
 #include <functional>
+#include <stdexcept>
 #include <vector>
 
 namespace nova::fem {
@@ -40,6 +43,16 @@ struct TimeDependentRobinBoundaryFace3D {
 // C(x) dT/dt; when time_dependent_volumetric_capacity is supplied, storage is
 // conservative: d(C(x,t) T)/dt. Conductivity may vary as K(x,y,z,t).
 
+enum class TransientHeatSourceQuadrature3D {
+    DegreeTwo,
+    DegreeThree
+};
+
+enum class TransientHeatCapacityQuadrature3D {
+    DegreeTwo,
+    DegreeThree
+};
+
 struct TransientHeat3DProblem {
     ScalarDiffusion3DProblem diffusion;
     // Static capacity: exactly one positive spatial C(x) or one positive C per
@@ -70,11 +83,51 @@ struct TransientHeat3DProblem {
     // Optional time-varying positive volumetric heat capacity. Mutually
     // exclusive with volumetric_capacity and cell_volumetric_capacity.
     ScalarField3DTime time_dependent_volumetric_capacity;
+    // Optional positive static capacity values in mesh.nodes ordering,
+    // interpolated with P1 basis functions. Mutually exclusive with every
+    // other capacity representation. Integrates C_h phi_i phi_j exactly.
+    std::vector<double> nodal_volumetric_capacity;
+    // Optional positive interior degree-three rule for volumetric source
+    // callbacks (static and time-dependent). Exact for a quadratic spatial
+    // source times a P1 shape on an affine tetrahedron, up to roundoff.
+    // Does not change time sampling, material/face quadrature or cell-only sources.
+    TransientHeatSourceQuadrature3D source_quadrature{
+        TransientHeatSourceQuadrature3D::DegreeTwo};
+    // Optional additive, time-independent, element-local source in W/m^3.
+    // Each row contains four signed values in local connectivity order.
+    // The positive part of their P1 interpolant is integrated exactly over
+    // the active part of the tetrahedron, up to roundoff. Empty disables it;
+    // otherwise supply one row per element. Values may jump between elements.
+    std::vector<std::array<double,4>> cell_positive_affine_source;
+    // Continuous P1 signed source potential, one value per mesh node in
+    // W/m^3, clipped in each element as above. A compact alternative for
+    // shared vertex values; mutually exclusive with the element-local form.
+    std::vector<double> nodal_positive_affine_source;
+    // Optional positive degree-three rule for time_dependent_volumetric_capacity
+    // only. Integrates spatially affine C(x,t) times each P1 mass entry exactly
+    // at each endpoint, up to roundoff. Conductivity and source rules are
+    // independent. DegreeTwo retains the original material sampling.
+    TransientHeatCapacityQuadrature3D capacity_quadrature{
+        TransientHeatCapacityQuadrature3D::DegreeTwo};
 };
 
 enum class TransientHeat3DScheme {
     BackwardEuler,
     CrankNicolson
+};
+
+struct TransientHeatStepDiagnostics3D;
+
+// Optional elapsed wall seconds from the steady clock for an accepted step.
+// These stages exclude initial preparation, user callbacks and serialization.
+struct TransientHeatStepTimings3D {
+    double endpoint_loads_seconds{};
+    double material_seconds{};
+    double operator_seconds{};
+    double rhs_seconds{};
+    double linear_solve_seconds{};
+    double diagnostics_seconds{};
+    linalg::ConjugateGradientTimings cg{};
 };
 
 struct TransientHeat3DOptions {
@@ -91,6 +144,19 @@ struct TransientHeat3DOptions {
     // Default preserves the pre-existing per-step full fields.
     // Set false with on_step to keep CG diagnostics but not copy every field.
     bool retain_step_solutions{true};
+    // Runs after convergence, finite diagnostics and any configured balance
+    // limit, before on_step; never runs for the initial field. References are
+    // valid only during the callback. Throwing stops before on_step publishes.
+    std::function<void(std::size_t, const std::vector<double>&,
+        const TransientHeatStepDiagnostics3D&, const linalg::SolverResult&)> on_accepted_step;
+    // Optional profiling observer. No clocks are sampled if absent. Fires
+    // before other accepted-step observers, never for step 0 or rejection.
+    std::function<void(std::size_t, const TransientHeatStepTimings3D&)> on_step_timings;
+    // Trade possible re-factorization for lower peak memory: release the
+    // old IC(0) factor and its CSR owner on an operator-cache miss.
+    // Unchanged operator keys still reuse IC(0). Default preserves reuse
+    // even when different operator keys produce an exactly equal CSR.
+    bool release_obsolete_ic0_early{false};
 };
 
 // All energies are integrated over a single time step in joules.
@@ -124,6 +190,36 @@ struct TransientHeat3DResult {
 
 [[nodiscard]] TransientHeat3DResult solve_transient_heat_3d(
     const TransientHeat3DProblem& problem,
+    const TransientHeat3DOptions& options = {}
+);
+
+// A converged linear solve did not meet the caller's discrete heat-budget
+// limit. residual_joules() retains the sign of the reported balance residual.
+class TransientHeat3DBalanceLimitExceeded : public std::runtime_error {
+public:
+    TransientHeat3DBalanceLimitExceeded(
+        std::size_t step, double time, double residual_joules, double limit_joules);
+
+    [[nodiscard]] std::size_t step() const noexcept { return step_; }
+    [[nodiscard]] double time() const noexcept { return time_; }
+    [[nodiscard]] double residual_joules() const noexcept { return residual_joules_; }
+    [[nodiscard]] double limit_joules() const noexcept { return limit_joules_; }
+
+private:
+    std::size_t step_;
+    double time_;
+    double residual_joules_;
+    double limit_joules_;
+};
+
+// Same fixed-step integration, with an inclusive, finite, nonnegative per-step
+// bound on abs(balance_residual) in joules. A failing step throws
+// TransientHeat3DBalanceLimitExceeded before its on_step callback. Frame zero
+// and previously accepted callbacks are not rolled back. This checks only
+// discrete budget closure, not separate reaction/flux accuracy or local error.
+[[nodiscard]] TransientHeat3DResult solve_transient_heat_3d_with_balance_limit(
+    const TransientHeat3DProblem& problem,
+    double max_abs_balance_joules,
     const TransientHeat3DOptions& options = {}
 );
 

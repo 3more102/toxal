@@ -132,7 +132,18 @@ NOVA_TEST(elasticity_3d_uniaxial_traction_recovers_analytic_stress) {
         }
     }
     NOVA_REQUIRE(!problem.face_tractions.empty());
+    problem.recover_nodal_force_residual=true;
     const auto solved = solve_linear_elasticity_3d(problem);
+    NOVA_REQUIRE(solved.nodal_force_residual_N.size()==problem.mesh.nodes.size());
+    double axial_reaction=0.;
+    for (std::size_t i=0;i<problem.mesh.nodes.size();++i) {
+        const auto& residual=solved.nodal_force_residual_N[i];
+        if (problem.mesh.nodes[i].x==0.) axial_reaction+=residual[0];
+        else NOVA_REQUIRE_NEAR(residual[0],0.,1e-7);
+        NOVA_REQUIRE_NEAR(residual[1],0.,1e-7);
+        NOVA_REQUIRE_NEAR(residual[2],0.,1e-7);
+    }
+    NOVA_REQUIRE_NEAR(axial_reaction,-10.,1e-7);
     NOVA_REQUIRE(solved.linear_solver.converged);
     for (std::size_t i = 0; i < problem.mesh.nodes.size(); ++i) {
         const auto& p = problem.mesh.nodes[i];
@@ -306,4 +317,101 @@ NOVA_TEST(elasticity_3d_rejects_malformed_or_nonfinite_thermal_inputs) {
     const auto solved = solve_linear_elasticity_3d(problem);
     NOVA_REQUIRE(solved.linear_solver.converged);
     NOVA_REQUIRE_NEAR(solved.strain_energy_joules, 0.0, 1.0e-12);
+}
+
+NOVA_TEST(elasticity_3d_clamped_reactions_use_thermal_stress_and_both_applied_loads) {
+    LinearElasticity3DProblem p;
+    p.mesh.nodes={{0,0,0},{1,0,0},{0,1,0},{0,0,1}};
+    p.mesh.elements={{0,2,1,3}}; // inverted orientation must not change forces
+    p.cell_materials={{2000.,.25}};
+    p.cell_thermal_expansion_per_kelvin={.001};
+    p.cell_temperature_change_kelvin={10.};
+    p.cell_body_force_density={{12.,24.,36.}};
+    p.face_tractions={{{0,2,3},{3.,6.,9.}}};
+    for (std::size_t node=0;node<4;++node) p.prescribed_displacements.push_back({node,{}});
+    const auto without=solve_linear_elasticity_3d(p);
+    NOVA_REQUIRE(without.nodal_force_residual_N.empty());
+    p.recover_nodal_force_residual=true;
+    const auto r=solve_linear_elasticity_3d(p);
+    NOVA_REQUIRE(r.linear_solver.converged);
+    NOVA_REQUIRE(r.displacement==without.displacement);
+    NOVA_REQUIRE(r.cell_stress==without.cell_stress);
+    NOVA_REQUIRE(r.nodal_force_residual_N.size()==4);
+    // V = 1/6; actual stress = -40 I Pa. Consistent body load is
+    // f/24 per node; the traction contributes t/6 to the x=0 vertices.
+    constexpr std::array<ElasticVector3D,4> gradients{{
+        {-1.,-1.,-1.},{1.,0.,0.},{0.,1.,0.},{0.,0.,1.}}};
+    for (std::size_t node=0;node<4;++node) {
+        for (std::size_t axis=0;axis<3;++axis) {
+            const auto expected=-40.*gradients[node][axis]/6. -
+                static_cast<double>(axis+1)*(node==1?.5:1.);
+            NOVA_REQUIRE_NEAR(r.nodal_force_residual_N[node][axis],expected,1e-12);
+        }
+    }
+}
+
+NOVA_TEST(elasticity_3d_does_not_report_support_reactions_from_an_incomplete_solve) {
+    const auto box=make_box_mesh_3d(0.,1.,0.,1.,0.,1.,3U,3U,3U);
+    auto p=make_model(box,2000.,.25);
+    for (std::size_t node=0;node<p.mesh.nodes.size();++node)
+        if (p.mesh.nodes[node].x==0.) p.prescribed_displacements.push_back({node,{}});
+    p.cell_body_force_density.assign(p.mesh.elements.size(),{1.,2.,3.});
+    p.recover_nodal_force_residual=true;
+    const auto r=solve_linear_elasticity_3d(p,{1,1e-12,1e-14,nova::linalg::PreconditionerType::Jacobi});
+    NOVA_REQUIRE(!r.linear_solver.converged);
+    NOVA_REQUIRE(r.nodal_force_residual_N.empty());
+}
+
+NOVA_TEST(elasticity_3d_minimal_cartesian_restraints_allow_stress_free_expansion) {
+    const auto box=make_box_mesh_3d(.25,1.25,-.5,.5,2.,3.,2U,2U,2U);
+    auto p=make_model(box,2000.,.3);
+    p.cell_thermal_expansion_per_kelvin.assign(p.mesh.elements.size(),.001);
+    p.cell_temperature_change_kelvin.assign(p.mesh.elements.size(),12.);
+    const auto find_node=[&](double x,double y,double z) {
+        for (std::size_t i=0;i<p.mesh.nodes.size();++i) {
+            const auto point=p.mesh.nodes[i];
+            if (point.x==x && point.y==y && point.z==z) return i;
+        }
+        throw std::runtime_error("missing anchor");
+    };
+    const auto origin=find_node(.25,-.5,2.);
+    const auto x_axis=find_node(1.25,-.5,2.);
+    const auto y_axis=find_node(.25,.5,2.);
+    // Three, two and one restrictions; the remaining components are free.
+    // Nonzero inactive values must not accidentally become constraints.
+    p.prescribed_displacements={{origin,{0.,0.,0.}},
+                                {x_axis,{7.,0.,0.},{false,true,true}},
+                                {y_axis,{8.,9.,0.},{false,false,true}}};
+    p.recover_nodal_force_residual=true;
+    const auto r=solve_linear_elasticity_3d(p,{5000,1e-12,1e-14,nova::linalg::PreconditionerType::IncompleteCholesky0});
+    NOVA_REQUIRE(r.linear_solver.converged);
+    NOVA_REQUIRE(r.nodal_force_residual_N.size()==p.mesh.nodes.size());
+    for (std::size_t i=0;i<p.mesh.nodes.size();++i) {
+        const auto q=p.mesh.nodes[i];
+        NOVA_REQUIRE_NEAR(r.displacement[i][0],.012*(q.x-.25),1e-11);
+        NOVA_REQUIRE_NEAR(r.displacement[i][1],.012*(q.y+.5),1e-11);
+        NOVA_REQUIRE_NEAR(r.displacement[i][2],.012*(q.z-2.),1e-11);
+        for (const auto value:r.nodal_force_residual_N[i]) NOVA_REQUIRE_NEAR(value,0.,1e-8);
+    }
+    for (const auto& stress:r.cell_stress)
+        for (const auto value:stress) NOVA_REQUIRE_NEAR(value,0.,1e-8);
+    NOVA_REQUIRE_NEAR(r.strain_energy_joules,0.,1e-18);
+    p.prescribed_displacements.pop_back();
+    NOVA_REQUIRE(rejects([&]{return solve_linear_elasticity_3d(p);}));
+}
+
+NOVA_TEST(elasticity_3d_checks_cartesian_restraint_rank_on_every_component) {
+    LinearElasticity3DProblem p;
+    p.mesh.nodes={{0,0,0},{1,0,0},{0,1,0},{0,0,1},{2,0,0},{3,0,0},{2,1,0},{2,0,1}};
+    p.mesh.elements={{0,1,2,3},{4,5,6,7}};
+    p.cell_materials={{2000.,.25},{2000.,.25}};
+    p.prescribed_displacements={{0,{}},{1,{}},{2,{}},
+        {4,{}, {true,true,true}},{5,{}, {false,true,true}},{6,{}, {false,true,false}}};
+    // Six active DOFs on the second component are not sufficient: the
+    // two z restraints there lie on the x-axis, leaving rotation about x.
+    NOVA_REQUIRE(rejects([&]{return solve_linear_elasticity_3d(p);}));
+    p.prescribed_displacements.back().active={false,false,true};
+    NOVA_REQUIRE(solve_linear_elasticity_3d(p).linear_solver.converged);
+    p.prescribed_displacements.back().active={false,false,false};
+    NOVA_REQUIRE(rejects([&]{return solve_linear_elasticity_3d(p);}));
 }

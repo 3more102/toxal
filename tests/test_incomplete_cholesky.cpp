@@ -6,8 +6,11 @@
 #include "nova/linalg/conjugate_gradient.hpp"
 #include "nova/linalg/gmres.hpp"
 #include "nova/linalg/incomplete_cholesky.hpp"
+#include "../src/linalg/compact_ic0_factor.hpp"
 
 #include <array>
+#include <bit>
+#include <cstdint>
 #include <cmath>
 #include <limits>
 #include <stdexcept>
@@ -253,4 +256,113 @@ NOVA_TEST(cached_cg_reuses_identical_matrices_and_rebuilds_changed_coefficients_
     NOVA_REQUIRE(cache.factor_builds() == 3);
     NOVA_REQUIRE(cache.solve(changed_pattern, changed_pattern.multiply(solution_two), options).converged);
     NOVA_REQUIRE(cache.factor_builds() == 3);
+}
+
+NOVA_TEST(compact_ic0_indices_check_both_dimensions_and_offsets_without_narrowing) {
+    using nova::linalg::detail::ic0_u32_fits;
+    constexpr std::uint64_t max32=std::numeric_limits<std::uint32_t>::max();
+    NOVA_REQUIRE(ic0_u32_fits(max32+1U,max32));
+    NOVA_REQUIRE(!ic0_u32_fits(max32+2U,max32));
+    NOVA_REQUIRE(!ic0_u32_fits(max32+1U,max32+1U));
+    NOVA_REQUIRE(!ic0_u32_fits(0,0));
+}
+
+NOVA_TEST(compact_ic0_matches_native_apply_on_sparse_rows_and_rejects_bad_input) {
+    using namespace nova::linalg;
+    constexpr std::size_t n=160;
+    std::vector<Triplet> entries;
+    for (std::size_t i=0;i<n;++i) {
+        entries.push_back({i,i,10.0+static_cast<double>(i%7)});
+        for (const auto offset : {1U,5U,19U}) {
+            if (i+offset<n) {
+                const auto v=(i%2==0 ? .125 : -.125)*offset;
+                entries.push_back({i,i+offset,v});
+                entries.push_back({i+offset,i,v});
+            }
+        }
+    }
+    const auto a=CsrMatrix::from_triplets(n,n,entries);
+    const IncompleteCholesky0 native(a);
+    const detail::CompactIc0Factor compact(a);
+    NOVA_REQUIRE(compact.uses_u32()==(sizeof(std::size_t)>sizeof(std::uint32_t)));
+    std::vector<double> rhs(n), out(n);
+    for (std::size_t trial=0;trial<17;++trial) {
+        for (std::size_t i=0;i<n;++i) {
+            rhs[i]=.125*(static_cast<double>((trial*19+i*13)%105)-52.0);
+        }
+        compact.apply_into(rhs,out);
+        NOVA_REQUIRE(out==native.apply(rhs));
+    }
+    // CG uses separate scratch; exact aliasing also occurs in one-vector solves.
+    auto in_place=rhs;
+    compact.apply_into(in_place,in_place);
+    for (std::size_t i=0;i<n;++i) {
+        NOVA_REQUIRE(std::bit_cast<std::uint64_t>(in_place[i])==std::bit_cast<std::uint64_t>(out[i]));
+    }
+    const auto previous_output=out;
+    bool bad_width=false, nonfinite=false;
+    try { compact.apply_into(rhs,std::span(out).first(n-1)); }
+    catch (const std::invalid_argument&) { bad_width=true; }
+    rhs.back()=std::numeric_limits<double>::infinity();
+    try { compact.apply_into(rhs,out); }
+    catch (const std::invalid_argument&) { nonfinite=true; }
+    NOVA_REQUIRE(bad_width && nonfinite);
+    NOVA_REQUIRE(out==previous_output);
+}
+
+NOVA_TEST(ic0_fma_dispatch_can_force_portable_and_keeps_both_index_widths_exact) {
+    using namespace nova::linalg::detail;
+    const auto portable=choose_ic0_apply_kernels(false);
+    const auto automatic=choose_ic0_apply_kernels();
+    NOVA_REQUIRE(!portable.uses_x86_fma);
+    NOVA_REQUIRE((automatic.compact!=portable.compact)==automatic.uses_x86_fma);
+    NOVA_REQUIRE((automatic.native!=portable.native)==automatic.uses_x86_fma);
+    const auto check=[&](auto compact_tag, auto selected, auto fallback) {
+        using Index=decltype(compact_tag);
+        const std::vector<Index> offsets{0,0,1,3,4}, cols{0,0,1,2};
+        const std::vector<double> lower{0.17,-0.12,0.013,0.375};
+        const std::vector<double> diagonal{1.3,0.875,2.0,1.4};
+        for (int trial=0;trial<100;++trial) {
+            std::vector<double> a{std::ldexp(1.1,trial-55),-.125*trial,
+                                  trial%2==0 ? -0. : 0., -.49613};
+            const auto rhs=a;
+            auto b=a;
+            selected(offsets,cols,lower,diagonal,rhs,a);
+            fallback(offsets,cols,lower,diagonal,b,b);
+            for (std::size_t i=0;i<a.size();++i) {
+                NOVA_REQUIRE(std::bit_cast<std::uint64_t>(a[i])==std::bit_cast<std::uint64_t>(b[i]));
+            }
+        }
+
+        const std::vector<Index> single_offsets{0,0};
+        std::string current, baseline;
+        auto overflow=[&](auto f, auto& error) {
+            std::array values{std::numeric_limits<double>::max()};
+            try { f(single_offsets,{},{},{0.5},values,values); }
+            catch (const std::overflow_error& e) { error=e.what(); }
+        };
+        overflow(selected,current);
+        overflow(fallback,baseline);
+        NOVA_REQUIRE(!current.empty() && current==baseline);
+    };
+    check(std::uint32_t{},automatic.compact,portable.compact);
+    check(std::size_t{},automatic.native,portable.native);
+}
+
+NOVA_TEST(compact_ic0_automatic_and_forced_portable_keep_factor_solve_identical) {
+    using namespace nova::linalg;
+    const auto a=CsrMatrix::from_triplets(3,3,{
+        {0,0,4.25},{0,1,.32},{1,0,.32},{1,1,5.5},{1,2,-.19},{2,1,-.19},{2,2,1.4}});
+    const detail::CompactIc0Factor automatic(a);
+    const detail::CompactIc0Factor portable(a,false);
+    NOVA_REQUIRE(!portable.uses_x86_fma());
+    const std::array rhs{-.125,0.75,-.32};
+    std::array<double,3> x{}, y{};
+    automatic.apply_into(rhs,x);
+    portable.apply_into(rhs,y);
+    NOVA_REQUIRE(x==y);
+    const IncompleteCholesky0 native(a);
+    for (std::size_t i=0;i<x.size();++i) {
+        NOVA_REQUIRE(x[i]==native.apply(rhs)[i]);
+    }
 }

@@ -1,0 +1,4 @@
+source_J 0
+dirichlet_J 0
+balance_J 0
+independent_J 3.7569086172630759e-132

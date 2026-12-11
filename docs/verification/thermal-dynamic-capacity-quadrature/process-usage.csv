@@ -1,0 +1,13 @@
+size,implementation,repeat,wall_seconds,peak_child_rss_KiB
+compact,candidate,1,0.182719,8320
+compact,candidate,2,0.188959,8320
+compact,legacy,1,0.053739,8320
+compact,legacy,2,0.056679,8320
+large,candidate,1,14.478335,147012
+large,candidate,2,14.172781,146820
+large,legacy,1,3.634062,85440
+large,legacy,2,4.761184,85632
+medium,candidate,1,1.405862,21604
+medium,candidate,2,1.591735,21484
+medium,legacy,1,0.422186,12564
+medium,legacy,2,0.671356,12560

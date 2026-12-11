@@ -1,10 +1,11 @@
 #include "nova/linalg/csr_matrix.hpp"
-#include "csr_exact_dot.hpp"
+#include "csr_row_dot.hpp"
+#include "csr_combination_walker.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <limits>
-#include <map>
+#include <numeric>
 #include <stdexcept>
 
 namespace nova::linalg {
@@ -19,8 +20,15 @@ CsrMatrix CsrMatrix::from_triplets(
         throw std::invalid_argument("CSR drop tolerance must be finite and non-negative.");
     }
 
-    std::vector<std::map<std::size_t, double>> row_entries(rows);
+    CsrMatrix matrix;
+    matrix.rows_ = rows;
+    matrix.columns_ = columns;
+    if (rows >= matrix.row_offsets_.max_size()) {
+        throw std::length_error("CSR row offsets exceed the supported size.");
+    }
 
+    bool ordered = true;
+    const Triplet* previous = nullptr;
     for (const Triplet& entry : entries) {
         if (entry.row >= rows || entry.column >= columns) {
             throw std::out_of_range("CSR triplet index is outside matrix dimensions.");
@@ -28,27 +36,69 @@ CsrMatrix CsrMatrix::from_triplets(
         if (!std::isfinite(entry.value)) {
             throw std::invalid_argument("CSR triplet value must be finite.");
         }
+        if (previous && (entry.row < previous->row ||
+                         (entry.row == previous->row && entry.column < previous->column))) {
+            ordered = false;
+        }
+        previous = &entry;
+    }
 
-        double& accumulated = row_entries[entry.row][entry.column];
-        accumulated += entry.value;
-        if (!std::isfinite(accumulated)) {
-            throw std::overflow_error("CSR duplicate accumulation produced a non-finite value.");
+    // Ordered input needs no copy. Otherwise stably bucket *indices* by row,
+    // then sort within each row, using original index to keep equal column
+    // contributions in caller order. This reproduces duplicate rounding
+    // without allocating a tree node per distinct coefficient.
+    std::vector<std::size_t> order;
+    if (!ordered) {
+        std::vector<std::size_t> row_start(rows + 1, 0);
+        for (const auto& entry : entries) {
+            ++row_start[entry.row + 1];
+        }
+        std::partial_sum(row_start.begin(), row_start.end(), row_start.begin());
+        order.resize(entries.size());
+        {
+            auto next = row_start;
+            for (std::size_t i = 0; i < entries.size(); ++i) {
+                order[next[entries[i].row]++] = i;
+            }
+        }
+        for (std::size_t row = 0; row < rows; ++row) {
+            const auto count = row_start[row + 1] - row_start[row];
+            if (count < 2) continue;
+            auto indices = std::span(order).subspan(row_start[row], count);
+            std::sort(indices.begin(), indices.end(), [&](std::size_t i, std::size_t j) {
+                const auto ci = entries[i].column;
+                const auto cj = entries[j].column;
+                return ci == cj ? i < j : ci < cj;
+            });
         }
     }
 
-    CsrMatrix matrix;
-    matrix.rows_ = rows;
-    matrix.columns_ = columns;
     matrix.row_offsets_.resize(rows + 1, 0);
-
-    for (std::size_t row = 0; row < rows; ++row) {
-        for (const auto& [column, value] : row_entries[row]) {
-            if (std::abs(value) > drop_tolerance) {
-                matrix.column_indices_.push_back(column);
-                matrix.values_.push_back(value);
+    const auto assemble = [&](const auto& at_index) {
+        std::size_t next = 0;
+        for (std::size_t row = 0; row < rows; ++row) {
+            while (next < entries.size() && at_index(next).row == row) {
+                const auto column = at_index(next).column;
+                double accumulated = 0.0;
+                do {
+                    accumulated += at_index(next++).value;
+                    if (!std::isfinite(accumulated)) {
+                        throw std::overflow_error("CSR duplicate accumulation produced a non-finite value.");
+                    }
+                } while (next < entries.size() && at_index(next).row == row &&
+                         at_index(next).column == column);
+                if (std::abs(accumulated) > drop_tolerance) {
+                    matrix.column_indices_.push_back(column);
+                    matrix.values_.push_back(accumulated);
+                }
             }
+            matrix.row_offsets_[row + 1] = matrix.values_.size();
         }
-        matrix.row_offsets_[row + 1] = matrix.values_.size();
+    };
+    if (ordered) {
+        assemble([&](std::size_t i) -> const Triplet& { return entries[i]; });
+    } else {
+        assemble([&](std::size_t i) -> const Triplet& { return entries[order[i]]; });
     }
 
     return matrix;
@@ -78,83 +128,36 @@ std::vector<double> CsrMatrix::multiply(const std::span<const double> vector) co
     }
 
     std::vector<double> result(rows_, 0.0);
-    constexpr double min_normal = std::numeric_limits<double>::min();
-    for (std::size_t row = 0; row < rows_; ++row) {
-        const std::size_t begin = row_offsets_[row];
-        const std::size_t end = row_offsets_[row + 1U];
-        double sum = 0.0;
-        // Track the absolute dot-product scale without forming sum(|a_i*x_i),
-        // which could overflow even when the exact signed result is finite.
-        // This lets the fallback detect severe cancellation that leaves a
-        // nonzero *normal* binary64 result, not only zero/subnormal/Inf rows.
-        double absolute_scale = 0.0;
-        double scaled_absolute_sum = 0.0;
-        for (std::size_t index = begin; index < end; ++index) {
-            const double product = values_[index] * vector[column_indices_[index]];
-            sum += product;
-
-            const double magnitude = std::abs(product);
-            if (std::isfinite(magnitude) && magnitude > 0.0) {
-                if (magnitude > absolute_scale) {
-                    scaled_absolute_sum =
-                        scaled_absolute_sum * (absolute_scale / magnitude) + 1.0;
-                    absolute_scale = magnitude;
-                } else {
-                    scaled_absolute_sum += magnitude / absolute_scale;
-                }
-            }
-        }
-
-        bool cancellation_risk = false;
-        const std::size_t term_count = end - begin;
-        if (term_count > 1U && std::isfinite(sum) && absolute_scale > 0.0) {
-            const double operation_count = 2.0 * static_cast<double>(term_count);
-            const double n_epsilon =
-                operation_count * std::numeric_limits<double>::epsilon();
-            const double gamma = n_epsilon < 0.5
-                ? n_epsilon / (1.0 - n_epsilon)
-                : 1.0;
-            // Bound the trigger to a 1e-8 dot-product condition ratio. The
-            // gamma_n term is a conservative accumulation-error indicator;
-            // exact accumulation is reserved for rows where cancellation
-            // makes the normal fast-path result numerically suspect.
-            const double cancellation_fraction = std::min(1.0e-8, 8.0 * gamma);
-            const double normalized_error_bound =
-                cancellation_fraction * scaled_absolute_sum;
-            cancellation_risk =
-                std::abs(sum) / absolute_scale <= normalized_error_bound;
-        }
-
-        bool risky = !std::isfinite(sum) ||
-            (sum != 0.0 && std::abs(sum) < min_normal) || cancellation_risk;
-        if (sum == 0.0 && begin != end) risky = true;
-        if (risky) {
-            bool finite_inputs = true;
-            bool has_nonzero_factors = false;
-            for (std::size_t index = begin; index < end; ++index) {
-                const double entry = vector[column_indices_[index]];
-                finite_inputs = finite_inputs && std::isfinite(entry);
-                has_nonzero_factors =
-                    has_nonzero_factors || (values_[index] != 0.0 && entry != 0.0);
-            }
-            if (!finite_inputs) {
-                // Preserve ordinary IEEE propagation for NaN and infinity inputs.
-                result[row] = sum;
-                continue;
-            }
-            if (sum == 0.0 && !has_nonzero_factors) {
-                result[row] = sum;
-                continue;
-            }
-            result[row] = detail::exact_finite_row_dot(
-                std::span<const double>(values_).subspan(begin, end - begin),
-                std::span<const std::size_t>(column_indices_).subspan(begin, end - begin),
-                vector);
-        } else {
-            result[row] = sum;
-        }
-    }
+    multiply_rows_unchecked(0U, vector, result);
     return result;
+}
+
+double CsrMatrix::multiply_row(
+    const std::size_t row, const std::span<const double> vector
+) const {
+    if (row >= rows_) {
+        throw std::out_of_range("CSR row is outside matrix dimensions.");
+    }
+    if (vector.size() != columns_) {
+        throw std::invalid_argument("CSR matrix-vector dimension mismatch.");
+    }
+    double result = 0.0;
+    multiply_rows_unchecked(row, vector, std::span<double>(&result, 1U));
+    return result;
+}
+
+void CsrMatrix::multiply_rows_unchecked(
+    const std::size_t first_row, const std::span<const double> vector,
+    const std::span<double> result
+) const {
+    for (std::size_t offset = 0; offset < result.size(); ++offset) {
+        const std::size_t row = first_row + offset;
+        const std::size_t begin = row_offsets_[row];
+        const std::size_t count = row_offsets_[row + 1U] - begin;
+        result[offset] = detail::canonical_csr_row_dot(
+            std::span(values_).subspan(begin, count),
+            std::span(column_indices_).subspan(begin, count), vector);
+    }
 }
 
 double CsrMatrix::at(const std::size_t row, const std::size_t column) const {
@@ -188,45 +191,35 @@ CsrMatrix CsrMatrix::linear_combination(
     const CsrMatrix& a, const double scale_a,
     const CsrMatrix& b, const double scale_b
 ) {
-    if (a.rows_ != b.rows_ || a.columns_ != b.columns_) {
-        throw std::invalid_argument("CSR linear combination dimension mismatch.");
-    }
-    if (!std::isfinite(scale_a) || !std::isfinite(scale_b)) {
-        throw std::invalid_argument("CSR linear combination scales must be finite.");
-    }
+    detail::CsrCombinationWalker::validate(a, scale_a, b, scale_b);
     CsrMatrix result;
     result.rows_ = a.rows_;
     result.columns_ = a.columns_;
+    // Count only surviving entries: a union-size bound can still grossly
+    // overallocate when large overlapping terms cancel or a scale is zero.
+    // Using the same merge for both passes preserves arithmetic and ordering.
     result.row_offsets_.reserve(result.rows_ + 1U);
     result.row_offsets_.push_back(0U);
-    for (std::size_t row = 0; row < result.rows_; ++row) {
-        std::size_t ia = a.row_offsets_[row];
-        std::size_t ib = b.row_offsets_[row];
-        const std::size_t ea = a.row_offsets_[row + 1U];
-        const std::size_t eb = b.row_offsets_[row + 1U];
-        while (ia < ea || ib < eb) {
-            std::size_t column = 0;
-            double value = 0.0;
-            if (ib == eb || (ia < ea && a.column_indices_[ia] < b.column_indices_[ib])) {
-                column = a.column_indices_[ia];
-                value = scale_a * a.values_[ia++];
-            } else if (ia == ea || b.column_indices_[ib] < a.column_indices_[ia]) {
-                column = b.column_indices_[ib];
-                value = scale_b * b.values_[ib++];
-            } else {
-                column = a.column_indices_[ia];
-                value = scale_a * a.values_[ia++] + scale_b * b.values_[ib++];
+    const auto limit = std::min(result.column_indices_.max_size(), result.values_.max_size());
+    std::size_t entries = 0;
+    detail::CsrCombinationWalker::walk_valid(a, scale_a, b, scale_b,
+        [](auto) {},
+        [&](auto, auto, double) {
+            if (entries == limit) {
+                throw std::length_error("CSR linear combination has too many nonzeros.");
             }
-            if (!std::isfinite(value)) {
-                throw std::overflow_error("CSR linear combination produced a non-finite value.");
-            }
-            if (value != 0.0) {
-                result.column_indices_.push_back(column);
-                result.values_.push_back(value);
-            }
-        }
-        result.row_offsets_.push_back(result.values_.size());
-    }
+            ++entries;
+        },
+        [](auto) {});
+    result.column_indices_.reserve(entries);
+    result.values_.reserve(entries);
+    detail::CsrCombinationWalker::walk_valid(a, scale_a, b, scale_b,
+        [](auto) {},
+        [&](auto, auto column, double value) {
+            result.column_indices_.push_back(column);
+            result.values_.push_back(value);
+        },
+        [&](auto) { result.row_offsets_.push_back(result.values_.size()); });
     return result;
 }
 

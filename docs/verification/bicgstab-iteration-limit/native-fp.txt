@@ -1,0 +1,3 @@
+[PASS] bicgstab_reports_explicit_residual_at_iteration_cap
+[PASS] bicgstab_accepts_true_convergence_at_iteration_cap
+Executed 11 tests; 0 failed.

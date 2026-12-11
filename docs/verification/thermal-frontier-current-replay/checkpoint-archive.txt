@@ -1,0 +1,3 @@
+native_bytes=833732714
+archive_bytes=127016845
+verification=decompress-and-byte-compare

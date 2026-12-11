@@ -1,0 +1,6 @@
+1: CONSISTENT_PLANAR_P1 tets=6240 free_nodes=1600 average_err_K=0.17828085053293 p1_err_K=0.12683756880656 total_W=0.0002046299044885 balance_W=3.2181984509523e-17 seconds=0.016084585
+1: Executed 558 tests; 0 failed.
+
+100% tests passed out of 18
+
+Total Test time (real) =  10.09 sec

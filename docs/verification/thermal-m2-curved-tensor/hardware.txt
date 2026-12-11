@@ -1,0 +1,5 @@
+Linux x86_64
+model name	: AMD EPYC 9V74 80-Core Processor
+g++ (Debian 14.2.0-19) 14.2.0
+Release build; CPU 8, 768 MiB virtual-memory cap, ru_maxrss from wait4.
+Each measured process solves three two-step runs: aligned, rotated, frozen.

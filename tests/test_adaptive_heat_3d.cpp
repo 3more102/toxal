@@ -1,8 +1,14 @@
 #include "test_framework.hpp"
 #include "nova/fem/adaptive_heat_3d.hpp"
 
+#include <algorithm>
+#include <array>
 #include <cmath>
+#include <iomanip>
+#include <iostream>
+#include <numeric>
 #include <limits>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -336,6 +342,38 @@ NOVA_TEST(adaptive_heat_3d_reuses_operators_and_ic0_factors_for_repeated_dt) {
         NOVA_REQUIRE_NEAR(temperature, 1.5, 1.0e-10);
     }
 
+    options.release_full_trial_cache = true;
+    const auto released = solve_adaptive_heat_3d(problem, options);
+    NOVA_REQUIRE(released.temperature == ic0.temperature);
+    NOVA_REQUIRE(released.attempts.size() == ic0.attempts.size());
+    NOVA_REQUIRE(released.full_step_operator_builds == released.attempts.size());
+    NOVA_REQUIRE(released.full_step_ic0_factor_builds == released.attempts.size());
+    NOVA_REQUIRE(released.half_step_operator_builds == ic0.half_step_operator_builds);
+    NOVA_REQUIRE(released.half_step_ic0_factor_builds == ic0.half_step_ic0_factor_builds);
+    for (std::size_t i = 0; i < ic0.attempts.size(); ++i) {
+        NOVA_REQUIRE(released.attempts[i].normalized_error == ic0.attempts[i].normalized_error);
+        NOVA_REQUIRE(released.attempts[i].accepted == ic0.attempts[i].accepted);
+        NOVA_REQUIRE(released.diagnostics[i].heat_content == ic0.diagnostics[i].heat_content);
+        NOVA_REQUIRE(released.diagnostics[i].balance_residual == ic0.diagnostics[i].balance_residual);
+    }
+    options.release_half_trial_cache_after_pair = true;
+    const auto cold = solve_adaptive_heat_3d(problem, options);
+    NOVA_REQUIRE(cold.temperature == ic0.temperature);
+    NOVA_REQUIRE(cold.attempts.size() == ic0.attempts.size());
+    NOVA_REQUIRE(cold.full_step_operator_builds == cold.attempts.size());
+    NOVA_REQUIRE(cold.full_step_ic0_factor_builds == cold.attempts.size());
+    // A same-operator pair still needs only one build, not two.
+    NOVA_REQUIRE(cold.half_step_operator_builds == cold.attempts.size());
+    NOVA_REQUIRE(cold.half_step_ic0_factor_builds == cold.attempts.size());
+    for (std::size_t i = 0; i < ic0.attempts.size(); ++i) {
+        NOVA_REQUIRE(cold.attempts[i].normalized_error == ic0.attempts[i].normalized_error);
+        NOVA_REQUIRE(cold.attempts[i].accepted == ic0.attempts[i].accepted);
+        NOVA_REQUIRE(cold.diagnostics[i].heat_content == ic0.diagnostics[i].heat_content);
+        NOVA_REQUIRE(cold.diagnostics[i].balance_residual == ic0.diagnostics[i].balance_residual);
+    }
+    options.release_full_trial_cache = false;
+    options.release_half_trial_cache_after_pair = false;
+
     options.solver_options.preconditioner =
         nova::linalg::PreconditionerType::Jacobi;
     const auto jacobi = solve_adaptive_heat_3d(problem, options);
@@ -558,4 +596,243 @@ NOVA_TEST(adaptive_heat_3d_time_dependent_materials_match_fixed_half_step_histor
     NOVA_REQUIRE_NEAR(
         adaptive.diagnostics.back().heat_content,
         fixed.diagnostics.back().heat_content, 2.0e-11);
+}
+
+
+// Compare the real adaptive entry point with an independent closed-form
+// semi-discrete solution. For unit-tetra mass M=(I+11^T)/120 and
+// stiffness K with all three edges incident on node 0, the eigenpairs
+// of (K,M) split into the constant, axial and transverse modes below.
+NOVA_TEST(adaptive_heat_3d_cut_and_timed_loads_match_tetrahedral_modes) {
+    constexpr double begin = .25;
+    constexpr double end = .75;
+    constexpr double strength = 1000.;
+    constexpr double cut_total = strength / 6144.;
+    constexpr double opposite_moment = strength / 122880.;
+    constexpr std::array<double,4> load {
+        opposite_moment,cut_total-3.*opposite_moment,opposite_moment,opposite_moment};
+    constexpr std::array<double,4> axis {-3.,1.,1.,1.};
+
+    auto p=tetra_problem();
+    p.diffusion.dirichlet_constraints.clear();
+    p.diffusion.cell_diffusivity.clear();
+    p.cell_volumetric_capacity.clear();
+    p.initial_temperature={.2,.7,-.4,.3};
+    p.nodal_positive_affine_source={-750.,250.,-750.,-750.};
+    p.time_dependent_source=[](double,double,double,double t) {return 2.*t*t;};
+    p.time_dependent_diffusivity=[](double,double,double,double t) {return 1.+t;};
+    p.time_dependent_volumetric_capacity=p.time_dependent_diffusivity;
+
+    // With c(t)=k(t)=1+t, use u=c(t)*T. Then M*u' + K*u = f(t).
+    const auto project=[&](const auto& input, std::size_t i, bool axial) {
+        const auto mean=std::accumulate(input.begin(), input.end(), 0.)/4.;
+        const double coefficient=std::inner_product(input.begin(),input.end(),
+                                                    axis.begin(),0.)/12.;
+        return axial ? axis[i]*coefficient : input[i]-mean-axis[i]*coefficient;
+    };
+    const double mean0=std::accumulate(p.initial_temperature.begin(),
+                                       p.initial_temperature.end(),0.)*(1.+begin)/4.;
+    const auto mean=[&](double t) {
+        return mean0+6.*cut_total*(t-begin)+(2./3.)*(t*t*t-begin*begin*begin);
+    };
+    const auto exact=[&](double t, std::size_t i) {
+        double u=mean(t);
+        for (bool axial : {false,true}) {
+            const double lambda=axial ? 80. : 20.;
+            const double z=-lambda*(t-begin);
+            u+=std::exp(z)*(1.+begin)*project(p.initial_temperature,i,axial)
+                - std::expm1(z)*120.*project(load,i,axial)/lambda;
+        }
+        return u/(1.+t);
+    };
+
+    for (const auto scheme : {TransientHeat3DScheme::BackwardEuler,
+                             TransientHeat3DScheme::CrankNicolson}) {
+        double prior_error=std::numeric_limits<double>::infinity();
+        for (const double tol : {1.e-3,1.e-4,1.e-5}) {
+            std::vector<double> published;
+            AdaptiveHeat3DOptions opts;
+            opts.scheme=scheme;
+            opts.start_time=begin;
+            opts.end_time=end;
+            opts.initial_step=.25;
+            opts.max_step=.25;
+            opts.absolute_tolerance=tol;
+            opts.relative_tolerance=0.;
+            opts.solver_options.relative_tolerance=1.e-13;
+            double max_field_error=0.;
+            opts.on_step=[&](std::size_t i,double t,const auto& field) {
+                NOVA_REQUIRE(i==published.size());
+                published.push_back(t);
+                for (std::size_t j=0; j<field.size(); ++j)
+                    max_field_error=std::max(max_field_error,std::abs(field[j]-exact(t,j)));
+            };
+            const auto r=solve_adaptive_heat_3d(p,opts);
+            NOVA_REQUIRE(r.rejected_steps>0);
+            NOVA_REQUIRE(r.final_time==end);
+            NOVA_REQUIRE(published.size()==r.accepted_steps+1);
+            NOVA_REQUIRE(r.diagnostics.size()==r.accepted_steps);
+            NOVA_REQUIRE(r.substep_solvers.size()==2*r.accepted_steps);
+            double discrete_heat=mean0/6.;
+            double largest_closure=0.;
+            for (std::size_t i=0; i<r.diagnostics.size(); ++i) {
+                const auto& d=r.diagnostics[i];
+                const double a=published[i], b=published[i+1], m=(a+b)/2.;
+                const double timed=(scheme==TransientHeat3DScheme::CrankNicolson)
+                    ? (b-a)*(a*a+2.*m*m+b*b)/12.
+                    : (b-a)*(m*m+b*b)/6.;
+                const double injected=cut_total*(b-a)+timed;
+                discrete_heat+=injected;
+                NOVA_REQUIRE_NEAR(d.time,b,2.e-15);
+                NOVA_REQUIRE_NEAR(d.source_energy,injected,3.e-14);
+                NOVA_REQUIRE_NEAR(d.heat_content,discrete_heat,3.e-12);
+                NOVA_REQUIRE_NEAR(d.balance_residual,0.,2.e-13);
+                largest_closure=std::max(largest_closure,std::abs(d.balance_residual));
+            }
+            NOVA_REQUIRE(max_field_error < .8 * prior_error);
+            prior_error=max_field_error;
+            std::ostringstream report;
+            report << std::setprecision(12) << "M2_ADAPTIVE_MODES "
+                      << (scheme==TransientHeat3DScheme::CrankNicolson ? "CN" : "BE")
+                      << " tol=" << tol << " accepted=" << r.accepted_steps
+                      << " rejected=" << r.rejected_steps << " max_K=" << max_field_error
+                      << " physical_heat_error_J=" << std::abs(discrete_heat-mean(end)/6.)
+                      << " max_closure_J=" << largest_closure;
+            std::cout << report.str() << '\n';
+        }
+        NOVA_REQUIRE(prior_error <
+            (scheme==TransientHeat3DScheme::CrankNicolson ? 8.e-5 : 8.e-4));
+    }
+
+    // A fixed point quadrature control cannot resolve a cut lying wholly
+    // outside its sample points; a small first-law residual is insufficient.
+    p.nodal_positive_affine_source.clear();
+    p.diffusion.source=[](double x,double,double) {return strength*std::max(x-.75,0.);};
+    AdaptiveHeat3DOptions control;
+    control.start_time=begin;
+    control.end_time=end;
+    control.initial_step=.25;
+    control.absolute_tolerance=1.e-5;
+    control.relative_tolerance=0.;
+    const auto unresolved=solve_adaptive_heat_3d(p,control);
+    double time=begin;
+    double energy_without_cut=0.;
+    double observed_energy=0.;
+    for (const auto& d : unresolved.diagnostics) {
+        const double m=(time+d.time)/2.;
+        energy_without_cut+=(d.time-time)*(time*time+2.*m*m+d.time*d.time)/12.;
+        observed_energy+=d.source_energy;
+        NOVA_REQUIRE_NEAR(d.balance_residual,0.,2.e-13);
+        time=d.time;
+    }
+    NOVA_REQUIRE_NEAR(observed_energy,energy_without_cut,2.e-13);
+    NOVA_REQUIRE_NEAR(energy_without_cut+cut_total*(end-begin)-observed_energy,
+                      0.08138020833333333,2.e-13);
+}
+
+NOVA_TEST(adaptive_heat_3d_rejects_aggregate_energy_overflow_before_publication) {
+    auto p = tetra_problem();
+    p.initial_temperature.assign(4U, 0.0);
+    p.diffusion.dirichlet_constraints.push_back({3, 0.0});
+    // Completely fixed temperatures give exactly zero local error even if
+    // heat enters and is removed by the Dirichlet sink. Each linear pulse
+    // vanishes at full-step endpoints; CN half steps integrate it exactly.
+    p.time_dependent_source = [](double, double, double, double t) {
+        return 8e307 * std::max(0.0, 1.0 - std::abs(t - 8.0) / 8.0) +
+            1.6e308 * std::max(0.0, 1.0 - std::abs(t - 24.0) / 8.0);
+    };
+    TransientHeat3DOptions fixed;
+    fixed.scheme = TransientHeat3DScheme::CrankNicolson;
+    fixed.time_step = 8.0;
+    fixed.steps = 4U;
+    const auto fine = solve_transient_heat_3d(p, fixed);
+    NOVA_REQUIRE(fine.diagnostics.size() == 4U);
+    for (std::size_t i = 0; i < fine.diagnostics.size(); ++i) {
+        const auto& d = fine.diagnostics[i];
+        const double expected = (i < 2U ? 8e307 : 1.6e308) * (2.0 / 3.0);
+        NOVA_REQUIRE(std::isfinite(d.source_energy));
+        NOVA_REQUIRE_NEAR(d.source_energy / expected, 1.0, 2e-15);
+        NOVA_REQUIRE_NEAR(d.dirichlet_energy / expected, -1.0, 2e-15);
+        NOVA_REQUIRE(d.balance_residual == 0.0);
+    }
+    AdaptiveHeat3DOptions options;
+    options.scheme = fixed.scheme;
+    options.initial_step = options.min_step = options.max_step = 16.0;
+    options.end_time = 16.0;
+    const auto finite = solve_adaptive_heat_3d(p, options);
+    NOVA_REQUIRE(finite.accepted_steps == 1U);
+    constexpr double expected = 8e307 * (4.0 / 3.0);
+    NOVA_REQUIRE_NEAR(finite.diagnostics.front().source_energy / expected, 1.0, 2e-15);
+    NOVA_REQUIRE_NEAR(finite.diagnostics.front().dirichlet_energy / expected, -1.0, 2e-15);
+    NOVA_REQUIRE(finite.diagnostics.front().balance_residual == 0.0);
+
+    std::vector<double> callbacks;
+    options.end_time = 32.0;
+    options.on_step = [&](std::size_t index, double t, const auto& field) {
+        NOVA_REQUIRE(index == callbacks.size());
+        NOVA_REQUIRE(field == p.initial_temperature);
+        callbacks.push_back(t);
+    };
+    bool rejected = false;
+    try {
+        (void)solve_adaptive_heat_3d(p, options);
+    } catch (const std::overflow_error& e) {
+        rejected = std::string(e.what()).find("combined source energy") != std::string::npos;
+    }
+    NOVA_REQUIRE(rejected);
+    NOVA_REQUIRE((callbacks == std::vector<double>{0.0, 16.0}));
+}
+
+NOVA_TEST(adaptive_heat_3d_uses_actual_substep_widths_at_large_clock_origin) {
+    auto problem = tetra_problem();
+    problem.diffusion.dirichlet_constraints.clear();
+    problem.initial_temperature.assign(4, 0.0);
+    const double origin = std::ldexp(1.0, 52);
+    problem.time_dependent_source = [=](double, double, double, double t) {
+        return t - origin;
+    };
+    AdaptiveHeat3DOptions options;
+    options.start_time = origin;
+    options.end_time = origin + 5.0;
+    options.initial_step = options.max_step = 5.0;
+    options.min_step = 1.0;
+    options.absolute_tolerance = 12.0;
+    options.relative_tolerance = 0.0;
+    std::vector<double> frames;
+    options.on_step = [&](std::size_t, double time, const std::vector<double>&) {
+        frames.push_back(time);
+    };
+    for (const auto scheme : {TransientHeat3DScheme::CrankNicolson,
+                              TransientHeat3DScheme::BackwardEuler}) {
+        options.scheme = scheme;
+        frames.clear();
+        const auto result = solve_adaptive_heat_3d(problem, options);
+        NOVA_REQUIRE((frames == std::vector<double>{origin, origin + 5.0}));
+        NOVA_REQUIRE(result.accepted_steps == 1U && result.substep_solvers.size() == 2U);
+        const bool cn = scheme == TransientHeat3DScheme::CrankNicolson;
+        // Actual subintervals are [0, 2] and [2, 5]. CN integrates a linear
+        // ramp exactly; BE uses a right rectangle on each of these widths.
+        const double expected_temp = cn ? 12.5 : 2.0 * 2.0 + 3.0 * 5.0;
+        for (const double temp : result.temperature) {
+            NOVA_REQUIRE_NEAR(temp, expected_temp, 1e-12);
+        }
+        NOVA_REQUIRE_NEAR(result.diagnostics.at(0).source_energy, expected_temp / 6.0, 1e-13);
+        NOVA_REQUIRE_NEAR(result.diagnostics.at(0).balance_residual, 0.0, 1e-12);
+        if (!cn) {
+            // The BE full solution is 25 K. The fine-error multiplier for
+            // h1=2, h2=3 is 13/(25-13), not 1 (the equal-step multiplier).
+            NOVA_REQUIRE_NEAR(result.attempts.at(0).normalized_error, 13.0 / 24.0, 1e-12);
+        }
+    }
+
+    // One tick advances the final time but leaves no intermediate time.
+    options.end_time = origin + 1.0;
+    frames.clear();
+    try {
+        (void)solve_adaptive_heat_3d(problem, options);
+        NOVA_REQUIRE(false);
+    } catch (const std::runtime_error& error) {
+        NOVA_REQUIRE(std::string(error.what()).find("representable midpoint") != std::string::npos);
+    }
+    NOVA_REQUIRE((frames == std::vector<double>{origin}));
 }

@@ -1,0 +1,252 @@
+{
+  "baseline_commit": "cefdd3feeb4abe936b25e8c8a7336d09a8f72d2b",
+  "control_after": "byte-identical receipt",
+  "control_before": "MemoryError, no receipt",
+  "control_cap_mib": 128,
+  "control_packet_origin": "native Linux Toxal solve with reordered output; not vendor output",
+  "cpu_affinity": [
+    8
+  ],
+  "host_cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+  "host_kernel": "6.18.64",
+  "measurement": "portable output verification only, no solver timing",
+  "product": "Toxal",
+  "python": "3.12.16",
+  "repeat_address_space_limit_mib": 1200,
+  "scales": [
+    {
+      "median": {
+        "after": {
+          "elapsed_s": 0.08525168899999999,
+          "peak_rss_kib": 14080.0
+        },
+        "before": {
+          "elapsed_s": 0.1224715925,
+          "peak_rss_kib": 14592.0
+        }
+      },
+      "n": 8,
+      "packet_receipt_sha256": "a60ce53bc2f1b9028f7075631d851c982e5e1e5c1c74da1780c31e8c1910c2bf",
+      "pairs": [
+        {
+          "after": {
+            "elapsed_s": 0.08980065,
+            "peak_rss_kib": 14080
+          },
+          "before": {
+            "elapsed_s": 0.135564444,
+            "peak_rss_kib": 14592
+          },
+          "execution_order": "before-after"
+        },
+        {
+          "after": {
+            "elapsed_s": 0.087365458,
+            "peak_rss_kib": 14080
+          },
+          "before": {
+            "elapsed_s": 0.119813869,
+            "peak_rss_kib": 14592
+          },
+          "execution_order": "after-before"
+        },
+        {
+          "after": {
+            "elapsed_s": 0.08313792,
+            "peak_rss_kib": 14080
+          },
+          "before": {
+            "elapsed_s": 0.123216488,
+            "peak_rss_kib": 14592
+          },
+          "execution_order": "before-after"
+        },
+        {
+          "after": {
+            "elapsed_s": 0.0830454,
+            "peak_rss_kib": 14080
+          },
+          "before": {
+            "elapsed_s": 0.121726697,
+            "peak_rss_kib": 14592
+          },
+          "execution_order": "after-before"
+        }
+      ],
+      "receipt": {
+        "coordinate_tolerance_m": 2e-12,
+        "fixture": "Toxal-M4-transient-fixed-wall-P1-v1",
+        "max_heat_error_j": 0.5116096161838186,
+        "max_step_closure_j": 4.1100456371623295e-13,
+        "max_temperature_error_k": 0.37457748477686437,
+        "max_wall_error_j": 0.5116096161825254,
+        "mesh_match": true,
+        "nodes": 729,
+        "normalized_temperature_error": 0.007491549695537288,
+        "p1_heat_content_j": 802.2118865292265,
+        "reference_free_nodes": 567,
+        "result_packet_verified": true,
+        "runtime_verified": false,
+        "source_j": 100.0,
+        "tetrahedra": 3072,
+        "wall_in_j": -47.78811347077222
+      }
+    },
+    {
+      "median": {
+        "after": {
+          "elapsed_s": 1.2993073145,
+          "peak_rss_kib": 24500.0
+        },
+        "before": {
+          "elapsed_s": 4.022898561,
+          "peak_rss_kib": 72524.0
+        }
+      },
+      "n": 32,
+      "packet_receipt_sha256": "eb449e47b9ebce66992cca90f15e26dd192589a3ac0a3dfcc7d97a5385b9c223",
+      "pairs": [
+        {
+          "after": {
+            "elapsed_s": 1.29763271,
+            "peak_rss_kib": 24500
+          },
+          "before": {
+            "elapsed_s": 4.106682744,
+            "peak_rss_kib": 72524
+          },
+          "execution_order": "before-after"
+        },
+        {
+          "after": {
+            "elapsed_s": 1.260144997,
+            "peak_rss_kib": 24496
+          },
+          "before": {
+            "elapsed_s": 3.932127111,
+            "peak_rss_kib": 72524
+          },
+          "execution_order": "after-before"
+        },
+        {
+          "after": {
+            "elapsed_s": 1.311258819,
+            "peak_rss_kib": 24500
+          },
+          "before": {
+            "elapsed_s": 4.080795677,
+            "peak_rss_kib": 72508
+          },
+          "execution_order": "before-after"
+        },
+        {
+          "after": {
+            "elapsed_s": 1.300981919,
+            "peak_rss_kib": 24500
+          },
+          "before": {
+            "elapsed_s": 3.965001445,
+            "peak_rss_kib": 72528
+          },
+          "execution_order": "after-before"
+        }
+      ],
+      "receipt": {
+        "coordinate_tolerance_m": 2e-12,
+        "fixture": "Toxal-M4-transient-fixed-wall-P1-v1",
+        "max_heat_error_j": 0.03559181572711623,
+        "max_step_closure_j": 2.1034285424548216e-12,
+        "max_temperature_error_k": 0.02932798647918844,
+        "max_wall_error_j": 0.03559181572840553,
+        "mesh_match": true,
+        "nodes": 35937,
+        "normalized_temperature_error": 0.0005865597295837688,
+        "p1_heat_content_j": 802.7003563869649,
+        "reference_free_nodes": 33759,
+        "result_packet_verified": true,
+        "runtime_verified": false,
+        "source_j": 100.0,
+        "tetrahedra": 196608,
+        "wall_in_j": -47.29964361301606
+      }
+    },
+    {
+      "median": {
+        "after": {
+          "elapsed_s": 4.3068400165,
+          "peak_rss_kib": 48826.0
+        },
+        "before": {
+          "elapsed_s": 13.8060667425,
+          "peak_rss_kib": 229314.0
+        }
+      },
+      "n": 48,
+      "packet_receipt_sha256": "e420acbefffbd97cca7e9fa925cd3cd7b190a465443f4fd0c7cbf0d24788da7e",
+      "pairs": [
+        {
+          "after": {
+            "elapsed_s": 4.285335383,
+            "peak_rss_kib": 48832
+          },
+          "before": {
+            "elapsed_s": 13.98073669,
+            "peak_rss_kib": 229320
+          },
+          "execution_order": "before-after"
+        },
+        {
+          "after": {
+            "elapsed_s": 5.083501809,
+            "peak_rss_kib": 48824
+          },
+          "before": {
+            "elapsed_s": 13.931892857,
+            "peak_rss_kib": 229316
+          },
+          "execution_order": "after-before"
+        },
+        {
+          "after": {
+            "elapsed_s": 4.201566213,
+            "peak_rss_kib": 48828
+          },
+          "before": {
+            "elapsed_s": 13.494941678,
+            "peak_rss_kib": 229312
+          },
+          "execution_order": "before-after"
+        },
+        {
+          "after": {
+            "elapsed_s": 4.32834465,
+            "peak_rss_kib": 48824
+          },
+          "before": {
+            "elapsed_s": 13.680240628,
+            "peak_rss_kib": 229308
+          },
+          "execution_order": "after-before"
+        }
+      ],
+      "receipt": {
+        "coordinate_tolerance_m": 2e-12,
+        "fixture": "Toxal-M4-transient-fixed-wall-P1-v1",
+        "max_heat_error_j": 0.040585557546705786,
+        "max_step_closure_j": 2.6432189770275727e-12,
+        "max_temperature_error_k": 0.015841200626482532,
+        "max_wall_error_j": 0.04058555754935167,
+        "mesh_match": true,
+        "nodes": 117649,
+        "normalized_temperature_error": 0.00031682401252965066,
+        "p1_heat_content_j": 802.7182839089763,
+        "reference_free_nodes": 112847,
+        "result_packet_verified": true,
+        "runtime_verified": false,
+        "source_j": 99.99999999999999,
+        "tetrahedra": 663552,
+        "wall_in_j": -47.28171609099381
+      }
+    }
+  ]
+}

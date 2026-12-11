@@ -1,9 +1,11 @@
 #include "test_framework.hpp"
 
 #include "nova/linalg/conjugate_gradient.hpp"
+#include "../src/linalg/shared_matrix_cg_cache.hpp"
 
 #include <array>
 #include <cmath>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -189,4 +191,173 @@ NOVA_TEST(conjugate_gradient_jacobi_accepts_subnormal_positive_diagonal) {
     const auto product = matrix.multiply(result.solution);
     NOVA_REQUIRE(product[0] == rhs[0]);
     NOVA_REQUIRE(result.residual_norm == 0.0);
+}
+
+NOVA_TEST(shared_matrix_cg_reuses_exact_values_and_releases_superseded_owner) {
+    using namespace nova::linalg;
+    const auto a=CsrMatrix::from_triplets(2,2,{{0,0,4.0},{0,1,1.0},{1,0,1.0},{1,1,3.0}});
+    auto first=std::make_shared<const CsrMatrix>(a);
+    const auto equal=std::make_shared<const CsrMatrix>(a);
+    const auto different=std::make_shared<const CsrMatrix>(CsrMatrix::from_triplets(2,2,{
+        {0,0,4.0},{0,1,1.0},{1,0,1.0},{1,1,std::nextafter(3.0,4.0)}
+    }));
+    const auto non_spd=std::make_shared<const CsrMatrix>(
+        CsrMatrix::from_triplets(2,2,{{0,0,1.0},{1,1,-1.0}}));
+    const std::vector<double> rhs{1.0,2.0};
+    SolverOptions options{100,1e-13,1e-14,PreconditionerType::IncompleteCholesky0};
+    detail::SharedMatrixCgCache solver;
+    const auto start=solver.solve(first,rhs,options);
+    NOVA_REQUIRE(start.converged && solver.factor_builds()==1);
+    auto first_life=std::weak_ptr<const CsrMatrix>(first);
+    first.reset();
+    NOVA_REQUIRE(!first_life.expired());
+
+    const auto same=solver.solve(equal,rhs,options);
+    NOVA_REQUIRE(same.solution==start.solution && same.residual_norm==start.residual_norm);
+    NOVA_REQUIRE(same.iterations==start.iterations && solver.factor_builds()==1);
+    NOVA_REQUIRE(first_life.expired());
+
+    bool invalid=false;
+    try { (void)solver.solve(non_spd,rhs,options); }
+    catch (const std::invalid_argument&) { invalid=true; }
+    NOVA_REQUIRE(invalid && solver.factor_builds()==1);
+    NOVA_REQUIRE(solver.solve(equal,rhs,options).solution==same.solution);
+    NOVA_REQUIRE(solver.factor_builds()==1);
+
+    const auto changed=solver.solve(different,rhs,options);
+    NOVA_REQUIRE(changed.converged && solver.factor_builds()==2);
+    const auto applied=different->multiply(changed.solution);
+    NOVA_REQUIRE_NEAR(applied[0],rhs[0],1e-13);
+    NOVA_REQUIRE_NEAR(applied[1],rhs[1],1e-13);
+
+    options.preconditioner=PreconditionerType::Jacobi;
+    const auto plain=solve_conjugate_gradient(a,rhs,options);
+    const auto shared=solver.solve(equal,rhs,options);
+    NOVA_REQUIRE(shared.solution==plain.solution && solver.factor_builds()==2);
+    invalid=false;
+    try { (void)solver.solve({},rhs,options); }
+    catch (const std::invalid_argument&) { invalid=true; }
+    NOVA_REQUIRE(invalid && solver.factor_builds()==2);
+}
+
+NOVA_TEST(conjugate_gradient_workspace_preserves_inputs_and_iteration_limit_across_modes) {
+    using namespace nova::linalg;
+    const auto a=CsrMatrix::from_triplets(4,4,{
+        {0,0,4},{0,1,-1},{1,0,-1},{1,1,5},{1,2,-2},
+        {2,1,-2},{2,2,7},{2,3,1},{3,2,1},{3,3,6}
+    });
+    const std::vector<double> exact{1.0,0.0,2.0,-3.0};
+    const std::vector<double> rhs{4.0,-5.0,11.0,-16.0};
+    const std::vector<double> guess{0.25,0.25,0.25,0.25};
+    for (auto type : {PreconditionerType::None,PreconditionerType::Jacobi,
+                      PreconditionerType::IncompleteCholesky0}) {
+        CachedConjugateGradient cached;
+        const SolverOptions options{20,1e-12,1e-14,type};
+        const auto solved=cached.solve(a,rhs,options,guess);
+        NOVA_REQUIRE(solved.converged);
+        for (std::size_t i=0;i<exact.size();++i) {
+            NOVA_REQUIRE_NEAR(solved.solution[i],exact[i],1e-11);
+        }
+        auto limited=options;
+        if (type != PreconditionerType::IncompleteCholesky0) {
+            limited.max_iterations=1;
+            const auto result=cached.solve(a,rhs,limited,guess);
+            NOVA_REQUIRE(!result.converged && result.iterations==1);
+            NOVA_REQUIRE(result.message=="Maximum iteration count reached before convergence.");
+        }
+        const auto already=cached.solve(a,rhs,options,exact);
+        NOVA_REQUIRE(already.converged && already.iterations==0 && already.solution==exact);
+        const auto again=cached.solve(a,rhs,options,guess);
+        NOVA_REQUIRE(again.solution==solved.solution && again.iterations==solved.iterations);
+        NOVA_REQUIRE(rhs==std::vector<double>({4.0,-5.0,11.0,-16.0}));
+        NOVA_REQUIRE(guess==std::vector<double>(4,0.25));
+    }
+}
+
+NOVA_TEST(conjugate_gradient_workspace_checks_true_residual_when_recurrence_rounds_to_zero) {
+    using namespace nova::linalg;
+    const auto a=CsrMatrix::from_triplets(1,1,{{0,0,3.0}});
+    const std::array rhs{0x1.6a7a5616a7a56p-5};
+    // On the binary64 non-contracted path, the first recursive residual is
+    // zero but b-3*x is -2^-57, so it must use the replacement residual.
+    const SolverOptions once{1,0.0,1e-20,PreconditionerType::None};
+    const auto first=solve_conjugate_gradient(a,rhs,once);
+    const auto residual=[&](const auto& result) {
+        return std::abs(rhs[0]-a.multiply(result.solution)[0]);
+    };
+    const auto first_true=residual(first);
+    NOVA_REQUIRE(!first.converged || first_true<=once.absolute_tolerance);
+    if (first_true>once.absolute_tolerance) NOVA_REQUIRE(!first.converged);
+    auto retry=once;
+    retry.max_iterations=20;
+    const auto final=solve_conjugate_gradient(a,rhs,retry);
+    NOVA_REQUIRE(final.converged && residual(final)<=retry.absolute_tolerance);
+    NOVA_REQUIRE(final.residual_norm==residual(final));
+}
+
+NOVA_TEST(conjugate_gradient_exhaustion_reports_the_returned_solutions_true_residual) {
+    using namespace nova::linalg;
+    const auto a=CsrMatrix::from_triplets(2,2,{{0,0,4.25},{0,1,.75},{1,0,.75},{1,1,5.5}});
+    const std::array rhs{1.0,2.0};
+    const SolverOptions cap{1,0.0,1e-16,PreconditionerType::None};
+    const auto r=solve_conjugate_gradient(a,rhs,cap);
+    NOVA_REQUIRE(!r.converged && r.iterations==1);
+    NOVA_REQUIRE(r.message=="Maximum iteration count reached before convergence.");
+    const auto ax=a.multiply(r.solution);
+    const double a0=rhs[0]-ax[0], a1=rhs[1]-ax[1];
+    NOVA_REQUIRE(r.residual_norm==std::sqrt(a0*a0+a1*a1));
+}
+
+NOVA_TEST(shared_cg_kernel_timings_count_setup_products_and_preconditioning_without_changing_solution) {
+    using namespace nova::linalg;
+    const auto a=std::make_shared<const CsrMatrix>(CsrMatrix::from_triplets(
+        2,2,{{0,0,4.25},{0,1,.75},{1,0,.75},{1,1,5.5}}));
+    const std::array rhs{1.0,2.0};
+    for (const auto type:{PreconditionerType::None,PreconditionerType::Jacobi,
+                          PreconditionerType::IncompleteCholesky0}) {
+        const SolverOptions opts{20,1e-12,1e-14,type};
+        const auto normal=solve_conjugate_gradient(*a,rhs,opts);
+        NOVA_REQUIRE(normal.converged);
+        detail::SharedMatrixCgCache cache;
+        ConjugateGradientTimings measured;
+        for (const bool cold:{true,false}) {
+            const auto r=cache.solve(a,rhs,opts,{},&measured);
+            NOVA_REQUIRE(r.converged && r.solution==normal.solution && r.iterations==normal.iterations);
+            NOVA_REQUIRE(r.residual_norm==normal.residual_norm);
+            NOVA_REQUIRE(measured.factor_builds==(cold && type==PreconditionerType::IncompleteCholesky0 ? 1U:0U));
+            NOVA_REQUIRE(measured.matvec_calls>=r.iterations+2U);
+            NOVA_REQUIRE(measured.preconditioner_calls==(type==PreconditionerType::None ? 0U:r.iterations));
+            for (const double t:{measured.setup_seconds,measured.matvec_seconds,measured.preconditioner_seconds})
+                NOVA_REQUIRE(std::isfinite(t) && t>=0.);
+        }
+        const auto at_solution=cache.solve(a,rhs,opts,normal.solution,&measured);
+        NOVA_REQUIRE(at_solution.converged && at_solution.iterations==0);
+        NOVA_REQUIRE(measured.factor_builds==0 && measured.matvec_calls==1 && measured.preconditioner_calls==0);
+    }
+}
+
+NOVA_TEST(conjugate_gradient_breakdown_reports_the_returned_iterate_residual) {
+    using namespace nova::linalg;
+    // An indefinite second direction fails after the first correction rounds
+    // at the large first component. The recursive residual is then stale.
+    const auto matrix = CsrMatrix::from_triplets(2, 2, {{0, 0, 1.0}, {1, 1, -0.25}});
+    const std::array rhs{1.0e16 + 2.0, 1.0};
+    const std::array initial{1.0e16, 0.0};
+    const auto result = solve_conjugate_gradient(matrix, rhs, {}, initial);
+    NOVA_REQUIRE(!result.converged && result.iterations == 1);
+    NOVA_REQUIRE(result.message.find("search-direction curvature") != std::string::npos);
+    const auto product = matrix.multiply(result.solution);
+    const double expected = std::hypot(rhs[0] - product[0], rhs[1] - product[1]);
+    NOVA_REQUIRE_NEAR(expected, 4.0 / 3.0, 1.0e-14);
+    NOVA_REQUIRE_NEAR(result.residual_norm, expected, 1.0e-14);
+}
+
+NOVA_TEST(conjugate_gradient_reports_infinite_residual_for_a_nonfinite_iterate) {
+    using namespace nova::linalg;
+    const auto matrix = CsrMatrix::from_triplets(1, 1, {{0, 0, 1.0e-308}});
+    const std::array rhs{2.0};
+    const auto result = solve_conjugate_gradient(matrix, rhs);
+    NOVA_REQUIRE(!result.converged && result.iterations == 1);
+    NOVA_REQUIRE(result.message.find("solution or residual") != std::string::npos);
+    NOVA_REQUIRE(std::isinf(result.residual_norm) && result.residual_norm > 0.0);
 }

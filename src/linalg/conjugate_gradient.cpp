@@ -1,15 +1,36 @@
 #include "nova/linalg/conjugate_gradient.hpp"
 #include "nova/linalg/incomplete_cholesky.hpp"
+#include "csr_workspace_access.hpp"
+#include "cg_preconditioner.hpp"
 #include "krylov_dot.hpp"
 #include "krylov_norm.hpp"
+#include "shared_matrix_cg_cache.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
+#include <limits>
 #include <optional>
 #include <stdexcept>
 #include <utility>
 
 namespace nova::linalg {
+
+namespace detail {
+
+// This solver supplies a correctly sized work vector for IC(0).
+class CgWorkspaceAccess {
+public:
+    static void apply(const IncompleteCholesky0& factor, std::span<const double> rhs,
+                      std::span<double> output) {
+        factor.validate_rhs(rhs);
+        std::copy(rhs.begin(), rhs.end(), output.begin());
+        factor.solve_in_place(output);
+    }
+};
+
+} // namespace detail
+
 namespace {
 
 using detail::ScaledDot;
@@ -27,12 +48,41 @@ using detail::euclidean_norm;
 
 namespace {
 
+// Null timers do not call the clock. The active scopes do not overlap,
+// allowing the caller to attribute the remaining time to vector work,
+// validation, solver bookkeeping and timing overhead.
+class CgStage {
+public:
+    explicit CgStage(double* target, std::size_t* calls = nullptr,
+                     CgMatvecStageTimings* component = nullptr)
+        : target_(target), component_(component), begin_(target ? Clock::now() : Clock::time_point{}) {
+        if (calls) ++*calls;
+        if (component_) ++component_->calls;
+    }
+    ~CgStage() {
+        if (!target_) return;
+        const auto elapsed=std::chrono::duration<double>(Clock::now()-begin_).count();
+        *target_ += elapsed;
+        if (component_) component_->seconds += elapsed;
+    }
+    CgStage(const CgStage&) = delete;
+    CgStage& operator=(const CgStage&) = delete;
+private:
+    using Clock = std::chrono::steady_clock;
+    double* target_;
+    CgMatvecStageTimings* component_;
+    Clock::time_point begin_;
+};
+
 SolverResult solve_conjugate_gradient_impl(
     const CsrMatrix& matrix,
     const std::span<const double> right_hand_side,
     const SolverOptions& options,
     const std::span<const double> initial_guess,
-    const IncompleteCholesky0* reused_factor
+    const IncompleteCholesky0* reused_factor,
+    const detail::CompactIc0Factor* compact_factor = nullptr,
+    ConjugateGradientTimings* timings = nullptr,
+    const detail::CgInverseAction* inverse_action = nullptr
 ) {
     if (matrix.rows() == 0 || matrix.rows() != matrix.columns()) {
         throw std::invalid_argument("Conjugate gradient requires a non-empty square matrix.");
@@ -66,55 +116,53 @@ SolverResult solve_conjugate_gradient_impl(
 
     std::optional<IncompleteCholesky0> incomplete_factor;
     std::vector<double> jacobi_diagonal;
-    if (options.preconditioner == PreconditionerType::Jacobi) {
-        jacobi_diagonal = matrix.diagonal();
-        for (const double diagonal : jacobi_diagonal) {
-            if (!std::isfinite(diagonal) || diagonal <= 0.0) {
-                throw std::invalid_argument(
-                    "Jacobi preconditioning requires a finite, strictly positive diagonal."
-                );
+    {
+        CgStage setup(timings ? &timings->setup_seconds : nullptr);
+        if (options.preconditioner == PreconditionerType::Jacobi) {
+            jacobi_diagonal = matrix.diagonal();
+            for (const double diagonal : jacobi_diagonal) {
+                if (!std::isfinite(diagonal) || diagonal <= 0.0) {
+                    throw std::invalid_argument(
+                        "Jacobi preconditioning requires a finite, strictly positive diagonal."
+                    );
+                }
             }
+        } else if (options.preconditioner == PreconditionerType::IncompleteCholesky0 &&
+                   reused_factor == nullptr && compact_factor == nullptr) {
+            incomplete_factor.emplace(matrix);
+            if (timings) ++timings->factor_builds;
+        } else if ((reused_factor != nullptr || compact_factor != nullptr) &&
+                   (options.preconditioner != PreconditionerType::IncompleteCholesky0 ||
+                    (reused_factor ? reused_factor->dimension() : compact_factor->dimension()) != matrix.rows())) {
+            throw std::invalid_argument("Cached IC(0) factor does not match the CG system.");
         }
-    } else if (options.preconditioner == PreconditionerType::IncompleteCholesky0 &&
-               reused_factor == nullptr) {
-        incomplete_factor.emplace(matrix);
-    } else if (reused_factor != nullptr &&
-               (options.preconditioner != PreconditionerType::IncompleteCholesky0 ||
-                reused_factor->dimension() != matrix.rows())) {
-        throw std::invalid_argument("Cached IC(0) factor does not match the CG system.");
     }
-
-    const auto apply_preconditioner = [&](const std::vector<double>& residual) {
-        if (options.preconditioner == PreconditionerType::None) {
-            return residual;
-        }
-        if (reused_factor != nullptr) {
-            return reused_factor->apply(residual);
-        }
-        if (incomplete_factor) {
-            return incomplete_factor->apply(residual);
-        }
-
-        std::vector<double> result(residual.size(), 0.0);
-        for (std::size_t index = 0; index < residual.size(); ++index) {
-            // Divide directly: 1/d can overflow even when r/d is representable.
-            result[index] = residual[index] / jacobi_diagonal[index];
-        }
-        return result;
-    };
 
     std::vector<double> solution(matrix.columns(), 0.0);
     if (!initial_guess.empty()) {
         std::copy(initial_guess.begin(), initial_guess.end(), solution.begin());
     }
 
-    const std::vector<double> matrix_times_solution =
-        matrix.multiply(std::span<const double>(solution));
-
-    std::vector<double> residual(right_hand_side.size(), 0.0);
-    for (std::size_t index = 0; index < residual.size(); ++index) {
-        residual[index] = right_hand_side[index] - matrix_times_solution[index];
+    const auto matvec_stage = [&](auto member) {
+        return CgStage(timings ? &timings->matvec_seconds : nullptr,
+                       timings ? &timings->matvec_calls : nullptr,
+                       timings ? &(timings->*member) : nullptr);
+    };
+    const auto multiply_into = [&](const auto& input, auto& output, auto member) {
+        const auto stage=matvec_stage(member);
+        detail::CsrWorkspaceAccess::multiply(matrix, input, output);
+    };
+    std::vector<double> residual;
+    {
+        const auto stage=matvec_stage(&ConjugateGradientTimings::initial_matvec);
+        residual = matrix.multiply(solution);
     }
+    const auto subtract_product_from_rhs = [&] {
+        for (std::size_t index = 0; index < residual.size(); ++index) {
+            residual[index] = right_hand_side[index] - residual[index];
+        }
+    };
+    subtract_product_from_rhs();
     if (!all_finite(residual)) {
         throw std::overflow_error("Initial conjugate-gradient residual is non-finite.");
     }
@@ -142,8 +190,34 @@ SolverResult solve_conjugate_gradient_impl(
         return result;
     }
 
-    std::vector<double> preconditioned_residual = apply_preconditioner(residual);
-    ScaledDot rho = dot(residual, preconditioned_residual);
+    // q = A*p dies after the residual update. Reuse the same memory for
+    // z = M^-1*r, including after a true-residual replacement. The identity
+    // preconditioner can simply read r directly.
+    std::vector<double> workspace(residual.size());
+    const auto apply_preconditioner = [&]() -> const std::vector<double>& {
+        if (!inverse_action && options.preconditioner == PreconditionerType::None) {
+            return residual;
+        }
+        CgStage stage(timings ? &timings->preconditioner_seconds : nullptr,
+                      timings ? &timings->preconditioner_calls : nullptr);
+        if (inverse_action) {
+            inverse_action->apply(inverse_action->context, residual, workspace);
+        } else if (reused_factor != nullptr) {
+            detail::CgWorkspaceAccess::apply(*reused_factor, residual, workspace);
+        } else if (compact_factor != nullptr) {
+            compact_factor->apply_into(residual, workspace);
+        } else if (incomplete_factor) {
+            detail::CgWorkspaceAccess::apply(*incomplete_factor, residual, workspace);
+        } else {
+            for (std::size_t index = 0; index < residual.size(); ++index) {
+                // 1/d can overflow even when r/d is representable.
+                workspace[index] = residual[index] / jacobi_diagonal[index];
+            }
+        }
+        return workspace;
+    };
+    const auto& initial_preconditioned = apply_preconditioner();
+    ScaledDot rho = dot(residual, initial_preconditioned);
 
     if (!std::isfinite(rho.mantissa) || rho.mantissa <= 0.0) {
         result.solution = std::move(solution);
@@ -151,78 +225,85 @@ SolverResult solve_conjugate_gradient_impl(
         return result;
     }
 
-    std::vector<double> direction = preconditioned_residual;
+    // A recurrence can break after a rounded step was stored in solution.
+    // Audit the returned iterate without allocating another large vector.
+    const auto breakdown = [&](std::size_t iterations, const char* message) {
+        if (all_finite(solution)) {
+            multiply_into(solution, residual, &ConjugateGradientTimings::true_residual_matvec);
+            subtract_product_from_rhs();
+            result.residual_norm = all_finite(residual)
+                ? euclidean_norm(residual)
+                : std::numeric_limits<double>::infinity();
+        } else {
+            result.residual_norm = std::numeric_limits<double>::infinity();
+        }
+        result.solution = std::move(solution);
+        result.iterations = iterations;
+        result.message = message;
+        return std::move(result);
+    };
+
+    std::vector<double> direction(initial_preconditioned.begin(), initial_preconditioned.end());
 
     for (std::size_t iteration = 0; iteration < options.max_iterations; ++iteration) {
-        const std::vector<double> matrix_times_direction =
-            matrix.multiply(std::span<const double>(direction));
-        const ScaledDot curvature = dot(direction, matrix_times_direction);
+        multiply_into(direction, workspace, &ConjugateGradientTimings::direction_matvec);
+        const ScaledDot curvature = dot(direction, workspace);
 
         if (!std::isfinite(curvature.mantissa) || curvature.mantissa <= 0.0) {
-            result.solution = std::move(solution);
-            result.iterations = iteration;
-            result.message = "CG breakdown: non-positive or non-finite search-direction curvature.";
-            return result;
+            return breakdown(iteration,
+                "CG breakdown: non-positive or non-finite search-direction curvature.");
         }
 
         const double alpha = dot_ratio(rho, curvature);
         if (!std::isfinite(alpha)) {
-            result.solution = std::move(solution);
-            result.iterations = iteration;
-            result.message = "CG breakdown: non-finite step length.";
-            return result;
+            return breakdown(iteration, "CG breakdown: non-finite step length.");
         }
 
         for (std::size_t index = 0; index < solution.size(); ++index) {
             solution[index] += alpha * direction[index];
-            residual[index] -= alpha * matrix_times_direction[index];
+            residual[index] -= alpha * workspace[index];
         }
 
         if (!all_finite(solution) || !all_finite(residual)) {
-            result.solution = std::move(solution);
-            result.iterations = iteration + 1;
-            result.message = "CG breakdown: solution or residual became non-finite.";
-            return result;
+            return breakdown(iteration + 1,
+                "CG breakdown: solution or residual became non-finite.");
         }
 
         result.iterations = iteration + 1;
         result.residual_norm = euclidean_norm(residual);
 
         if (!std::isfinite(result.residual_norm)) {
-            result.solution = std::move(solution);
-            result.message = "CG breakdown: residual norm became non-finite.";
-            return result;
+            return breakdown(result.iterations, "CG breakdown: residual norm became non-finite.");
         }
 
-        if (result.residual_norm <= convergence_threshold) {
-            // Recompute the true residual before declaring convergence. This
-            // prevents accumulated recurrence round-off from causing a false pass.
-            const std::vector<double> true_matrix_times_solution =
-                matrix.multiply(std::span<const double>(solution));
-            std::vector<double> true_residual(right_hand_side.size(), 0.0);
+        const bool recursive_below_tolerance = result.residual_norm <= convergence_threshold;
+        const bool at_iteration_limit = result.iterations == options.max_iterations;
+        if (recursive_below_tolerance || at_iteration_limit) {
+            // Certify convergence and report an actual b-A*x at an iteration
+            // limit, not just the potentially drifted recursive estimate.
+            multiply_into(solution, residual, &ConjugateGradientTimings::true_residual_matvec);
+            subtract_product_from_rhs();
 
-            for (std::size_t index = 0; index < true_residual.size(); ++index) {
-                true_residual[index] =
-                    right_hand_side[index] - true_matrix_times_solution[index];
-            }
-
-            if (!all_finite(true_residual)) {
+            if (!all_finite(residual)) {
+                result.residual_norm = std::numeric_limits<double>::infinity();
                 result.solution = std::move(solution);
                 result.message = "CG breakdown: recomputed true residual became non-finite.";
                 return result;
             }
 
-            result.residual_norm = euclidean_norm(true_residual);
+            result.residual_norm = euclidean_norm(residual);
             if (!std::isfinite(result.residual_norm)) {
                 result.solution = std::move(solution);
                 result.message = "CG breakdown: true residual norm became non-finite.";
                 return result;
             }
 
-            if (result.residual_norm <= convergence_threshold) {
+            if (recursive_below_tolerance && result.residual_norm <= convergence_threshold) {
                 result.solution = std::move(solution);
                 result.converged = true;
-                if (options.preconditioner == PreconditionerType::IncompleteCholesky0) {
+                if (inverse_action) {
+                    result.message = "Converged with external SPD preconditioning.";
+                } else if (options.preconditioner == PreconditionerType::IncompleteCholesky0) {
                     result.message = "Converged with IC(0) preconditioning.";
                 } else if (options.preconditioner == PreconditionerType::Jacobi) {
                     result.message = "Converged with Jacobi preconditioning.";
@@ -232,10 +313,13 @@ SolverResult solve_conjugate_gradient_impl(
                 return result;
             }
 
+            // No next iteration means there is no direction to prepare.
+            // Retain the existing two-gate acceptance rule at the limit.
+            if (at_iteration_limit) break;
+
             // The recursive residual drifted below tolerance before the true
             // residual did. Restart from the recomputed residual.
-            residual = std::move(true_residual);
-            preconditioned_residual = apply_preconditioner(residual);
+            const auto& preconditioned_residual = apply_preconditioner();
             rho = dot(residual, preconditioned_residual);
 
             if (!std::isfinite(rho.mantissa) || rho.mantissa <= 0.0) {
@@ -244,24 +328,21 @@ SolverResult solve_conjugate_gradient_impl(
                 return result;
             }
 
-            direction = preconditioned_residual;
+            std::copy(preconditioned_residual.begin(), preconditioned_residual.end(), direction.begin());
             continue;
         }
 
-        preconditioned_residual = apply_preconditioner(residual);
+        const auto& preconditioned_residual = apply_preconditioner();
         const ScaledDot next_rho = dot(residual, preconditioned_residual);
 
         if (!std::isfinite(next_rho.mantissa) || next_rho.mantissa <= 0.0) {
-            result.solution = std::move(solution);
-            result.message = "CG breakdown: preconditioned residual product is non-positive or non-finite.";
-            return result;
+            return breakdown(result.iterations,
+                "CG breakdown: preconditioned residual product is non-positive or non-finite.");
         }
 
         const double beta = dot_ratio(next_rho, rho);
         if (!std::isfinite(beta)) {
-            result.solution = std::move(solution);
-            result.message = "CG breakdown: non-finite direction update.";
-            return result;
+            return breakdown(result.iterations, "CG breakdown: non-finite direction update.");
         }
 
         for (std::size_t index = 0; index < direction.size(); ++index) {
@@ -285,6 +366,28 @@ SolverResult solve_conjugate_gradient(
 ) {
     return solve_conjugate_gradient_impl(
         matrix, right_hand_side, options, initial_guess, nullptr);
+}
+
+SolverResult detail::solve_cg_with_inverse_action(
+    const CsrMatrix& matrix, std::span<const double> rhs,
+    const SolverOptions& options, CgInverseAction action,
+    std::span<const double> initial_guess, ConjugateGradientTimings* timings
+) {
+    if (timings) *timings = {};
+    if (!action.apply || options.preconditioner != PreconditionerType::None)
+        throw std::invalid_argument("A custom CG inverse action replaces the standard preconditioner.");
+    return solve_conjugate_gradient_impl(matrix, rhs, options, initial_guess,
+                                         nullptr, nullptr, timings, &action);
+}
+
+SolverResult detail::solve_cg_profiled(
+    const CsrMatrix& matrix, std::span<const double> rhs,
+    const SolverOptions& options, std::span<const double> initial_guess,
+    ConjugateGradientTimings& timings
+) {
+    timings = {};
+    return solve_conjugate_gradient_impl(matrix, rhs, options, initial_guess,
+                                         nullptr, nullptr, &timings);
 }
 
 SolverResult CachedConjugateGradient::solve(
@@ -312,6 +415,40 @@ SolverResult CachedConjugateGradient::solve(
 
     return solve_conjugate_gradient_impl(
         matrix, right_hand_side, options, initial_guess, &*cached_factor_);
+}
+
+SolverResult detail::SharedMatrixCgCache::solve(
+    const std::shared_ptr<const CsrMatrix>& matrix,
+    const std::span<const double> rhs,
+    const SolverOptions& options,
+    const std::span<const double> initial_guess,
+    ConjugateGradientTimings* timings
+) {
+    if (timings) *timings = {};
+    if (!matrix) {
+        throw std::invalid_argument("Shared CG requires an owned CSR matrix.");
+    }
+    if (options.preconditioner != PreconditionerType::IncompleteCholesky0) {
+        return solve_conjugate_gradient_impl(*matrix, rhs, options, initial_guess, nullptr, nullptr, timings);
+    }
+
+    {
+        CgStage setup(timings ? &timings->setup_seconds : nullptr);
+        const bool identical = factor_ && key_ &&
+            (key_ == matrix || key_->exactly_equal(*matrix));
+        if (!identical) {
+            // A failed factorization leaves the previous valid pair untouched.
+            CompactIc0Factor next_factor(*matrix);
+            factor_ = std::move(next_factor);
+            ++factor_builds_;
+            if (timings) ++timings->factor_builds;
+        }
+        // Adopting the current owner (also on an exact-value hit) avoids keeping
+        // a distinct CSR allocation alive when its immutable values are equal.
+        key_ = matrix;
+    }
+
+    return solve_conjugate_gradient_impl(*matrix, rhs, options, initial_guess, nullptr, &*factor_, timings);
 }
 
 } // namespace nova::linalg
