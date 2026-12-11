@@ -100,9 +100,17 @@ python -m toxal_desktop.step_mesh block.step block.msh --size-m 0.025 \
   --gmsh /path/to/gmsh --runner /path/to/toxal-run
 ```
 
-Open `block.msh` under **Study → Solve imported Gmsh mesh…**. This is an
-optional conversion command, not STEP import by the desktop GUI or a bundled
-CAD/mesh kernel. It supports one solid, ASCII STEP up to 16 MiB, and at most
+Open `block.msh` under **Study → Solve imported Gmsh mesh…**. Alternatively,
+use **File → Convert STEP with Gmsh…** in Toxal: pick the source STEP and the
+trusted installed Gmsh executable, enter the target spacing in metres, then
+convert. Review the printed physical surface IDs and choose **Open steady heat
+study…**. Conversion and solving take place in separate temporary workspaces
+and leave the open box project untouched. You can cancel a conversion, and a
+failed or cancelled conversion cannot be exported or handed off for solving.
+The imported-study ZIP replays the accepted mesh, not the STEP-to-mesh conversion.
+
+Both entry points use the external Gmsh mesher, not a bundled CAD kernel.
+They support one solid, ASCII STEP up to 16 MiB, and at most
 196,608 output tetrahedra. Very fine requests are refused; the size and time
 checks are not a hard process memory quota. In case of failure, a previously
 exported mesh is not replaced. No assembly contact or multi-material model is created.
@@ -112,3 +120,8 @@ Python package): `python verification/verify_step_mesh.py --gmsh /path/to/gmsh
 --runner /path/to/toxal-run`. It generates STEP in millimetres, then checks
 metre dimensions, volume, face tags, affine temperature and heat flux on
 two meshes, plus refusal of out-of-scope input.
+
+To run the optional real STEP desktop test locally, set `TOXAL_TEST_GMSH` to
+the trusted Gmsh executable before running the desktop tests. CI provisions
+a version- and hash-pinned official binary for Linux and Windows and runs
+that same test.

@@ -22,6 +22,7 @@ from toxal_desktop.mesh_inspection import MeshInspection
 from toxal_desktop.mesh_bundle import replay
 from toxal_desktop.mesh_result import MeshField, MeshSummary
 from toxal_desktop.mesh_study import MeshStudyDialog
+from toxal_desktop.step_study import StepStudyDialog
 
 
 class DesktopWorkflow(unittest.TestCase):
@@ -237,6 +238,89 @@ class DesktopWorkflow(unittest.TestCase):
         dialog.t_a.setText("500")
         self.assertFalse(dialog.bundle.isEnabled())
         self.assertFalse(dialog.bundle_to(bundle))
+
+    @unittest.skipUnless(os.environ.get("TOXAL_TEST_GMSH"), "Optional real Gmsh executable not supplied.")
+    def test_real_step_dialog_converts_then_solves(self):
+        gmsh = Path(os.environ["TOXAL_TEST_GMSH"]).resolve(strict=True)
+        script = self.directory / "step-box.geo"
+        script.write_text('SetFactory("OpenCASCADE");\nBox(1)={0,0,0,100,60,40};\n'
+                          'Save "block.step";\n', encoding="ascii")
+        subprocess.run([str(gmsh), str(script), "-0", "-v", "2", "-nopopup", "-nt", "1"],
+                       cwd=self.directory, check=True, capture_output=True, timeout=20)
+        source = self.directory / "block.step"
+        original = source.read_bytes()
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        structured = self.win.view.canvas.field
+        dialog = StepStudyDialog(self.win, RUNNER, gmsh, source, self.win._atomic_export)
+        self.addCleanup(dialog.close)
+        dialog.show()
+
+        def run_convert(cancel=False):
+            loop = QEventLoop()
+            results = []
+            def done(ok):
+                results.append(ok)
+                loop.quit()
+            timer = QTimer()
+            timer.setSingleShot(True)
+            timer.timeout.connect(loop.quit)
+            dialog.converted.connect(done)
+            try:
+                timer.start(80000)
+                QTest.mouseClick(dialog.convert, Qt.MouseButton.LeftButton)
+                if cancel:
+                    dialog.cancel()
+                if not results:
+                    loop.exec()
+                self.assertEqual(len(results), 1, "Timed out waiting for STEP conversion.")
+                return results[0]
+            finally:
+                timer.stop()
+                dialog.converted.disconnect(done)
+
+        self.assertFalse(run_convert(cancel=True))
+        self.assertFalse(dialog.solve.isEnabled())
+        self.assertFalse(dialog.export.isEnabled())
+        self.assertIn("cancelled", dialog.status.toPlainText().lower())
+        self.assertTrue(run_convert())
+        self.assertIn("to (0.1, 0.06, 0.04) · m", dialog.status.toPlainText())
+        self.assertTrue(dialog.solve.isEnabled())
+        converted = dialog.mesh.read_bytes()
+        study = dialog.load_study()
+        self.assertIsNotNone(study)
+        try:
+            # Derive the tags from triangle coordinates rather than mesher numbering.
+            rows = converted.decode("ascii").splitlines()
+            i = rows.index("$Nodes")
+            nodes = {int(cols[0]): float(cols[1]) for cols in
+                     (row.split() for row in rows[i + 2:rows.index("$EndNodes")])}
+            i = rows.index("$Elements")
+            ends = {0.0: set(), 0.1: set()}
+            for row in rows[i + 2:rows.index("$EndElements")]:
+                _, kind, count, *fields = map(int, row.split())
+                if kind == 2:
+                    for x, found in ends.items():
+                        if all(abs(nodes[uid] - x) < 1e-12 for uid in fields[count:]):
+                            found.add(fields[0])
+            self.assertTrue(all(len(ids) == 1 for ids in ends.values()))
+            group_a, group_b = (str(next(iter(ends[x]))) for x in (0.0, 0.1))
+            for widget, value in zip(study.inputs, ("2", group_a, "400", group_b, "300")):
+                widget.setText(value)
+            self.assertTrue(self.wait_for_import(study, study.start))
+            self.assertLess(abs(study.summary.balance_defect_w), 1e-8)
+            for i in range(study.summary.nodes):
+                (x, _, _), t = study.field.probe(i)
+                self.assertAlmostEqual(t, 400 - 1000*x, delta=5e-8)
+            self.assertTrue(study.bundle_to(self.directory / "step-thermal.zip"))
+        finally:
+            study.close()
+        self.assertEqual(source.read_bytes(), original)
+        self.assertIs(structured, self.win.view.canvas.field)
+        dialog.size.setText("0.00001")
+        self.assertIsNone(dialog.load_study())
+        self.assertFalse(run_convert())
+        self.assertEqual(dialog.mesh.read_bytes(), converted)
+        self.assertFalse(dialog.export.isEnabled())
 
     def test_imported_mesh_cancel_and_validation(self):
         dialog = self.imported_dialog()

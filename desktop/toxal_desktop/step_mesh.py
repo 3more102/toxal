@@ -7,6 +7,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+import time
 
 from .mesh_inspection import MeshInspection
 
@@ -45,16 +46,46 @@ Mesh.MshFileVersion = 2.2;
 """
 
 
-def _launch(executable, args, cwd, timeout):
-    return subprocess.run(
-        [str(executable.resolve(strict=True)), *map(str, args)], cwd=cwd, stdin=subprocess.DEVNULL,
-        capture_output=True, timeout=timeout, check=False,
-        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-    )
+class StepConversionCancelled(ValueError):
+    """The active converter was stopped before publishing output."""
 
 
-def mesh_step(source, destination, size_m, gmsh, runner):
+def _check_cancel(cancel):
+    if cancel is not None and cancel.is_set():
+        raise StepConversionCancelled("STEP conversion cancelled.")
+
+
+def _launch(executable, args, cwd, timeout, cancel=None):
+    _check_cancel(cancel)
+    command = [str(executable.resolve(strict=True)), *map(str, args)]
+    options = dict(cwd=cwd, stdin=subprocess.DEVNULL,
+                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    if cancel is None:
+        return subprocess.run(command, capture_output=True, timeout=timeout, check=False, **options)
+    deadline = time.monotonic() + timeout
+    with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **options) as process:
+        try:
+            while True:
+                _check_cancel(cancel)
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise subprocess.TimeoutExpired(command, timeout)
+                try:
+                    stdout, stderr = process.communicate(timeout=min(remaining, 0.2))
+                    break
+                except subprocess.TimeoutExpired:
+                    pass
+        except BaseException:
+            process.kill()
+            process.communicate()
+            raise
+        _check_cancel(cancel)
+        return subprocess.CompletedProcess(command, process.returncode, stdout, stderr)
+
+
+def mesh_step(source, destination, size_m, gmsh, runner, *, cancel=None):
     """Return native mesh inspection data. Never replace output on failure."""
+    _check_cancel(cancel)
     if (not math.isfinite(size_m) or size_m <= 0 or
             source.suffix.lower() not in {".step", ".stp"} or not source.is_file()):
         raise ValueError("Choose a regular STEP file and a positive finite mesh spacing in metres.")
@@ -74,13 +105,13 @@ def mesh_step(source, destination, size_m, gmsh, runner):
         generated = work / "converted.msh"
         result = _launch(gmsh, ["convert.geo", "-setnumber", "mesh_size", repr(size_m),
                                 "-3", "-o", generated.name, "-format", "msh2",
-                                "-v", "2", "-nopopup", "-nt", "1"], work, 60)
+                                "-v", "2", "-nopopup", "-nt", "1"], work, 60, cancel)
         if result.returncode or result.stderr.strip() or not generated.is_file():
             message = (result.stderr or result.stdout)[:1024].decode("utf-8", "replace").strip()
             raise ValueError(message or "Gmsh failed to create a volume mesh.")
         if generated.stat().st_size > _LIMIT:
             raise ValueError("Gmsh output exceeded the 16 MiB native solver limit.")
-        inspection = _launch(runner, ["inspect-mesh", generated.resolve()], work, 15)
+        inspection = _launch(runner, ["inspect-mesh", generated.resolve()], work, 15, cancel)
         if inspection.returncode:
             diagnostic = inspection.stderr[:1024].decode("utf-8", "replace").strip()
             raise ValueError(diagnostic or "Toxal rejected the generated mesh.")
@@ -93,6 +124,7 @@ def mesh_step(source, destination, size_m, gmsh, runner):
             raise ValueError("Generated mesh is outside the tagged single-solid solver scope.")
         # The staging directory is on the destination volume. Publish only after
         # geometric and tag checks, rather than forwarding Gmsh's exit code alone.
+        _check_cancel(cancel)
         os.replace(generated, destination)
     return info
 

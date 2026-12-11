@@ -50,9 +50,11 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libegl1 libgl1 libfontconfig1 libxkbcommon0
+          sudo apt-get install -y --no-install-recommends libegl1 libgl1 libfontconfig1 libxkbcommon0 libglu1-mesa libxcursor1 libxrender1 libxft2 libxinerama1
       - name: Install thermal desktop client with tested Qt version
         run: python -m pip install ./desktop "PySide6-Essentials==6.8.3"
+      - name: Install pinned Gmsh for real STEP conversion tests
+        run: python verification/install_ci_gmsh.py "${{ runner.temp }}/toxal-gmsh"
       - name: Exercise desktop authoring, solve, cancellation and field probes
         env:
           QT_QPA_PLATFORM: offscreen

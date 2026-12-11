@@ -18,6 +18,7 @@ from .editor import ModelEditor
 from .field import FieldView, NodalField
 from .mesh_inspection import MeshInspection
 from .mesh_study import MeshStudyDialog
+from .step_study import StepStudyDialog
 from .study_bundle import write_study_bundle
 
 
@@ -107,6 +108,7 @@ class Window(QMainWindow):
         self.save_action = action(files, "Save", self.save, QKeySequence.StandardKey.Save, True)
         self.save_as_action = action(files, "Save as…", self.save_as, QKeySequence.StandardKey.SaveAs)
         self.export_action = action(files, "Export result VTK…", self.export_dialog)
+        self.step_action = action(files, "Convert STEP with Gmsh…", self.convert_step_dialog)
         self.mesh_action = action(files, "Inspect Gmsh mesh…", self.inspect_mesh_dialog, on_toolbar=True)
         self.bundle_action = action(files, "Export study bundle…", self.export_bundle_dialog)
         toolbar.addSeparator()
@@ -122,7 +124,7 @@ class Window(QMainWindow):
         idle = self.job is None
         self.editor.setEnabled(idle)
         for action in (self.new_action, self.open_action, self.save_action, self.save_as_action,
-                       self.run_action, self.runner_action, self.mesh_action, self.mesh_solve_action):
+                       self.run_action, self.runner_action, self.mesh_action, self.mesh_solve_action, self.step_action):
             action.setEnabled(idle)
         self.cancel_action.setEnabled(not idle and not self.cancelled)
         self.cancel_action.setText("Cancel inspection" if self.mesh_path else "Cancel solve")
@@ -265,6 +267,24 @@ class Window(QMainWindow):
             return
         self._start_job(["solve", str(self.study_project), "--vtk", str(self.vtk)],
                         "Solving stationary heat conduction…")
+
+    def convert_step_dialog(self):
+        if self.job is not None or not self._runner_ready():
+            return
+        path, _ = QFileDialog.getOpenFileName(self, "Convert a STEP solid", "",
+                                             "STEP solids (*.step *.stp)")
+        if not path:
+            return
+        gmsh, _ = QFileDialog.getOpenFileName(
+            self, "Select the trusted installed Gmsh executable", shutil.which("gmsh") or "")
+        if not gmsh:
+            self.statusBar().showMessage("STEP conversion needs a separately installed Gmsh.")
+            return
+        dialog = StepStudyDialog(self, self.runner, gmsh, Path(path), self._atomic_export)
+        try:
+            dialog.exec()
+        finally:
+            dialog.deleteLater()
 
     def mesh_solve_dialog(self):
         if self.job is not None or not self._runner_ready():
