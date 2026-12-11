@@ -153,3 +153,14 @@ distributed `convecting_wall.toxal` fixture, change its `structured_tet 8 3 2`
 to `structured_tet 32 32 32`, and run
 `toxal-run solve wall.toxal --vtk wall.vtk` with each binary on the same volume.
 Capture each summary separately and compare both files byte-for-byte.
+
+The desktop annulus regression also integrates the exported cell flux over
+each planar cap independently. With `k=2 W/(m K)` and a `100 K` drop over
+`1 m`, the reference axial flux density is `200 W/m²`. Each signed cap
+power is checked against that density times its triangulated cap area,
+rather than against the ideal circular area alone. The raw cell-flux
+integrals are not a conservative FEM reaction ledger. The existing solver
+energy balance is checked separately, and a negative control with the same
+temperatures and balance scalar but 10% lower exported axial flux fails both
+cap power checks. This is geometry-specific verification, not a measured
+COMSOL or Ansys comparison.

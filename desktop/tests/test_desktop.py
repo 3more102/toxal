@@ -1,5 +1,6 @@
 """Exercise the installed Qt desktop through real widgets and the installed solver."""
 import hashlib
+from itertools import combinations
 import json
 import math
 import os
@@ -25,6 +26,31 @@ from toxal_desktop.mesh_result import MeshField, MeshSummary
 from toxal_desktop.mesh_study import MeshStudyDialog
 from toxal_desktop.step_study import StepStudyDialog
 from toxal_desktop.step_mesh import _read_surface_bounds
+
+
+def annulus_cap_fluxes(vtk, nodes, cells):
+    """Integrate exported cell flux over the two faceted planar end caps."""
+    point_start = vtk.index(f"POINTS {nodes} double") + 1
+    xyz = [tuple(map(float, row.split())) for row in vtk[point_start:point_start + nodes]]
+    cell_start = vtk.index(f"CELLS {cells} {5*cells}") + 1
+    flux_start = vtk.index("VECTORS heat_flux double") + 1
+    caps = {0.0: {}, 1.0: {}}
+    for i in range(cells):
+        qz = float(vtk[flux_start + i].split()[2])
+        vertices = tuple(map(int, vtk[cell_start + i].split()[1:]))
+        for face in combinations(vertices, 3):
+            a, b, c = (xyz[j] for j in face)
+            for z, orientation in ((0.0, -1), (1.0, 1)):
+                if not all(abs(point[2] - z) < 1e-12 for point in (a, b, c)):
+                    continue
+                area = abs((b[0]-a[0])*(c[1]-a[1]) - (b[1]-a[1])*(c[0]-a[0])) / 2
+                key = tuple(sorted(face))
+                if area <= 0.0 or key in caps[z]:
+                    raise ValueError("Degenerate or repeated annulus end-cap face.")
+                caps[z][key] = (area, orientation*area*qz)
+    return tuple((math.fsum(a for a, _ in faces.values()),
+                  math.fsum(power for _, power in faces.values()))
+                 for faces in caps.values())
 
 
 class DesktopWorkflow(unittest.TestCase):
@@ -417,11 +443,32 @@ class DesktopWorkflow(unittest.TestCase):
                 rms = math.sqrt(math.fsum(errors) / len(errors))
                 self.assertLess(rms, rms_limit)
                 self.assertLess(abs(study.summary.balance_defect_w), 1e-8)
+                vtk = study.vtk.read_text(encoding="ascii").splitlines()
+                caps = annulus_cap_fluxes(vtk, study.summary.nodes, study.summary.tetrahedra)
+                for (area, power), sign in zip(caps, (-1, 1)):
+                    # Do not penalize the solver for the faceted approximation
+                    # of the exact circular-cap area 3*pi/16.
+                    self.assertGreater(area, 0.0)
+                    self.assertLess(abs(area - 3*math.pi/16), 0.01)
+                    self.assertLess(abs(power/(200*area) - sign), 0.002)
+                if not measured:
+                    # Keep geometry, temperatures and the native balance scalar
+                    # unchanged while reducing all exported axial cell fluxes.
+                    # The cap oracle must detect this independently.
+                    mutated = vtk[:]
+                    start = mutated.index("VECTORS heat_flux double") + 1
+                    for i in range(start, len(mutated)):
+                        qx, qy, qz = map(float, mutated[i].split())
+                        mutated[i] = f"{qx} {qy} {0.9*qz}"
+                    bad = annulus_cap_fluxes(mutated, study.summary.nodes, study.summary.tetrahedra)
+                    for (area, power), sign in zip(bad, (-1, 1)):
+                        self.assertGreater(abs(power/(200*area) - sign), 0.09)
                 self.assertGreater(free, 0)
                 measured.append((study.summary.tetrahedra, free, rms))
                 print(f"STEP annulus h={spacing} m: {study.summary.tetrahedra} tetrahedra, "
                       f"{study.summary.nodes} nodes, {free} free DOF, RMS={rms:.8g} K, "
-                      f"balance={study.summary.balance_defect_w:.8g} W.")
+                      f"balance={study.summary.balance_defect_w:.8g} W; "
+                      f"cap area and outward heat (m², W)={caps}.")
             finally:
                 study.close()
         self.assertGreater(measured[1][0], measured[0][0])
