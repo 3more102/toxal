@@ -35,3 +35,25 @@ mechanics, then broader electromagnetic and fluid problems. Each ships with
 reference problems, convergence/error evidence and documented limitations.
 Keep reviewed builds on GitHub; only a separately approved release may change
 the default branch or publish installers.
+
+## Reproduce a desktop study
+
+After a successful study, choose **File → Export study bundle**. The archive
+contains the exact solved `project.toxal`, `solution.vtk`, the solver's raw
+`solver-result.txt`, and `manifest.json` with byte lengths and SHA-256
+hashes. Keep the archive together as a record of that run. A later model
+edit, a cancelled solve, or a failed output check disables both exports.
+Export is atomic and does not overwrite the open project.
+
+After extracting to a private directory with your usual archive tool,
+use the same Toxal build to replay:
+
+```sh
+toxal-run solve project.toxal --vtk replayed.vtk
+```
+
+The headless desktop test exercises the installed solver and verifies
+byte-identical VTK and text results on replay. It also makes a test process
+return a valid summary but no VTK file; the UI rejects that run and will
+not export a previous result. This feature does not expose live instrument
+control, native CAD import, or an operational certification claim.

@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
 
 from .editor import ModelEditor
 from .field import FieldView, NodalField
+from .study_bundle import write_study_bundle
 
 
 DISPLAY_NAME = "Toxal Thermal"
@@ -40,7 +41,10 @@ class Window(QMainWindow):
         self.runner = find_runner(runner)
         self.workspace = tempfile.TemporaryDirectory(prefix="toxal-thermal-")
         self.snapshot = Path(self.workspace.name) / "snapshot.toxal"
-        self.vtk = Path(self.workspace.name) / "solution.vtk"
+        self.study_workspace = None
+        self.study_project = None
+        self.study_output = None
+        self.vtk = None
         self.path = None
         self.dirty = False
         self.loading = False
@@ -93,6 +97,7 @@ class Window(QMainWindow):
         self.save_action = action(files, "Save", self.save, QKeySequence.StandardKey.Save, True)
         self.save_as_action = action(files, "Save as…", self.save_as, QKeySequence.StandardKey.SaveAs)
         self.export_action = action(files, "Export result VTK…", self.export_dialog)
+        self.bundle_action = action(files, "Export study bundle…", self.export_bundle_dialog)
         toolbar.addSeparator()
         self.run_action = action(study, "Solve", self.start_solve, "F5", True)
         self.cancel_action = action(study, "Cancel solve", self.cancel, "Esc", True)
@@ -108,7 +113,9 @@ class Window(QMainWindow):
                        self.run_action, self.runner_action):
             action.setEnabled(idle)
         self.cancel_action.setEnabled(not idle and not self.cancelled)
-        self.export_action.setEnabled(idle and self.view.canvas.field is not None)
+        has_result = idle and self.view.canvas.field is not None and self.study_output is not None
+        self.export_action.setEnabled(has_result)
+        self.bundle_action.setEnabled(has_result)
         self.activity.setVisible(not idle)
         name = self.path.name if self.path else "Untitled"
         self.setWindowTitle(f"{name}{' *' if self.dirty else ''} — {DISPLAY_NAME}")
@@ -116,6 +123,10 @@ class Window(QMainWindow):
     def _clear_result(self):
         self.view.set_field(None)
         self.summary.clear()
+        self.study_project = self.vtk = self.study_output = None
+        if self.study_workspace is not None:
+            self.study_workspace.cleanup()
+            self.study_workspace = None
 
     def _edited(self):
         if not self.loading:
@@ -225,18 +236,25 @@ class Window(QMainWindow):
     def start_solve(self):
         if self.job is not None or not self._runner_ready():
             return
-        try:
-            self.snapshot.write_text(self.editor.text(), encoding="ascii")
-        except (OSError, ValueError) as error:
-            self._error(error)
-            return
         self._clear_result()
         self.console.clear()
+        try:
+            text = self.editor.text()
+            self.study_workspace = tempfile.TemporaryDirectory(prefix="study-", dir=self.workspace.name)
+            job_path = Path(self.study_workspace.name)
+            self.study_project = job_path / "project.toxal"
+            self.vtk = job_path / "solution.vtk"
+            self.study_project.write_text(text, encoding="ascii")
+        except (OSError, ValueError) as error:
+            self._clear_result()
+            self._error(error)
+            self._controls()
+            return
         self.cancelled = False
         job = QProcess(self)
         self.job = job
         job.setProgram(self.runner)
-        job.setArguments(["solve", str(self.snapshot), "--vtk", str(self.vtk)])
+        job.setArguments(["solve", str(self.study_project), "--vtk", str(self.vtk)])
         job.finished.connect(self._finished)
         job.errorOccurred.connect(self._process_error)
         self._controls()
@@ -266,7 +284,8 @@ class Window(QMainWindow):
                 diagnostic = bytes(self.job.readAllStandardError()).decode("utf-8", "replace").strip()
                 raise ValueError(diagnostic or f"Solver exited with code {code}.")
             else:
-                output = bytes(self.job.readAllStandardOutput()).decode("ascii").splitlines()
+                accepted_output = bytes(self.job.readAllStandardOutput())
+                output = accepted_output.decode("ascii").splitlines()
                 if not output or output[0] != "TOXAL_RESULT 1":
                     raise ValueError("Unsupported solver response.")
                 data = dict(row.split() for row in output[1:])
@@ -282,6 +301,7 @@ class Window(QMainWindow):
                            f"Convective power {float(data['convection_out_W']):.8g} W    "
                            f"Heat balance defect {float(data['balance_defect_W']):.4g} W")
                 self.view.set_field(field)
+                self.study_output = accepted_output
                 self.summary.setText(summary)
                 self.console.setPlainText("\n".join(output))
                 self.statusBar().showMessage("Study complete")
@@ -293,6 +313,8 @@ class Window(QMainWindow):
     def _release_job(self, ok):
         self.job.deleteLater()
         self.job = None
+        if not ok:
+            self._clear_result()
         self._controls()
         self.study_finished.emit(ok)
 
@@ -301,27 +323,62 @@ class Window(QMainWindow):
         if path:
             self.export_to(Path(path if path.endswith(".vtk") else path + ".vtk"))
 
-    def export_to(self, path):
-        if self.view.canvas.field is None:
-            return False
+    def _check_export_destination(self, path):
+        if path.is_symlink() or (path.exists() and not path.is_file()):
+            raise ValueError("Result destination must be a regular file.")
+        for original in (self.path, self.study_project, self.vtk):
+            if original and original.exists() and path.exists() and path.samefile(original):
+                raise ValueError("Result destination is an input project or the accepted result.")
+
+    @staticmethod
+    def _atomic_export(source, path):
+        target = QSaveFile(str(path))
+        if not target.open(QIODevice.OpenModeFlag.WriteOnly):
+            raise OSError(target.errorString())
         try:
-            if path.is_symlink() or (path.exists() and not path.is_file()):
-                raise ValueError("Result destination must be a regular file.")
-            if self.path and self.path.exists() and path.exists() and path.samefile(self.path):
-                raise ValueError("Result destination is the open project.")
-            target = QSaveFile(str(path))
-            if not target.open(QIODevice.OpenModeFlag.WriteOnly):
-                raise OSError(target.errorString())
-            with self.vtk.open("rb") as src:
-                while chunk := src.read(65536):
+            with source.open("rb") as stream:
+                while chunk := stream.read(65536):
                     if target.write(chunk) != len(chunk):
                         raise OSError(target.errorString())
             if not target.commit():
                 raise OSError(target.errorString())
+        except BaseException:
+            if target.isOpen():
+                target.cancelWriting()
+            raise
+
+    def export_to(self, path):
+        if not self.export_action.isEnabled():
+            return False
+        try:
+            self._check_export_destination(path)
+            self._atomic_export(self.vtk, path)
         except (ValueError, OSError) as error:
             self._error(error)
             return False
         self.statusBar().showMessage("Exported VTK result")
+        return True
+
+    def export_bundle_dialog(self):
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Export study bundle", "study.zip", "Toxal study bundle (*.zip)"
+        )
+        if path:
+            self.export_bundle_to(Path(path if path.endswith(".zip") else path + ".zip"))
+
+    def export_bundle_to(self, path):
+        if not self.bundle_action.isEnabled():
+            return False
+        try:
+            self._check_export_destination(path)
+            with tempfile.TemporaryDirectory(prefix="archive-", dir=self.workspace.name) as staging:
+                archive = Path(staging) / "study.zip"
+                write_study_bundle(archive, self.study_project, self.vtk, self.study_output)
+                self._atomic_export(archive, path)
+        except (ValueError, OSError) as error:
+            self._error(error)
+            return False
+        self.statusBar().showMessage("Exported reproducible study bundle")
         return True
 
     def closeEvent(self, event):
@@ -335,12 +392,13 @@ class Window(QMainWindow):
         if not self._discard_or_save():
             event.ignore()
             return
+        self._clear_result()
         self.workspace.cleanup()
         event.accept()
 
 
 def configure_application(app):
-    # Keep the QSettings identity so existing solver paths and preferences survive.
+    # Use a stable settings identity for installations under the current product name.
     app.setOrganizationName("TOXAL Multiphysics")
     app.setApplicationName("TOXAL Thermal")
     app.setApplicationDisplayName(DISPLAY_NAME)

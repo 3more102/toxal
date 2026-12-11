@@ -1,14 +1,18 @@
 """Exercise the installed Qt desktop through real widgets and the installed solver."""
+import hashlib
+import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
 from unittest.mock import patch
+from zipfile import ZipFile
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import QEventLoop, QPoint, Qt, QTimer
+from PySide6.QtCore import QEventLoop, QPoint, QProcess, Qt, QTimer
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QFileDialog, QToolBar
 
@@ -62,7 +66,7 @@ class DesktopWorkflow(unittest.TestCase):
             timer.stop()
             self.win.study_finished.disconnect(done)
 
-    def test_product_branding_preserves_settings_identity(self):
+    def test_product_branding_uses_current_settings_identity(self):
         self.assertTrue(self.win.windowTitle().endswith("Toxal Thermal"))
         self.assertEqual(self.app.applicationDisplayName(), "Toxal Thermal")
         self.assertEqual(self.app.organizationName(), "TOXAL Multiphysics")
@@ -110,6 +114,64 @@ class DesktopWorkflow(unittest.TestCase):
         self.assertFalse(self.win.export_action.isEnabled())
         self.assertIsNone(self.win.view.canvas.field)
         self.assertTrue(self.win.dirty)
+
+    def test_study_zip_replays_the_exact_accepted_input_and_field(self):
+        self.assertFalse(self.win.bundle_action.isEnabled())
+        project = self.directory / "saved.toxal"
+        self.assertTrue(self.win.save_to(project))
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        self.assertTrue(self.win.bundle_action.isEnabled())
+        original_project = project.read_bytes()
+        self.assertFalse(self.win.export_bundle_to(project))
+        self.assertEqual(project.read_bytes(), original_project)
+
+        archive = self.directory / "study bundle.zip"
+        with patch.object(QFileDialog, "getSaveFileName", return_value=(str(archive), "")):
+            self.win.bundle_action.trigger()
+        self.assertTrue(archive.is_file())
+        with ZipFile(archive) as zipped:
+            self.assertEqual(set(zipped.namelist()),
+                             {"manifest.json", "project.toxal", "solution.vtk", "solver-result.txt"})
+            manifest = json.loads(zipped.read("manifest.json"))
+            self.assertEqual((manifest["format"], manifest["version"]), ("toxal.study-bundle", 1))
+            self.assertEqual(set(manifest["entries"]), {"project.toxal", "solution.vtk", "solver-result.txt"})
+            for name, entry in manifest["entries"].items():
+                content = zipped.read(name)
+                self.assertEqual(entry, {
+                    "bytes": len(content), "sha256": hashlib.sha256(content).hexdigest(),
+                })
+            restored = self.directory / "restored.toxal"
+            restored.write_bytes(zipped.read("project.toxal"))
+            replay = self.directory / "replayed.vtk"
+            results = subprocess.run(
+                [RUNNER, "solve", str(restored), "--vtk", str(replay)],
+                capture_output=True, check=True, timeout=30,
+            )
+            self.assertEqual(results.stdout, zipped.read("solver-result.txt"))
+            self.assertEqual(replay.read_bytes(), zipped.read("solution.vtk"))
+        self.win.editor.fields["k"].setText("3")
+        self.assertFalse(self.win.bundle_action.isEnabled())
+        self.assertFalse(self.win.export_bundle_to(self.directory / "stale.zip"))
+
+    def test_successful_response_without_its_own_field_cannot_export_old_result(self):
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        returned_summary = self.win.study_output
+        previous_vtk = self.win.vtk
+        self.assertTrue(previous_vtk.is_file())
+
+        class SummaryOnlyProcess(QProcess):
+            def setProgram(self, _program):
+                super().setProgram(sys.executable)
+
+            def setArguments(self, _arguments):
+                super().setArguments(["-c", "import sys; sys.stdout.buffer.write(" + repr(returned_summary) + ")"])
+
+        with patch("toxal_desktop.app.QProcess", SummaryOnlyProcess):
+            self.assertFalse(self.wait_for_study(self.win.start_solve))
+        self.assertFalse(previous_vtk.exists())
+        self.assertFalse(self.win.export_action.isEnabled())
+        self.assertFalse(self.win.bundle_action.isEnabled())
+        self.assertIsNone(self.win.view.canvas.field)
 
     def test_invalid_save_solve_and_open_preserve_project(self):
         path = self.directory / "saved.toxal"
@@ -188,6 +250,7 @@ class DesktopWorkflow(unittest.TestCase):
         self.assertFalse(self.wait_for_study(start_and_cancel))
         self.assertEqual(self.win.statusBar().currentMessage(), "Solve cancelled")
         self.assertFalse(self.win.export_action.isEnabled())
+        self.assertFalse(self.win.bundle_action.isEnabled())
         for key in ("nx", "ny", "nz"):
             self.win.editor.fields[key].setText("2")
         self.assertTrue(self.wait_for_study(self.win.start_solve))
