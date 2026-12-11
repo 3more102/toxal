@@ -1,5 +1,7 @@
 #include "toxal/io/vtk_legacy_3d.hpp"
 
+#include <array>
+#include <charconv>
 #include <cmath>
 #include <ios>
 #include <limits>
@@ -86,9 +88,23 @@ void write_legacy_vtk_scalar_3d(
 
     output << "CELLS " << mesh.elements.size() << ' '
            << (5U * mesh.elements.size()) << '\n';
+    // Connectivity is canonical unsigned decimal. Format a complete row
+    // in bounded space; retain the existing floating-point serialization.
+    constexpr std::size_t digits = std::numeric_limits<std::size_t>::digits10 + 1U;
+    std::array<char, 2U + 4U * (digits + 1U)> row{};
     for (const auto& cell : mesh.elements) {
-        output << "4 " << cell[0] << ' ' << cell[1]
-               << ' ' << cell[2] << ' ' << cell[3] << '\n';
+        char* cursor = row.data();
+        *cursor++ = '4';
+        for (std::size_t vertex : cell) {
+            *cursor++ = ' ';
+            const auto converted = std::to_chars(cursor, row.data() + row.size() - 1, vertex);
+            if (converted.ec != std::errc{}) {
+                throw std::runtime_error("Cannot format VTK tetrahedral connectivity.");
+            }
+            cursor = converted.ptr;
+        }
+        *cursor++ = '\n';
+        output.write(row.data(), static_cast<std::streamsize>(cursor - row.data()));
     }
 
     output << "CELL_TYPES " << mesh.elements.size() << '\n';

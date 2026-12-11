@@ -134,3 +134,22 @@ temperature by up to `3.31 K` and cell heat-flux vectors by up to
 `42.49 W/m²` compared with the prescribed-load reference. The check verifies
 both the global balance and a detectable field mismatch, so energy closure
 alone cannot make this incorrect-load case pass the reference validation.
+
+### Legacy VTK connectivity export
+
+VTK connectivity rows use canonical unsigned decimal formatting and a small
+bounded row buffer. Floating-point formatting and atomic file replacement are
+unchanged. A 32³ wall project (196,608 tetrahedra, 35,937 vertices) produced
+a byte-identical 20,477,706-byte VTK and identical solver summary to baseline
+`34be71591d886037fe7e2712081e06fae6e5cabb`. In two Linux Release batches on
+one AMD EPYC 9V74 worker, each with six fresh processes per binary and
+baseline/candidate/candidate/baseline ordering, median solve-plus-export wall
+time was 1.078 to 1.038 s and 1.061 to 1.014 s respectively. Peak RSS remained
+approximately 119 MiB. This is an end-to-end local measurement, not a
+cross-platform speed guarantee or a faster numerical solver.
+
+To repeat, build `toxal-run` in Release mode on both revisions. Copy the
+distributed `convecting_wall.toxal` fixture, change its `structured_tet 8 3 2`
+to `structured_tet 32 32 32`, and run
+`toxal-run solve wall.toxal --vtk wall.vtk` with each binary on the same volume.
+Capture each summary separately and compare both files byte-for-byte.

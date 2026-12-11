@@ -5,6 +5,7 @@
 #include <cmath>
 #include <ios>
 #include <limits>
+#include <locale>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -162,4 +163,26 @@ TOXAL_TEST(vtk3d_heat_generation_field_is_precise_optional_and_prevalidated) {
     toxal::io::write_legacy_vtk_conduction_3d(
         legacy, mesh, temperature, tags, fields);
     TOXAL_REQUIRE(legacy.str().find("heat_generation") == std::string::npos);
+}
+
+TOXAL_TEST(vtk3d_connectivity_keeps_canonical_decimal_across_digit_boundaries) {
+    const auto mesh = toxal::fem::make_box_mesh_3d(0, 1, 0, 1, 0, 1, 5, 5, 5).mesh;
+    std::ostringstream output;
+    output << std::hex << std::showbase;
+    const auto flags = output.flags();
+    toxal::io::write_legacy_vtk_scalar_3d(
+        output, mesh, std::vector<double>(mesh.nodes.size(), 300.0));
+    TOXAL_REQUIRE(output.flags() == flags);
+    const auto content = output.str();
+    const auto start = content.find("CELLS ");
+    const auto end = content.find("CELL_TYPES ");
+    TOXAL_REQUIRE(start != std::string::npos);
+    TOXAL_REQUIRE(end != std::string::npos);
+    std::ostringstream expected;
+    expected.imbue(std::locale::classic());
+    expected << "CELLS " << mesh.elements.size() << ' ' << 5U * mesh.elements.size() << '\n';
+    for (const auto& cell : mesh.elements) {
+        expected << "4 " << cell[0] << ' ' << cell[1] << ' ' << cell[2] << ' ' << cell[3] << '\n';
+    }
+    TOXAL_REQUIRE(content.substr(start, end - start) == expected.str());
 }
