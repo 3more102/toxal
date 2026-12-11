@@ -57,6 +57,9 @@ struct ScalarDiffusion3DProblem {
     // contributes zero. Negative means cooling.
     // If nonempty, follows mesh.elements order and must cover every cell.
     std::vector<double> cell_source{};
+    // Refuse arbitrary temperature references on disconnected, floating solids.
+    // Default false preserves compatible pure-Neumann gauge behavior.
+    bool require_anchored_components{};
 };
 
 struct ScalarDiffusion3DResult {

@@ -134,6 +134,7 @@ endif()
 if(MINGW)
     target_link_options(toxal-run PRIVATE -municode)
 endif()
+target_include_directories(toxal-run PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/io")
 target_link_libraries(toxal-run PRIVATE TOXAL::Core)
 toxal_enable_warnings(toxal-run)
 toxal_assert_unique_target_sources(toxal-run)
@@ -674,6 +675,9 @@ if(TOXAL_BUILD_TESTS)
         add_test(NAME toxal_mesh_inspection
             COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/verification/verify_mesh_inspection.py"
             "$<TARGET_FILE:toxal-run>" "${CMAKE_CURRENT_SOURCE_DIR}/tests/data")
+        add_test(NAME toxal_mesh_steady_reference
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/verification/verify_mesh_steady.py"
+            "$<TARGET_FILE:toxal-run>" "${CMAKE_CURRENT_SOURCE_DIR}/examples/gmsh_diffusion_3d/two_layer_wall.msh")
         foreach(suite wall generated persistence)
             add_test(NAME toxal_thermal_project_${suite}
                 COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/verification/verify_thermal_project.py"

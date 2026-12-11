@@ -81,3 +81,31 @@ tag. Tag 0 is unassigned. The name stores original bytes as lowercase hex
 (normally UTF-8), or `-` when no name exists. Declared but unused groups are
 not listed. The runner exits nonzero and emits no success record for invalid
 meshes or if the optional threshold in (0, 1] is not met.
+
+## Solve a tagged mesh reference case
+
+The installed runner can solve a bounded, homogeneous isotropic stationary case
+without the compiled examples. Use the exterior surface tags reported by
+`inspect-mesh`:
+
+```sh
+toxal-run solve-mesh part.msh --conductivity 2 --temperature 101 400 \
+    --temperature 102 300 --vtk temperature.vtk --min-mean-ratio 0.20
+```
+
+Supply coordinates in metres, conductivity in W/(m·K), and both temperatures
+in kelvin. The two positive physical tags must be distinct and present on
+exterior triangles; faces without a temperature assignment are insulated.
+There is no heat source, and the conductivity is a single constant, regardless
+of original volume tags. Every connected component must have a prescribed
+temperature. Conflicting values on shared vertices are rejected.
+
+The existing 16 MiB interactive file limit applies, with an additional
+196,608-tetrahedron and 10,000-CG-iteration ceiling for this command. A successful
+solve atomically writes a VTK field (temperature, cell-averaged heat flux and
+original volume IDs) and prints the versioned `TOXAL_MESH_RESULT 1` summary:
+node and tetrahedron counts, iteration count, linear residual, temperature
+bounds in K, assembled balance defect, and maximum free-equation residual.
+It does not attach the mesh to a native project or to the desktop. Source terms,
+mixed materials, general boundary assignments, and native CAD are not part of
+this reference workflow.

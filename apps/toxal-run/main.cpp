@@ -1,5 +1,8 @@
+#include "atomic_file.hpp"
+#include "toxal/fem/energy_balance_3d.hpp"
 #include "toxal/io/gmsh_tetrahedral.hpp"
 #include "toxal/io/thermal_project.hpp"
+#include "toxal/io/vtk_legacy_3d.hpp"
 
 #include <algorithm>
 #include <charconv>
@@ -29,30 +32,37 @@ constexpr std::string_view usage =
     "       toxal-run show PROJECT\n"
     "       toxal-run save-as PROJECT OUTPUT.toxal\n"
     "       toxal-run solve PROJECT [--vtk OUTPUT.vtk]\n"
-    "       toxal-run inspect-mesh MESH [--min-mean-ratio VALUE]\n";
+    "       toxal-run inspect-mesh MESH [--min-mean-ratio VALUE]\n"
+    "       toxal-run solve-mesh MESH --conductivity K --temperature TAG T\n"
+    "          --temperature TAG T --vtk OUTPUT.vtk [--min-mean-ratio VALUE]\n";
 
 // Bound memory read from the selected regular file even if it grows after stat.
 constexpr std::uintmax_t mesh_byte_limit = 16U * 1024U * 1024U;
 
-std::optional<double> mesh_threshold(std::span<const fs::path> args) {
-    if (args.size() == 3U) return std::nullopt;
-    const auto text = args[4].generic_string();
+double positive_number(const fs::path& argument, std::string_view name) {
+    const auto text = argument.generic_string();
     double value{};
     const auto result = std::from_chars(text.data(), text.data() + text.size(), value);
     if (result.ec != std::errc{} || result.ptr != text.data() + text.size() ||
-        !std::isfinite(value) || !(value > 0.) || value > 1.) {
-        throw std::invalid_argument("Minimum mean ratio must be in (0, 1].");
+        !std::isfinite(value) || !(value > 0.)) {
+        throw std::invalid_argument(std::string(name) + " must be finite and positive.");
     }
     return value;
 }
 
-int inspect_mesh(const fs::path& path, const std::optional<double> threshold) {
+double mesh_threshold(const fs::path& argument) {
+    const auto value = positive_number(argument, "Minimum mean ratio");
+    if (value > 1.) throw std::invalid_argument("Minimum mean ratio must be in (0, 1].");
+    return value;
+}
+
+toxal::io::GmshTetrahedralMesh3D load_bounded_mesh(const fs::path& path) {
     if (!fs::is_regular_file(path)) {
-        throw std::invalid_argument("Mesh inspection requires a regular file.");
+        throw std::invalid_argument("Mesh input must be a regular file.");
     }
     const auto size = fs::file_size(path);
     if (size > mesh_byte_limit) {
-        throw std::invalid_argument("Mesh inspection input exceeds the 16 MiB limit.");
+        throw std::invalid_argument("Mesh input exceeds the 16 MiB limit.");
     }
     std::ifstream file(path, std::ios::binary);
     if (!file) throw std::runtime_error("Could not open mesh file.");
@@ -62,8 +72,11 @@ int inspect_mesh(const fs::path& path, const std::optional<double> threshold) {
         throw std::runtime_error("Mesh file changed size or could not be read.");
     }
     std::istringstream stream(std::move(bytes));
-    const auto imported = toxal::io::read_gmsh_tetrahedra(stream);
-    const auto quality = toxal::fem::evaluate_mesh_quality_3d(imported.mesh);
+    return toxal::io::read_gmsh_tetrahedra(stream);
+}
+
+std::size_t enforce_mesh_quality(const toxal::fem::MeshQuality3D& quality,
+                                 std::optional<double> threshold) {
     const auto worst = std::min_element(quality.elements.begin(), quality.elements.end(),
         [](const auto& left, const auto& right) { return left.mean_ratio < right.mean_ratio; });
     const auto worst_index = worst - quality.elements.begin();
@@ -71,6 +84,13 @@ int inspect_mesh(const fs::path& path, const std::optional<double> threshold) {
         throw std::invalid_argument("Mesh mean-ratio quality gate failed at tetrahedron " +
             std::to_string(worst_index) + ".");
     }
+    return static_cast<std::size_t>(worst_index);
+}
+
+int inspect_mesh(const fs::path& path, std::optional<double> threshold) {
+    const auto imported = load_bounded_mesh(path);
+    const auto quality = toxal::fem::evaluate_mesh_quality_3d(imported.mesh);
+    const auto worst_index = enforce_mesh_quality(quality, threshold);
     auto low = imported.mesh.nodes.front();
     auto high = low;
     for (const auto& node : imported.mesh.nodes) {
@@ -111,6 +131,94 @@ int inspect_mesh(const fs::path& path, const std::optional<double> threshold) {
     return 0;
 }
 
+int physical_tag(const fs::path& argument) {
+    const auto text = argument.generic_string();
+    int tag{};
+    const auto end = text.data() + text.size();
+    const auto result = std::from_chars(text.data(), end, tag);
+    if (result.ec != std::errc{} || result.ptr != end || tag <= 0) {
+        throw std::invalid_argument("Temperature boundary tag must be a positive integer.");
+    }
+    return tag;
+}
+
+int solve_mesh(std::span<const fs::path> args) {
+    const auto conductivity = positive_number(args[4], "Conductivity");
+    const int tag_a = physical_tag(args[6]), tag_b = physical_tag(args[9]);
+    const auto temperature_a = positive_number(args[7], "Temperature");
+    const auto temperature_b = positive_number(args[10], "Temperature");
+    if (tag_a == tag_b) throw std::invalid_argument("Choose two distinct temperature boundary tags.");
+    const auto& output = args[12];
+    if (output.extension() != ".vtk" || (fs::exists(output) && fs::equivalent(args[2], output))) {
+        throw std::invalid_argument("VTK destination must be a .vtk file distinct from the input mesh.");
+    }
+    const auto threshold = args.size() == 15U ? std::optional(mesh_threshold(args[14])) : std::nullopt;
+    auto imported = load_bounded_mesh(args[2]);
+    constexpr std::size_t max_tetrahedra = 196608U;
+    if (imported.mesh.elements.size() > max_tetrahedra) {
+        throw std::invalid_argument("Mesh solve exceeds the 196608 tetrahedra limit.");
+    }
+    if (threshold) {
+        const auto quality = toxal::fem::evaluate_mesh_quality_3d(imported.mesh);
+        enforce_mesh_quality(quality, threshold);
+    }
+
+    toxal::fem::ScalarDiffusion3DProblem problem;
+    problem.mesh = std::move(imported.mesh);
+    problem.diffusivity = [conductivity](double, double, double) { return conductivity; };
+    problem.require_anchored_components = true;
+    std::size_t faces_a = 0U, faces_b = 0U;
+    for (std::size_t i = 0U; i < imported.exterior_faces.size(); ++i) {
+        const auto tag = imported.exterior_physical_tags[i];
+        if (tag != tag_a && tag != tag_b) continue;
+        const auto temperature = tag == tag_a ? temperature_a : temperature_b;
+        ++(tag == tag_a ? faces_a : faces_b);
+        problem.dirichlet_faces.push_back({
+            imported.exterior_faces[i], [temperature](double, double, double) { return temperature; }
+        });
+    }
+    if (!faces_a || !faces_b) {
+        throw std::invalid_argument("Both temperature tags must select exterior mesh faces.");
+    }
+    toxal::linalg::SolverOptions options;
+    options.preconditioner = toxal::linalg::PreconditionerType::Jacobi;
+    options.relative_tolerance = 1e-12;
+    options.absolute_tolerance = 0.0;
+    options.max_iterations = 10000U;
+    const auto result = toxal::fem::solve_scalar_diffusion_3d(problem, options);
+    if (!result.linear_solver.converged) throw std::runtime_error(result.linear_solver.message);
+    if (!std::isfinite(result.linear_solver.residual_norm) ||
+        !std::all_of(result.values.begin(), result.values.end(),
+            [](double value) { return std::isfinite(value); })) {
+        throw std::overflow_error("Mesh solve produced a non-finite residual or temperature.");
+    }
+    const auto balance = toxal::fem::evaluate_diffusion_energy_balance_3d(problem, result.values);
+    const auto fluxes = toxal::fem::evaluate_p1_tetrahedral_flux_3d(problem, result.values);
+    if (!std::isfinite(balance.signed_balance_defect) ||
+        !std::isfinite(balance.max_free_equation_residual) ||
+        !std::all_of(fluxes.begin(), fluxes.end(), [](const auto& field) {
+            return std::isfinite(field.flux.x) && std::isfinite(field.flux.y) &&
+                   std::isfinite(field.flux.z);
+        })) {
+        throw std::overflow_error("Mesh solve produced a non-finite energy or heat flux.");
+    }
+    toxal::io::detail::write_atomic_file(output, [&](std::ostream& stream) {
+        toxal::io::write_legacy_vtk_conduction_3d(
+            stream, problem.mesh, result.values, imported.volume_physical_tags, fluxes);
+    });
+    const auto [cold, hot] = std::minmax_element(result.values.begin(), result.values.end());
+    std::cout.imbue(std::locale::classic());
+    std::cout << std::setprecision(std::numeric_limits<double>::max_digits10)
+              << "TOXAL_MESH_RESULT 1\nnodes " << problem.mesh.nodes.size()
+              << "\ntetrahedra " << problem.mesh.elements.size()
+              << "\niterations " << result.linear_solver.iterations
+              << "\nresidual " << result.linear_solver.residual_norm
+              << "\nmin_K " << *cold << "\nmax_K " << *hot
+              << "\nbalance_defect_W " << balance.signed_balance_defect
+              << "\nmax_free_residual_W " << balance.max_free_equation_residual << '\n';
+    return 0;
+}
+
 int run(std::span<const fs::path> args) {
     const auto argc = args.size();
     if (argc == 2 && args[1] == "--help") {
@@ -123,7 +231,12 @@ int run(std::span<const fs::path> args) {
     }
     const auto& command = args[1];
     if (command == "inspect-mesh" && (argc == 3 || (argc == 5 && args[3] == "--min-mean-ratio"))) {
-        return inspect_mesh(args[2], mesh_threshold(args));
+        return inspect_mesh(args[2], argc == 5 ? std::optional(mesh_threshold(args[4])) : std::nullopt);
+    }
+    if (command == "solve-mesh" && (argc == 13 || (argc == 15 && args[13] == "--min-mean-ratio")) &&
+        args[3] == "--conductivity" && args[5] == "--temperature" &&
+        args[8] == "--temperature" && args[11] == "--vtk") {
+        return solve_mesh(args);
     }
     const bool check = command == "check" && argc == 3;
     const bool show = command == "show" && argc == 3;

@@ -1,0 +1,101 @@
+"""Check the installed-runner tagged homogeneous steady thermal reference case."""
+
+import math
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+
+def require(condition, information):
+    if not condition:
+        raise RuntimeError(information)
+
+
+def solve(runner, mesh, vtk, tag_a="101", tag_b="102", k="2", *extra):
+    return subprocess.run([
+        str(runner), "solve-mesh", str(mesh), "--conductivity", k,
+        "--temperature", tag_a, "400", "--temperature", tag_b, "300",
+        "--vtk", str(vtk), *extra,
+    ], capture_output=True, text=True, check=False, timeout=30)
+
+
+def check_field(path):
+    fields = path.read_text(encoding="ascii").split()
+    i = fields.index("POINTS")
+    n = int(fields[i + 1])
+    x = [float(fields[i + 3 + 3*j]) for j in range(n)]
+    require(n == 12 and len(set(x)) == 3, x)
+    start = fields.index("POINT_DATA")
+    require(fields[start:start + 8] == [
+        "POINT_DATA", str(n), "SCALARS", "temperature", "double", "1", "LOOKUP_TABLE", "default",
+    ], fields[start:start + 8])
+    temperature = [float(v) for v in fields[start + 8:start + 8 + n]]
+    require(max(abs(t - (400 - 100*xj)) for t, xj in zip(temperature, x)) < 1e-9, temperature)
+    start = fields.index("CELL_DATA")
+    require(fields[start:start + 8] == [
+        "CELL_DATA", "12", "SCALARS", "material_id", "int", "1", "LOOKUP_TABLE", "default",
+    ], fields[start:start + 8])
+    require(fields[start + 8:start + 20] == ["11"] * 6 + ["22"] * 6, fields[start:start + 20])
+    start = fields.index("VECTORS")
+    require(fields[start:start + 3] == ["VECTORS", "heat_flux", "double"], fields[start:start + 3])
+    flux = [float(v) for v in fields[start + 3:]]
+    require(len(flux) == 36, flux)
+    require(max(abs(q - e) for q, e in zip(flux, [200, 0, 0]*12)) < 1e-8, flux)
+
+
+def check_result(result):
+    require(result.returncode == 0 and not result.stderr, result)
+    rows = result.stdout.splitlines()
+    require(rows[0] == "TOXAL_MESH_RESULT 1", result)
+    values = dict(line.split() for line in rows[1:])
+    require(values["nodes"] == values["tetrahedra"] == "12", values)
+    require(math.isclose(float(values["min_K"]), 300)
+            and math.isclose(float(values["max_K"]), 400), values)
+    for metric in ("balance_defect_W", "max_free_residual_W", "residual"):
+        require(abs(float(values[metric])) < 1e-9, values)
+
+
+def verify(runner, fixture):
+    with tempfile.TemporaryDirectory(prefix="toxal-mesh-reference-") as directory:
+        root = Path(directory)
+        mesh = root / "mesh with spaces.msh"
+        original = fixture.read_text(encoding="ascii")
+        mesh.write_text(original, encoding="ascii")
+        vtk = root / "solution.vtk"
+        vtk.write_text("preexisting result", encoding="ascii")
+        result = solve(runner, mesh, vtk, "101", "102", "2", "--min-mean-ratio", "0.1")
+        check_result(result)
+        check_field(vtk)
+        preexisting = vtk.read_bytes()
+
+        floating = root / "floating.msh"
+        floating.write_text(original.replace(
+            "$Nodes\n12\n", "$Nodes\n16\n200 2 0 0\n201 3 0 0\n202 2 1 0\n203 2 0 1\n",
+        ).replace("$Elements\n16\n", "$Elements\n17\n").replace(
+            "$EndElements", "17 4 2 33 1 200 201 202 203\n$EndElements",
+        ), encoding="ascii")
+        conflicting = root / "conflicting.msh"
+        conflicting.write_text(original.replace(
+            "3 2 2 102 1 24 45 87", "3 2 2 102 1 10 17 38",
+        ), encoding="ascii")
+        same = root / "input.vtk"
+        same.write_text(original, encoding="ascii")
+        for failure, diagnostic in (
+            (solve(runner, mesh, vtk, "101", "999"), "select exterior"),
+            (solve(runner, mesh, vtk, "101", "101"), "distinct temperature"),
+            (solve(runner, mesh, vtk, "101", "102", "nan"), "finite and positive"),
+            (solve(runner, mesh, vtk, "101", "102", "1e308"), "overflow"),
+            (solve(runner, mesh, vtk, "101", "102", "2", "--min-mean-ratio", "1"), "quality gate"),
+            (solve(runner, floating, vtk), "Unanchored thermal component"),
+            (solve(runner, conflicting, vtk), "Conflicting Dirichlet values"),
+            (solve(runner, same, same), "distinct from the input mesh"),
+        ):
+            require(failure.returncode == 1 and not failure.stdout and diagnostic.casefold() in failure.stderr.casefold(), failure)
+            require(vtk.read_bytes() == preexisting, "Failed solve replaced the previous VTK.")
+        require(same.read_text(encoding="ascii") == original, "Mesh input was changed.")
+    print("Installed mesh solver matched all affine temperatures/fluxes, preserved tags and rejected invalid cases.")
+
+
+if __name__ == "__main__":
+    verify(Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve())
