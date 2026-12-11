@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""Verify a wheel and staged native runner from a fresh, isolated desktop install."""
+import argparse
+import math
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+
+def exercise(runner, project):
+    # Qt is deliberately imported only by the fresh environment.
+    import toxal_desktop.app as desktop
+    from PySide6.QtCore import QEventLoop, QSettings, QTimer
+    from PySide6.QtWidgets import QApplication
+
+    installed = Path(desktop.__file__).resolve()
+    if not installed.is_relative_to(Path(sys.prefix).resolve()):
+        raise RuntimeError(f"Desktop did not load from the installed wheel: {installed}")
+    app = QApplication(sys.argv[:1])
+    desktop.configure_application(app)
+    # Isolate preferences on Windows too (where the default backend is registry).
+    QSettings.setDefaultFormat(QSettings.Format.IniFormat)
+    for scope in (QSettings.Scope.UserScope, QSettings.Scope.SystemScope):
+        QSettings.setPath(QSettings.Format.IniFormat, scope, str(Path.cwd() / scope.name))
+
+    window = desktop.Window()
+    try:
+        if not window.runner or Path(window.runner).resolve() != runner.resolve():
+            raise RuntimeError("The desktop did not automatically find the adjacent solver")
+        window.show()
+        window.open_path(project)
+        if not window.path or Path(window.path).resolve() != project.resolve():
+            raise RuntimeError(window.console.toPlainText())
+        loop = QEventLoop()
+        outcomes = []
+
+        def finished(ok):
+            outcomes.append(ok)
+            loop.quit()
+
+        timer = QTimer()
+        timer.setSingleShot(True)
+        timer.timeout.connect(loop.quit)
+        window.study_finished.connect(finished)
+        timer.start(30000)
+        window.run_action.trigger()
+        if not outcomes:
+            loop.exec()
+        timer.stop()
+        if outcomes != [True] or not window.vtk.is_file():
+            raise RuntimeError("First solve did not produce a current field: " + window.console.toPlainText())
+        field = window.view.canvas.field
+        if field is None or len(field.values) != 108:
+            raise RuntimeError("Expected a complete 108-node reference field")
+        xs = field.axes[0]
+        error = max(abs(value - (400 - 150 * xs[i % len(xs)])) for i, value in enumerate(field.values))
+        if not all(math.isfinite(value) for value in field.values) or error > 2e-7:
+            raise RuntimeError(f"Installed solve disagrees with the reference wall: {error:.9g} K")
+        print(f"Clean installed desktop solved {len(field.values)} nodes; max error {error:.9g} K.")
+    finally:
+        window.close()
+        app.processEvents()
+
+
+def verify(sdk, wheelhouse):
+    windows = os.name == "nt"
+    name = "toxal-run.exe" if windows else "toxal-run"
+    expected = sdk / "bin" / name
+    source = sdk / "share/toxal/projects/convecting_wall.toxal"
+    wheels = sorted(wheelhouse.glob("toxal_thermal_desktop-*.whl"))
+    if len(wheels) != 1 or not expected.is_file() or not source.is_file():
+        raise ValueError("Need exactly one Toxal wheel, the staged runner and the installed wall sample")
+    with tempfile.TemporaryDirectory(prefix="Toxal first run ") as temp:
+        root = Path(temp).resolve()
+        clean_home = root / "profile"
+        clean_home.mkdir()
+        work = root / "first study"
+        work.mkdir()
+        venv_path = root / "desktop environment"
+        env = {k: v for k, v in os.environ.items() if not k.upper().startswith(("PYTHON", "PIP_", "QT_", "QML"))}
+        env.update(HOME=str(clean_home), USERPROFILE=str(clean_home), XDG_CONFIG_HOME=str(clean_home),
+                   APPDATA=str(clean_home), LOCALAPPDATA=str(clean_home), QT_QPA_PLATFORM="offscreen")
+        env["PATH"] = os.pathsep.join([str(Path(sys.executable).resolve().parent), os.defpath])
+
+        def run(*args):
+            subprocess.run([str(arg) for arg in args], check=True, cwd=work, env=env, timeout=180)
+
+        # -I and a copied verifier prevent importing anything from the source checkout.
+        run(sys.executable, "-I", "-m", "venv", venv_path)
+        scripts = venv_path / ("Scripts" if windows else "bin")
+        python = scripts / ("python.exe" if windows else "python")
+        run(python, "-I", "-m", "pip", "--isolated", "--disable-pip-version-check", "install",
+            "--no-index", "--only-binary=:all:", "--find-links", wheelhouse, wheels[0],
+            "PySide6-Essentials==6.8.3", "shiboken6==6.8.3")
+        run(python, "-I", "-m", "pip", "check")
+        runner = scripts / name
+        shutil.copy2(expected, runner)
+        script = work / "verify installed.py"
+        shutil.copy2(__file__, script)
+        project = work / "reference wall.toxal"
+        shutil.copy2(source, project)
+        # GUI-script wrappers on Windows do not expose a console; actual Qt startup
+        # and automatic runner discovery are tested by the isolated GUI process.
+        launcher = scripts / ("toxal-desktop.exe" if windows else "toxal-desktop")
+        if not launcher.is_file():
+            raise RuntimeError("Wheel did not install the desktop launcher")
+        if not windows:
+            run(launcher, "--help")
+        run(python, "-I", script, "--exercise", runner, project)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--exercise", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("sdk_or_runner", type=Path, help="CMake installation prefix")
+    parser.add_argument("wheelhouse_or_project", type=Path, help="Directory with the built wheel and Qt wheels")
+    args = parser.parse_args()
+    function = exercise if args.exercise else verify
+    function(args.sdk_or_runner.resolve(strict=True), args.wheelhouse_or_project.resolve(strict=True))
+
+
+if __name__ == "__main__":
+    main()

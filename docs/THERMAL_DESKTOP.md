@@ -39,6 +39,26 @@ python desktop/tests/test_desktop.py ./toxal-sdk/bin
 
 The tests run Qt with the offscreen platform plugin. They exercise actual widget actions, native save/open (including a Unicode path), a separate solver process, all three slice directions, analytical temperature probes, VTK export, invalid input, cancellation, a subsequent solve and failure to launch the solver. They also verify that edits invalidate the result and that a failed save preserves the original project. Hardware-rendered visualization and interactive user usability are separate qualification work.
 
+### Clean wheel installation and first solve
+
+With a staged SDK installation and Python 3.12, prepare the platform's wheels:
+
+~~~sh
+python -m pip wheel --no-deps --wheel-dir wheelhouse ./desktop
+python -m pip download --only-binary=:all: --dest wheelhouse "PySide6-Essentials==6.8.3" "shiboken6==6.8.3"
+python verification/verify_desktop_first_run.py ./toxal-sdk ./wheelhouse
+~~~
+
+The verifier then works offline. It creates a new virtual environment in a
+relocated path containing spaces, installs the wheel without access to an
+index, checks dependencies, and uses a fresh preferences directory. It copies
+the staged solver next to the launcher and opens the installed convection wall
+sample with the Qt client. No compiler or source checkout is used by the
+isolated solve. It checks the complete 108-node temperature field against
+`T(x) = 400 − 150 x` kelvin for `x` in metres. Temporary files are removed.
+The CI wheelhouse is a test input, not a redistributed Qt bundle, signed
+installer or substitute for a user trial on a clean end-user computer.
+
 ### Inspect an external mesh
 
 Choose **File → Inspect Gmsh mesh…** and select a Gmsh 2.2 or 4.1 ASCII mesh.

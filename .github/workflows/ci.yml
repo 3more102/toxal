@@ -60,6 +60,13 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         run: python desktop/tests/test_desktop.py "${{ runner.temp }}/toxal-sdk/bin"
 
+      - name: Stage first-run desktop wheels
+        run: |
+          python -m pip wheel --no-deps --wheel-dir "${{ runner.temp }}/toxal-wheelhouse" ./desktop
+          python -m pip download --only-binary=:all: --dest "${{ runner.temp }}/toxal-wheelhouse" "PySide6-Essentials==6.8.3" "shiboken6==6.8.3"
+      - name: Verify offline clean install and first solve
+        run: python verification/verify_desktop_first_run.py "${{ runner.temp }}/toxal-sdk" "${{ runner.temp }}/toxal-wheelhouse"
+
       - name: Check installed heated cube against SciPy nodal and independent cell-FV references
         if: runner.os == 'Linux'
         run: |
