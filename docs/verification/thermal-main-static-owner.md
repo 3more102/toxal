@@ -24,7 +24,7 @@ last operator slot is discarded.
 
 Build the Linux Release checkouts and compile
 `verification/experiments/verify_main_dynamic_capacity_3d.cpp` against
-each `build/libnova_core.a`. Use
+each `build/libtoxal_core.a`. Use
 `100000000 moving stretch OUT.trace` for the 18.87M case, with a Linux
 virtual-space cap applied by `ulimit -v` in KiB. For the fixed-material
 control, set `TOXAL_STATIC_MATERIALS=1` and use

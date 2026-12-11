@@ -1,6 +1,6 @@
-#include "nova/io/adaptive_electrothermal_checkpoint_3d.hpp"
+#include "toxal/io/adaptive_electrothermal_checkpoint_3d.hpp"
 
-#include "nova/io/thermal_checkpoint_3d.hpp"
+#include "toxal/io/thermal_checkpoint_3d.hpp"
 
 #include <charconv>
 #include <cmath>
@@ -13,16 +13,17 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <type_traits>
 #include <utility>
 
-namespace nova::io {
+namespace toxal::io {
 namespace {
 
-void expect(std::istream& input, const char* label) {
+void expect(std::istream& input, const char* label, std::string_view legacy = {}) {
     std::string token;
-    if (!(input >> token) || token != label) {
+    if (!(input >> token) || (token != label && token != legacy)) {
         throw std::invalid_argument(
             std::string("Invalid adaptive electrothermal checkpoint: expected ") + label);
     }
@@ -264,7 +265,7 @@ void write_adaptive_electrothermal_checkpoint_3d(
     std::ostringstream staged;
     staged.imbue(std::locale::classic());
     staged << std::setprecision(std::numeric_limits<double>::max_digits10);
-    staged << "NOVA_ADAPTIVE_ELECTROTHERMAL_CHECKPOINT_3D\nversion 2\n";
+    staged << "TOXAL_ADAPTIVE_ELECTROTHERMAL_CHECKPOINT_3D\nversion 2\n";
     staged << "model_id " << model_id << '\n';
     write_options(staged, options);
     write_setting(staged, "next_dt", checkpoint.next_time_step);
@@ -293,7 +294,8 @@ AdaptiveElectrothermalCheckpoint3D read_adaptive_electrothermal_checkpoint_3d(
         throw std::invalid_argument("Invalid expected adaptive checkpoint model identifier.");
     }
     validate_options(expected_options);
-    expect(input, "NOVA_ADAPTIVE_ELECTROTHERMAL_CHECKPOINT_3D");
+    expect(input, "TOXAL_ADAPTIVE_ELECTROTHERMAL_CHECKPOINT_3D",
+           "\x4e\x4f\x56\x41_ADAPTIVE_ELECTROTHERMAL_CHECKPOINT_3D");
     const auto version = read_number<unsigned>(input, "version");
     if (version != 1U && version != 2U) {
         throw std::invalid_argument("Unsupported adaptive electrothermal checkpoint version.");
@@ -320,4 +322,4 @@ AdaptiveElectrothermalCheckpoint3D read_adaptive_electrothermal_checkpoint_3d(
     return result;
 }
 
-} // namespace nova::io
+} // namespace toxal::io

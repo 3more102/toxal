@@ -1,7 +1,7 @@
 #include "test_framework.hpp"
 
-#include "nova/fem/diffusion_3d.hpp"
-#include "nova/fem/p1_flux_3d.hpp"
+#include "toxal/fem/diffusion_3d.hpp"
+#include "toxal/fem/p1_flux_3d.hpp"
 
 #include <algorithm>
 #include <array>
@@ -13,10 +13,10 @@
 
 namespace {
 
-using nova::fem::BoundaryFace3D;
-using nova::fem::ScalarDiffusion3DProblem;
-using nova::fem::StructuredBoxMesh3D;
-using nova::fem::TetrahedralMesh3D;
+using toxal::fem::BoundaryFace3D;
+using toxal::fem::ScalarDiffusion3DProblem;
+using toxal::fem::StructuredBoxMesh3D;
+using toxal::fem::TetrahedralMesh3D;
 
 [[nodiscard]] bool face_on_x(
     const TetrahedralMesh3D& mesh,
@@ -33,7 +33,7 @@ void prescribe_all_boundary_faces(
     const std::function<double(double, double, double)>& exact
 ) {
     for (const BoundaryFace3D& face :
-         nova::fem::extract_boundary_faces_3d(problem.mesh)) {
+         toxal::fem::extract_boundary_faces_3d(problem.mesh)) {
         problem.dirichlet_faces.push_back({face, exact});
     }
 }
@@ -67,7 +67,7 @@ void append_box_component(
 [[nodiscard]] double solve_cubic_x_problem(
     const std::size_t subdivisions
 ) {
-    const auto box = nova::fem::make_box_mesh_3d(
+    const auto box = toxal::fem::make_box_mesh_3d(
         0.0, 1.0, 0.0, 1.0, 0.0, 1.0,
         subdivisions, subdivisions, subdivisions
     );
@@ -89,8 +89,8 @@ void append_box_component(
         }
     }
 
-    const auto result = nova::fem::solve_scalar_diffusion_3d(problem);
-    NOVA_REQUIRE(result.linear_solver.converged);
+    const auto result = toxal::fem::solve_scalar_diffusion_3d(problem);
+    TOXAL_REQUIRE(result.linear_solver.converged);
 
     double maximum_error = 0.0;
     for (std::size_t node = 0; node < problem.mesh.nodes.size(); ++node) {
@@ -105,8 +105,8 @@ void append_box_component(
 
 } // namespace
 
-NOVA_TEST(diffusion_3d_reproduces_affine_harmonic_field) {
-    const auto box = nova::fem::make_box_mesh_3d(
+TOXAL_TEST(diffusion_3d_reproduces_affine_harmonic_field) {
+    const auto box = toxal::fem::make_box_mesh_3d(
         -1.0, 2.0, 0.0, 2.0, -0.5, 1.5,
         2U, 2U, 2U
     );
@@ -120,20 +120,20 @@ NOVA_TEST(diffusion_3d_reproduces_affine_harmonic_field) {
     };
     prescribe_all_boundary_faces(problem, exact);
 
-    const auto result = nova::fem::solve_scalar_diffusion_3d(problem);
-    NOVA_REQUIRE(result.linear_solver.converged);
-    NOVA_REQUIRE(result.values.size() == problem.mesh.nodes.size());
+    const auto result = toxal::fem::solve_scalar_diffusion_3d(problem);
+    TOXAL_REQUIRE(result.linear_solver.converged);
+    TOXAL_REQUIRE(result.values.size() == problem.mesh.nodes.size());
 
     for (std::size_t node = 0; node < problem.mesh.nodes.size(); ++node) {
         const auto& point = problem.mesh.nodes[node];
-        NOVA_REQUIRE_NEAR(
+        TOXAL_REQUIRE_NEAR(
             result.values[node], exact(point.x, point.y, point.z), 2.0e-10
         );
     }
 }
 
-NOVA_TEST(diffusion_3d_supports_variable_diffusivity_and_source) {
-    const auto box = nova::fem::make_box_mesh_3d(
+TOXAL_TEST(diffusion_3d_supports_variable_diffusivity_and_source) {
+    const auto box = toxal::fem::make_box_mesh_3d(
         0.0, 1.0, 0.0, 1.0, 0.0, 1.0,
         2U, 2U, 2U
     );
@@ -149,17 +149,17 @@ NOVA_TEST(diffusion_3d_supports_variable_diffusivity_and_source) {
         [](const double x, double, double) { return x; }
     );
 
-    const auto result = nova::fem::solve_scalar_diffusion_3d(problem);
-    NOVA_REQUIRE(result.linear_solver.converged);
+    const auto result = toxal::fem::solve_scalar_diffusion_3d(problem);
+    TOXAL_REQUIRE(result.linear_solver.converged);
     for (std::size_t node = 0; node < problem.mesh.nodes.size(); ++node) {
-        NOVA_REQUIRE_NEAR(
+        TOXAL_REQUIRE_NEAR(
             result.values[node], problem.mesh.nodes[node].x, 2.0e-10
         );
     }
 }
 
-NOVA_TEST(diffusion_3d_solves_mixed_dirichlet_neumann_problem) {
-    const auto box = nova::fem::make_box_mesh_3d(
+TOXAL_TEST(diffusion_3d_solves_mixed_dirichlet_neumann_problem) {
+    const auto box = toxal::fem::make_box_mesh_3d(
         0.0, 1.0, 0.0, 1.0, 0.0, 1.0,
         2U, 2U, 2U
     );
@@ -184,17 +184,17 @@ NOVA_TEST(diffusion_3d_solves_mixed_dirichlet_neumann_problem) {
         }
     }
 
-    const auto result = nova::fem::solve_scalar_diffusion_3d(problem);
-    NOVA_REQUIRE(result.linear_solver.converged);
+    const auto result = toxal::fem::solve_scalar_diffusion_3d(problem);
+    TOXAL_REQUIRE(result.linear_solver.converged);
     for (std::size_t node = 0; node < problem.mesh.nodes.size(); ++node) {
-        NOVA_REQUIRE_NEAR(
+        TOXAL_REQUIRE_NEAR(
             result.values[node], problem.mesh.nodes[node].x, 2.0e-10
         );
     }
 }
 
-NOVA_TEST(diffusion_3d_solves_mixed_dirichlet_robin_problem) {
-    const auto box = nova::fem::make_box_mesh_3d(
+TOXAL_TEST(diffusion_3d_solves_mixed_dirichlet_robin_problem) {
+    const auto box = toxal::fem::make_box_mesh_3d(
         0.0, 1.0, 0.0, 1.0, 0.0, 1.0,
         2U, 2U, 2U
     );
@@ -224,17 +224,17 @@ NOVA_TEST(diffusion_3d_solves_mixed_dirichlet_robin_problem) {
         }
     }
 
-    const auto result = nova::fem::solve_scalar_diffusion_3d(problem);
-    NOVA_REQUIRE(result.linear_solver.converged);
+    const auto result = toxal::fem::solve_scalar_diffusion_3d(problem);
+    TOXAL_REQUIRE(result.linear_solver.converged);
     for (std::size_t node = 0; node < problem.mesh.nodes.size(); ++node) {
-        NOVA_REQUIRE_NEAR(
+        TOXAL_REQUIRE_NEAR(
             result.values[node], problem.mesh.nodes[node].x, 2.0e-10
         );
     }
 }
 
-NOVA_TEST(diffusion_3d_accepts_reversed_tetrahedron_orientation) {
-    auto box = nova::fem::make_box_mesh_3d(
+TOXAL_TEST(diffusion_3d_accepts_reversed_tetrahedron_orientation) {
+    auto box = toxal::fem::make_box_mesh_3d(
         0.0, 1.0, 0.0, 1.0, 0.0, 1.0,
         2U, 2U, 2U
     );
@@ -251,11 +251,11 @@ NOVA_TEST(diffusion_3d_accepts_reversed_tetrahedron_orientation) {
         }
     );
 
-    const auto result = nova::fem::solve_scalar_diffusion_3d(problem);
-    NOVA_REQUIRE(result.linear_solver.converged);
+    const auto result = toxal::fem::solve_scalar_diffusion_3d(problem);
+    TOXAL_REQUIRE(result.linear_solver.converged);
     for (std::size_t node = 0; node < problem.mesh.nodes.size(); ++node) {
         const auto& point = problem.mesh.nodes[node];
-        NOVA_REQUIRE_NEAR(
+        TOXAL_REQUIRE_NEAR(
             result.values[node],
             1.0 + point.x - 2.0 * point.y + 3.0 * point.z,
             2.0e-10
@@ -263,19 +263,19 @@ NOVA_TEST(diffusion_3d_accepts_reversed_tetrahedron_orientation) {
     }
 }
 
-NOVA_TEST(diffusion_3d_has_second_order_nodal_convergence) {
+TOXAL_TEST(diffusion_3d_has_second_order_nodal_convergence) {
     const double coarse_error = solve_cubic_x_problem(2U);
     const double medium_error = solve_cubic_x_problem(4U);
     const double fine_error = solve_cubic_x_problem(8U);
 
-    NOVA_REQUIRE(coarse_error > medium_error);
-    NOVA_REQUIRE(medium_error > fine_error);
-    NOVA_REQUIRE(coarse_error / medium_error > 2.5);
-    NOVA_REQUIRE(medium_error / fine_error > 2.5);
+    TOXAL_REQUIRE(coarse_error > medium_error);
+    TOXAL_REQUIRE(medium_error > fine_error);
+    TOXAL_REQUIRE(coarse_error / medium_error > 2.5);
+    TOXAL_REQUIRE(medium_error / fine_error > 2.5);
 }
 
-NOVA_TEST(diffusion_3d_rejects_invalid_inputs_and_boundary_faces) {
-    const auto box = nova::fem::make_box_mesh_3d(
+TOXAL_TEST(diffusion_3d_rejects_invalid_inputs_and_boundary_faces) {
+    const auto box = toxal::fem::make_box_mesh_3d(
         0.0, 1.0, 0.0, 1.0, 0.0, 1.0,
         1U, 1U, 1U
     );
@@ -288,11 +288,11 @@ NOVA_TEST(diffusion_3d_rejects_invalid_inputs_and_boundary_faces) {
 
     bool rejected_diffusivity = false;
     try {
-        static_cast<void>(nova::fem::solve_scalar_diffusion_3d(problem));
+        static_cast<void>(toxal::fem::solve_scalar_diffusion_3d(problem));
     } catch (const std::invalid_argument&) {
         rejected_diffusivity = true;
     }
-    NOVA_REQUIRE(rejected_diffusivity);
+    TOXAL_REQUIRE(rejected_diffusivity);
 
     problem.diffusivity = [](double, double, double) { return 1.0; };
     problem.neumann_faces.push_back({
@@ -306,15 +306,15 @@ NOVA_TEST(diffusion_3d_rejects_invalid_inputs_and_boundary_faces) {
 
     bool rejected_interior_face = false;
     try {
-        static_cast<void>(nova::fem::solve_scalar_diffusion_3d(problem));
+        static_cast<void>(toxal::fem::solve_scalar_diffusion_3d(problem));
     } catch (const std::invalid_argument&) {
         rejected_interior_face = true;
     }
-    NOVA_REQUIRE(rejected_interior_face);
+    TOXAL_REQUIRE(rejected_interior_face);
 }
 
-NOVA_TEST(diffusion_3d_solves_balanced_pure_neumann_components_with_zero_mean) {
-    auto first = nova::fem::make_box_mesh_3d(
+TOXAL_TEST(diffusion_3d_solves_balanced_pure_neumann_components_with_zero_mean) {
+    auto first = toxal::fem::make_box_mesh_3d(
         0.0, 1.0, 0.0, 1.0, 0.0, 1.0,
         2U, 1U, 1U
     );
@@ -323,7 +323,7 @@ NOVA_TEST(diffusion_3d_solves_balanced_pure_neumann_components_with_zero_mean) {
             point.x = 0.1;
         }
     }
-    const auto second = nova::fem::make_box_mesh_3d(
+    const auto second = toxal::fem::make_box_mesh_3d(
         0.0, 1.0, 0.0, 1.0, 0.0, 1.0,
         1U, 1U, 1U
     );
@@ -352,16 +352,16 @@ NOVA_TEST(diffusion_3d_solves_balanced_pure_neumann_components_with_zero_mean) {
         });
     }
 
-    const auto result = nova::fem::solve_scalar_diffusion_3d(problem);
-    NOVA_REQUIRE(result.linear_solver.converged);
+    const auto result = toxal::fem::solve_scalar_diffusion_3d(problem);
+    TOXAL_REQUIRE(result.linear_solver.converged);
     for (std::size_t node = 0; node < problem.mesh.nodes.size(); ++node) {
         const double local_x = node < first_component_node_count
             ? problem.mesh.nodes[node].x
             : problem.mesh.nodes[node].x - 2.0;
-        NOVA_REQUIRE_NEAR(result.values[node], local_x - 0.5, 2.0e-9);
+        TOXAL_REQUIRE_NEAR(result.values[node], local_x - 0.5, 2.0e-9);
     }
 
-    const auto quality = nova::fem::evaluate_mesh_quality_3d(problem.mesh);
+    const auto quality = toxal::fem::evaluate_mesh_quality_3d(problem.mesh);
     long double first_integral = 0.0L;
     long double first_volume = 0.0L;
     long double second_integral = 0.0L;
@@ -384,16 +384,16 @@ NOVA_TEST(diffusion_3d_solves_balanced_pure_neumann_components_with_zero_mean) {
             second_volume += volume;
         }
     }
-    NOVA_REQUIRE_NEAR(
+    TOXAL_REQUIRE_NEAR(
         static_cast<double>(first_integral / first_volume), 0.0, 2.0e-10
     );
-    NOVA_REQUIRE_NEAR(
+    TOXAL_REQUIRE_NEAR(
         static_cast<double>(second_integral / second_volume), 0.0, 2.0e-10
     );
 }
 
-NOVA_TEST(diffusion_3d_rejects_incompatible_pure_neumann_loads_per_component) {
-    const auto unit_box = nova::fem::make_box_mesh_3d(
+TOXAL_TEST(diffusion_3d_rejects_incompatible_pure_neumann_loads_per_component) {
+    const auto unit_box = toxal::fem::make_box_mesh_3d(
         0.0, 1.0, 0.0, 1.0, 0.0, 1.0,
         1U, 1U, 1U
     );
@@ -412,11 +412,11 @@ NOVA_TEST(diffusion_3d_rejects_incompatible_pure_neumann_loads_per_component) {
 
     bool rejected_single_component = false;
     try {
-        static_cast<void>(nova::fem::solve_scalar_diffusion_3d(unbalanced));
+        static_cast<void>(toxal::fem::solve_scalar_diffusion_3d(unbalanced));
     } catch (const std::invalid_argument&) {
         rejected_single_component = true;
     }
-    NOVA_REQUIRE(rejected_single_component);
+    TOXAL_REQUIRE(rejected_single_component);
 
     ScalarDiffusion3DProblem disconnected;
     std::vector<BoundaryFace3D> unused_faces;
@@ -429,15 +429,15 @@ NOVA_TEST(diffusion_3d_rejects_incompatible_pure_neumann_loads_per_component) {
 
     bool rejected_opposite_component_loads = false;
     try {
-        static_cast<void>(nova::fem::solve_scalar_diffusion_3d(disconnected));
+        static_cast<void>(toxal::fem::solve_scalar_diffusion_3d(disconnected));
     } catch (const std::invalid_argument&) {
         rejected_opposite_component_loads = true;
     }
-    NOVA_REQUIRE(rejected_opposite_component_loads);
+    TOXAL_REQUIRE(rejected_opposite_component_loads);
 }
 
-NOVA_TEST(diffusion_3d_positive_robin_transfer_anchors_without_dirichlet_data) {
-    const auto box = nova::fem::make_box_mesh_3d(
+TOXAL_TEST(diffusion_3d_positive_robin_transfer_anchors_without_dirichlet_data) {
+    const auto box = toxal::fem::make_box_mesh_3d(
         0.0, 1.0, 0.0, 1.0, 0.0, 1.0,
         1U, 1U, 1U
     );
@@ -454,15 +454,15 @@ NOVA_TEST(diffusion_3d_positive_robin_transfer_anchors_without_dirichlet_data) {
         });
     }
 
-    const auto result = nova::fem::solve_scalar_diffusion_3d(problem);
-    NOVA_REQUIRE(result.linear_solver.converged);
+    const auto result = toxal::fem::solve_scalar_diffusion_3d(problem);
+    TOXAL_REQUIRE(result.linear_solver.converged);
     for (const double value : result.values) {
-        NOVA_REQUIRE_NEAR(value, 3.0, 2.0e-10);
+        TOXAL_REQUIRE_NEAR(value, 3.0, 2.0e-10);
     }
 }
 
-NOVA_TEST(diffusion_3d_rejects_negative_robin_data) {
-    const auto box = nova::fem::make_box_mesh_3d(
+TOXAL_TEST(diffusion_3d_rejects_negative_robin_data) {
+    const auto box = toxal::fem::make_box_mesh_3d(
         0.0, 1.0, 0.0, 1.0, 0.0, 1.0,
         1U, 1U, 1U
     );
@@ -480,14 +480,14 @@ NOVA_TEST(diffusion_3d_rejects_negative_robin_data) {
 
     bool rejected_negative_robin = false;
     try {
-        static_cast<void>(nova::fem::solve_scalar_diffusion_3d(problem));
+        static_cast<void>(toxal::fem::solve_scalar_diffusion_3d(problem));
     } catch (const std::invalid_argument&) {
         rejected_negative_robin = true;
     }
-    NOVA_REQUIRE(rejected_negative_robin);
+    TOXAL_REQUIRE(rejected_negative_robin);
 }
 
-NOVA_TEST(diffusion_3d_pure_neumann_residual_describes_the_gauged_cg_iterate) {
+TOXAL_TEST(diffusion_3d_pure_neumann_residual_describes_the_gauged_cg_iterate) {
     ScalarDiffusion3DProblem problem;
     problem.mesh = {{{0, 0, 0}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}}, {{0, 1, 2, 3}}};
     problem.diffusivity = [](double, double, double) { return 1.0; };
@@ -496,15 +496,15 @@ NOVA_TEST(diffusion_3d_pure_neumann_residual_describes_the_gauged_cg_iterate) {
         {{0, 2, 3}, [](double, double, double) { return 1.0; }},
         {{1, 2, 3}, [](double, double, double) { return -1.0 / std::sqrt(3.0); }}
     };
-    const auto result = nova::fem::solve_scalar_diffusion_3d(problem);
-    NOVA_REQUIRE(result.linear_solver.converged);
+    const auto result = toxal::fem::solve_scalar_diffusion_3d(problem);
+    TOXAL_REQUIRE(result.linear_solver.converged);
     const auto& x = result.linear_solver.solution;
     // Pin node zero. The free 3x3 stiffness block is I/6, with load (1,0,0)/6.
     const double residual = std::hypot(std::hypot(x[0], (1.0 - x[1]) / 6.0),
                                        std::hypot(x[2] / 6.0, x[3] / 6.0));
-    NOVA_REQUIRE_NEAR(result.linear_solver.residual_norm, residual, 1.0e-14);
+    TOXAL_REQUIRE_NEAR(result.linear_solver.residual_norm, residual, 1.0e-14);
     for (std::size_t i = 0; i < x.size(); ++i) {
-        NOVA_REQUIRE_NEAR(result.values[i], problem.mesh.nodes[i].x - 0.25, 1.0e-13);
+        TOXAL_REQUIRE_NEAR(result.values[i], problem.mesh.nodes[i].x - 0.25, 1.0e-13);
     }
 }
 
@@ -518,8 +518,8 @@ NOVA_TEST(diffusion_3d_pure_neumann_residual_describes_the_gauged_cg_iterate) {
 // The right-plate potential is 3/8 and the stored energy is 3/16.
 // This test validates the continuum interface law independently of
 // the FEM assembly and flux postprocessor.
-NOVA_TEST(diffusion_3d_two_layer_exact_transmission_and_energy) {
-    const auto box = nova::fem::make_box_mesh_3d(
+TOXAL_TEST(diffusion_3d_two_layer_exact_transmission_and_energy) {
+    const auto box = toxal::fem::make_box_mesh_3d(
         0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 2U, 2U, 2U);
     const auto exact = [](const double x) {
         return x <= 0.5 ? 0.5 * x : 0.25 + 0.25 * (x - 0.5);
@@ -558,18 +558,18 @@ NOVA_TEST(diffusion_3d_two_layer_exact_transmission_and_energy) {
             }
         }
 
-        const auto result = nova::fem::solve_scalar_diffusion_3d(problem);
-        NOVA_REQUIRE(result.linear_solver.converged);
+        const auto result = toxal::fem::solve_scalar_diffusion_3d(problem);
+        TOXAL_REQUIRE(result.linear_solver.converged);
         for (std::size_t i = 0; i < problem.mesh.nodes.size(); ++i) {
             const double x = problem.mesh.nodes[i].x;
-            NOVA_REQUIRE_NEAR(result.values[i], exact(x), 1.0e-8);
+            TOXAL_REQUIRE_NEAR(result.values[i], exact(x), 1.0e-8);
         }
 
-        const auto fluxes = nova::fem::evaluate_p1_tetrahedral_flux_3d(
+        const auto fluxes = toxal::fem::evaluate_p1_tetrahedral_flux_3d(
             problem, result.values);
-        const auto quality = nova::fem::evaluate_mesh_quality_3d(problem.mesh);
-        NOVA_REQUIRE(fluxes.size() == problem.mesh.elements.size());
-        NOVA_REQUIRE_NEAR(quality.total_volume, 1.0, 1.0e-12);
+        const auto quality = toxal::fem::evaluate_mesh_quality_3d(problem.mesh);
+        TOXAL_REQUIRE(fluxes.size() == problem.mesh.elements.size());
+        TOXAL_REQUIRE_NEAR(quality.total_volume, 1.0, 1.0e-12);
 
         double stored_energy = 0.0;
         for (std::size_t i = 0; i < problem.mesh.elements.size(); ++i) {
@@ -580,19 +580,19 @@ NOVA_TEST(diffusion_3d_two_layer_exact_transmission_and_energy) {
             }
             const double k = centroid_x < 0.5 ? 2.0 : 4.0;
             const double analytic_gradient = 1.0 / k;
-            NOVA_REQUIRE_NEAR(fluxes[i].gradient.x, analytic_gradient, 1.0e-8);
-            NOVA_REQUIRE_NEAR(fluxes[i].gradient.y, 0.0, 1.0e-8);
-            NOVA_REQUIRE_NEAR(fluxes[i].gradient.z, 0.0, 1.0e-8);
-            NOVA_REQUIRE_NEAR(fluxes[i].flux.x, -1.0, 1.0e-8);
-            NOVA_REQUIRE_NEAR(fluxes[i].flux.y, 0.0, 1.0e-8);
-            NOVA_REQUIRE_NEAR(fluxes[i].flux.z, 0.0, 1.0e-8);
+            TOXAL_REQUIRE_NEAR(fluxes[i].gradient.x, analytic_gradient, 1.0e-8);
+            TOXAL_REQUIRE_NEAR(fluxes[i].gradient.y, 0.0, 1.0e-8);
+            TOXAL_REQUIRE_NEAR(fluxes[i].gradient.z, 0.0, 1.0e-8);
+            TOXAL_REQUIRE_NEAR(fluxes[i].flux.x, -1.0, 1.0e-8);
+            TOXAL_REQUIRE_NEAR(fluxes[i].flux.y, 0.0, 1.0e-8);
+            TOXAL_REQUIRE_NEAR(fluxes[i].flux.z, 0.0, 1.0e-8);
             const auto& grad = fluxes[i].gradient;
             stored_energy += 0.5 * k *
                 (grad.x * grad.x + grad.y * grad.y + grad.z * grad.z) *
                 quality.elements[i].volume;
         }
-        NOVA_REQUIRE_NEAR(stored_energy, 3.0 / 16.0, 1.0e-8);
-        NOVA_REQUIRE_NEAR(2.0 * stored_energy, exact(1.0), 1.0e-8);
+        TOXAL_REQUIRE_NEAR(stored_energy, 3.0 / 16.0, 1.0e-8);
+        TOXAL_REQUIRE_NEAR(2.0 * stored_energy, exact(1.0), 1.0e-8);
     }
 }
 
@@ -603,14 +603,14 @@ NOVA_TEST(diffusion_3d_two_layer_exact_transmission_and_energy) {
 //   u_left(x)  = 5*x/6 - x*x
 //   u_right(x) = 1/6 + 5*(x-1/2)/12 - (x*x-1/4)/2.
 // The H1 energy-seminorm error is evaluated by exact tetrahedron moments,
-// independently of NOVA's residual estimator or numerical quadrature.
-NOVA_TEST(diffusion_3d_two_layer_manufactured_source_energy_convergence) {
+// independently of TOXAL's residual estimator or numerical quadrature.
+TOXAL_TEST(diffusion_3d_two_layer_manufactured_source_energy_convergence) {
     constexpr std::array<std::size_t, 3> resolutions{2U, 4U, 8U};
     std::array<double, 3> energy_error_squared{};
 
     for (std::size_t level = 0; level < resolutions.size(); ++level) {
         const auto n = resolutions[level];
-        const auto box = nova::fem::make_box_mesh_3d(
+        const auto box = toxal::fem::make_box_mesh_3d(
             0.0, 1.0, 0.0, 1.0, 0.0, 1.0, n, n, n);
         ScalarDiffusion3DProblem problem;
         problem.mesh = box.mesh;
@@ -632,11 +632,11 @@ NOVA_TEST(diffusion_3d_two_layer_manufactured_source_energy_convergence) {
             }
         }
 
-        const auto result = nova::fem::solve_scalar_diffusion_3d(problem);
-        NOVA_REQUIRE(result.linear_solver.converged);
-        const auto fluxes = nova::fem::evaluate_p1_tetrahedral_flux_3d(
+        const auto result = toxal::fem::solve_scalar_diffusion_3d(problem);
+        TOXAL_REQUIRE(result.linear_solver.converged);
+        const auto fluxes = toxal::fem::evaluate_p1_tetrahedral_flux_3d(
             problem, result.values);
-        const auto quality = nova::fem::evaluate_mesh_quality_3d(problem.mesh);
+        const auto quality = toxal::fem::evaluate_mesh_quality_3d(problem.mesh);
 
         double error_squared = 0.0;
         for (std::size_t i = 0; i < problem.mesh.elements.size(); ++i) {
@@ -663,15 +663,15 @@ NOVA_TEST(diffusion_3d_two_layer_manufactured_source_energy_convergence) {
             error_squared += k * quality.elements[i].volume *
                 mean_squared_gradient_error;
         }
-        NOVA_REQUIRE(std::isfinite(error_squared));
-        NOVA_REQUIRE(error_squared > 0.0);
-        NOVA_REQUIRE_NEAR(quality.total_volume, 1.0, 1.0e-12);
+        TOXAL_REQUIRE(std::isfinite(error_squared));
+        TOXAL_REQUIRE(error_squared > 0.0);
+        TOXAL_REQUIRE_NEAR(quality.total_volume, 1.0, 1.0e-12);
         energy_error_squared[level] = error_squared;
     }
 
     // Genuine continuum convergence, not just a shrinking self-estimate.
-    NOVA_REQUIRE(energy_error_squared[0] > energy_error_squared[1]);
-    NOVA_REQUIRE(energy_error_squared[1] > energy_error_squared[2]);
-    NOVA_REQUIRE(energy_error_squared[0] / energy_error_squared[1] > 1.5);
-    NOVA_REQUIRE(energy_error_squared[1] / energy_error_squared[2] > 1.5);
+    TOXAL_REQUIRE(energy_error_squared[0] > energy_error_squared[1]);
+    TOXAL_REQUIRE(energy_error_squared[1] > energy_error_squared[2]);
+    TOXAL_REQUIRE(energy_error_squared[0] / energy_error_squared[1] > 1.5);
+    TOXAL_REQUIRE(energy_error_squared[1] / energy_error_squared[2] > 1.5);
 }

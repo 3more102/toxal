@@ -51,7 +51,7 @@ for code in /tmp/gmres-before.cpp src/linalg/gmres.cpp; do
   label=candidate; [[ "$code" != /tmp/gmres-before.cpp ]] || label=baseline
   c++ -O3 -DNDEBUG -std=c++20 -Iinclude -Isrc/linalg \
     verification/experiments/verify_gmres_workspace.cpp "$code" \
-    /path/to/build/libnova_core.a -o "/tmp/gmres-$label"
+    /path/to/build/libtoxal_core.a -o "/tmp/gmres-$label"
 done
 python3 verification/experiments/compare_gmres_workspace.py \
   /tmp/gmres-baseline /tmp/gmres-candidate /tmp/new-gmres-results \

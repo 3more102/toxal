@@ -29,8 +29,8 @@ struct Cube {
         if(i%s) visit(i-1,.5);
     }
 
-    nova::linalg::CsrMatrix matrix() const {
-        std::vector<nova::linalg::Triplet> t;
+    toxal::linalg::CsrMatrix matrix() const {
+        std::vector<toxal::linalg::Triplet> t;
         t.reserve(7*n());
         for(std::size_t i=0;i<n();++i) {
             t.push_back({i,i,6.25});
@@ -38,7 +38,7 @@ struct Cube {
                 t.push_back({i,j,-w}); t.push_back({j,i,-w});
             });
         }
-        return nova::linalg::CsrMatrix::from_triplets(n(),n(),t);
+        return toxal::linalg::CsrMatrix::from_triplets(n(),n(),t);
     }
 
     // Independent residual of (L L^T)x=b. On this graph the intersection sum
@@ -70,7 +70,7 @@ int main(int argc,char**argv) {
     const Cube grid{std::stoi(argv[1])};
     const int repeats=std::stoi(argv[2]);
     if(grid.side<2 || grid.side>80 || repeats<1 || repeats>100) return 2;
-    const nova::linalg::detail::CompactIc0Factor factor(grid.matrix());
+    const toxal::linalg::detail::CompactIc0Factor factor(grid.matrix());
     std::vector<double> rhs(grid.n()), x(grid.n());
     for(std::size_t i=0;i<rhs.size();++i) rhs[i]=(static_cast<int>((i*97)%251)-125)/128.;
     factor.apply_into(rhs,x);

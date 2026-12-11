@@ -53,7 +53,7 @@ inferred. A signed affine field test and adjoint load/mean identity
 exercise nonmatching geometry independently from this optical example.
 
 Run the Release unit group with
-`ctest --test-dir build -R '^nova_unit_tests$' -V`.
+`ctest --test-dir build -R '^toxal_unit_tests$' -V`.
 This capability does not cover full 3D Maxwell on nonmatching domains,
 transient feedback, oblique incidence, spatially varying aperture, or
 global convergence of strongly nonlinear materials.

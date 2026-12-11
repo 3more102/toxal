@@ -2,7 +2,7 @@
 
 ## Governing equation
 
-NOVA now has a time-dependent 3D **P1 conforming tetrahedral** heat solver:
+TOXAL now has a time-dependent 3D **P1 conforming tetrahedral** heat solver:
 
 ```text
 C(x) dT/dt - div(K(x) grad T) = Q(x,t)   [static capacity]
@@ -44,9 +44,9 @@ Delta(Integral C(t)*T dV) =
 ## Minimal API usage
 
 ```cpp
-#include "nova/fem/transient_heat_3d.hpp"
+#include "toxal/fem/transient_heat_3d.hpp"
 
-using namespace nova::fem;
+using namespace toxal::fem;
 TransientHeat3DProblem problem;
 problem.diffusion.mesh = make_box_mesh_3d(0,1,0,1,0,1,2,2,2).mesh;
 problem.diffusion.cell_diffusivity.assign(
@@ -60,7 +60,7 @@ options.time_step = 0.1;
 options.steps = 10;
 options.scheme = TransientHeat3DScheme::BackwardEuler;
 options.solver_options.preconditioner =
-    nova::linalg::PreconditionerType::Jacobi;
+    toxal::linalg::PreconditionerType::Jacobi;
 
 const auto output = solve_transient_heat_3d(problem, options);
 ```
@@ -131,7 +131,7 @@ problem.time_dependent_volumetric_capacity =
 ```
 
 The capacity callback is mutually exclusive with both static capacity forms.
-For a changing capacity, NOVA discretizes the conservative storage term
+For a changing capacity, TOXAL discretizes the conservative storage term
 `d(C(x,t)T)/dt`; this makes the reported heat-content change consistent with
 the discrete source and boundary energy budget. Temperature-dependent
 constitutive laws (callbacks depending on the unknown temperature) are not
@@ -184,7 +184,7 @@ also permits exact factor reuse across different keys. See the
 [measured memory tradeoff and Linux scale probe](verification/thermal-early-factor-release.md).
 
 ```sh
-./build/nova_transient_heat_3d --vtk-series thermal_case.pvd
+./build/toxal_transient_heat_3d --vtk-series thermal_case.pvd
 ```
 
 This writes `thermal_case.pvd` and `thermal_case_000000.vtk` through
@@ -195,7 +195,7 @@ collections are rejected before XML output. The collection file is
 written only after every VTK frame and step has completed successfully,
 but previously written frames are not removed if later export fails.
 
-`nova_transient_heat_3d_pvd_verify` parses all generated XML and VTK frames
+`toxal_transient_heat_3d_pvd_verify` parses all generated XML and VTK frames
 with Python's standard library and compares the final field range to a
 separate monolithic solve. Unit tests cover the observer's initial and final
 fields, Dirichlet projection, error propagation and optional history elision.

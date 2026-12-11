@@ -38,9 +38,9 @@ vendor claim.
 After configuring and building Release with verification enabled, run:
 
 ```sh
-python3 docs/verification/thermal-m2-hybrid-capacity-100k/run.py build/nova_thermal_tabulated_storage dense-12 --cpu 8 --n 12 --pairs 4 --dense-knots
-python3 docs/verification/thermal-m2-hybrid-capacity-100k/run.py build/nova_thermal_tabulated_storage dense-16 --cpu 8 --n 16 --pairs 4 --dense-knots
-ctest --test-dir build -R nova_thermal_tabulated_storage_dense_fallback --output-on-failure
+python3 docs/verification/thermal-m2-hybrid-capacity-100k/run.py build/toxal_thermal_tabulated_storage dense-12 --cpu 8 --n 12 --pairs 4 --dense-knots
+python3 docs/verification/thermal-m2-hybrid-capacity-100k/run.py build/toxal_thermal_tabulated_storage dense-16 --cpu 8 --n 16 --pairs 4 --dense-knots
+ctest --test-dir build -R toxal_thermal_tabulated_storage_dense_fallback --output-on-failure
 ```
 
 Use an allowed idle CPU. Full Linux regression: 647 unit tests and all

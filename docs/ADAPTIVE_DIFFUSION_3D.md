@@ -1,9 +1,9 @@
 # Adaptive stationary diffusion cycle on 3D P1 tetrahedra (experimental)
 
-The one-cycle function `nova::fem::solve_adaptive_diffusion_step_3d`
+The one-cycle function `toxal::fem::solve_adaptive_diffusion_step_3d`
 connects the existing 3D stationary FEM solver, residual estimator,
 Dörfler bulk marking, conforming local refinement, and P1/cell transfer.
-The multi-cycle driver `nova::fem::solve_adaptive_diffusion_3d` carries the
+The multi-cycle driver `toxal::fem::solve_adaptive_diffusion_3d` carries the
 solution and indicator forward until the target or cycle limit is reached. The one-cycle sequence is:
 
 1. Solve the coarse scalar diffusion problem.
@@ -19,13 +19,13 @@ solution and indicator forward until the target or cycle limit is reached. The o
 Use:
 
 ```cpp
-#include "nova/fem/adaptive_diffusion_3d.hpp"
+#include "toxal/fem/adaptive_diffusion_3d.hpp"
 
-nova::fem::ScalarDiffusion3DProblem problem;
+toxal::fem::ScalarDiffusion3DProblem problem;
 // Supply a mesh, exactly one supported scalar/tensor material field, and
 // any supported source and boundary conditions.
 const auto cycle =
-    nova::fem::solve_adaptive_diffusion_step_3d(problem, 0.5);
+    toxal::fem::solve_adaptive_diffusion_step_3d(problem, 0.5);
 ```
 
 Inspect `cycle.adaptation.marked_elements`,
@@ -42,13 +42,13 @@ Use `solve_adaptive_diffusion_3d` when the mesh should be refined repeatedly
 without manually wiring each refined problem into the next solve:
 
 ```cpp
-nova::fem::AdaptiveDiffusionOptions3D options;
+toxal::fem::AdaptiveDiffusionOptions3D options;
 options.dorfler_theta = 0.5;
 options.absolute_tolerance = 1.0e-6;
 options.relative_tolerance = 1.0e-3;
 options.max_cycles = 8;
 
-const auto run = nova::fem::solve_adaptive_diffusion_3d(problem, options);
+const auto run = toxal::fem::solve_adaptive_diffusion_3d(problem, options);
 ```
 
 The stopping target is
@@ -138,8 +138,8 @@ coarse and refined meshes, including implicitly insulated faces.
 
 ## Runnable manufactured-wall demo and VTK export
 
-With `NOVA_BUILD_EXAMPLES=ON`, build and run
-`nova_adaptive_diffusion_3d` to solve a unit cube with
+With `TOXAL_BUILD_EXAMPLES=ON`, build and run
+`toxal_adaptive_diffusion_3d` to solve a unit cube with
 `u(x)=x(1-x)`, cellwise conductivity `k=2`, source `f=4`,
 Dirichlet conditions on the x-plates, and insulated other faces.
 The example prints coarse/refined mesh sizes, marked-element count,
@@ -149,7 +149,7 @@ energy-seminorm error computed using tetrahedral x-moments.
 Optional ParaView export:
 
 ```sh
-nova_adaptive_diffusion_3d --vtk coarse.vtk refined.vtk
+toxal_adaptive_diffusion_3d --vtk coarse.vtk refined.vtk
 ```
 
 Both files contain a first-order tetrahedral unstructured grid and the

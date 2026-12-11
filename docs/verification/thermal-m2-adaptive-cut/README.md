@@ -53,8 +53,8 @@ rather than the exact-cut input, and no sample reaches the active region.
 | CN | 1e-4 | 15 / 3 | 2.01447e-4 | 2.65272e-5 | 3.99e-17 |
 | CN | 1e-5 | 31 / 4 | 4.69859e-5 | 7.80886e-6 | 5.55e-17 |
 
-Reproduce using a Release build with `NOVA_BUILD_TESTS=ON`. The
-`nova_unit_tests` CTest group runs the production-solver regression;
+Reproduce using a Release build with `TOXAL_BUILD_TESTS=ON`. The
+`toxal_unit_tests` CTest group runs the production-solver regression;
 the log prefix `M2_ADAPTIVE_MODES` reports the exact measured rows.
 No solver implementation, competing product or platform comparison
 was changed or tested here.

@@ -1,4 +1,4 @@
-#include "nova/fem/adaptive_heat_3d.hpp"
+#include "toxal/fem/adaptive_heat_3d.hpp"
 
 #include <algorithm>
 #include <array>
@@ -15,7 +15,7 @@
 #endif
 
 namespace {
-using namespace nova::fem;
+using namespace toxal::fem;
 constexpr double dt = .5;
 void check(bool ok, const char* message) {
     if (!ok) throw std::runtime_error(message);

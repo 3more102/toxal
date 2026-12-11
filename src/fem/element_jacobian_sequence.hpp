@@ -6,7 +6,7 @@
 #include <utility>
 #include <vector>
 
-namespace nova::fem::detail {
+namespace toxal::fem::detail {
 
 // Exact cache for validated finite positive determinants. Identical
 // consecutive values share a run; bound the cost of irregular meshes.
@@ -70,4 +70,4 @@ private:
     std::vector<double> dense_;
 };
 
-} // namespace nova::fem::detail
+} // namespace toxal::fem::detail

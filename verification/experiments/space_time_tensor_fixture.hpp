@@ -1,6 +1,6 @@
 #pragma once
 
-#include "nova/fem/transient_heat_3d.hpp"
+#include "toxal/fem/transient_heat_3d.hpp"
 
 #include <algorithm>
 #include <stdexcept>
@@ -9,7 +9,7 @@
 
 // Shared manufactured physics, not a production solver dependency.
 namespace thermal_tensor_witness {
-using namespace nova::fem;
+using namespace toxal::fem;
 inline void check(bool valid, const char* message) {
     if (!valid) throw std::runtime_error(message);
 }

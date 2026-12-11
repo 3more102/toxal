@@ -1,4 +1,4 @@
-#include "nova/fem/nonlinear_diffusion_1d.hpp"
+#include "toxal/fem/nonlinear_diffusion_1d.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -28,25 +28,25 @@ double manufactured_source(const double x) {
 } // namespace
 
 int main() {
-    nova::fem::NonlinearDiffusion1DProblem problem;
+    toxal::fem::NonlinearDiffusion1DProblem problem;
     problem.length = 1.0;
     problem.elements = 32;
     problem.source = manufactured_source;
     problem.left_value = 0.0;
     problem.right_value = 0.0;
 
-    nova::nonlinear::NewtonOptions options;
+    toxal::nonlinear::NewtonOptions options;
     options.residual_tolerance = 1.0e-10;
     options.gmres.solver.relative_tolerance = 1.0e-11;
     options.gmres.solver.absolute_tolerance = 1.0e-13;
 
-    const auto result = nova::fem::solve_nonlinear_diffusion_1d(
+    const auto result = toxal::fem::solve_nonlinear_diffusion_1d(
         problem,
         {},
         options
     );
 
-    std::cout << "NOVA - Nonlinear 1D diffusion verification\n";
+    std::cout << "TOXAL - Nonlinear 1D diffusion verification\n";
     std::cout << "Equation: -d/dx[(1+u^2)u'] = f(x), x in [0,1]\n";
     std::cout << "Exact solution: u(x) = sin(pi*x)\n";
     std::cout << "Newton status: " << result.nonlinear_solver.message << '\n';

@@ -1,11 +1,11 @@
-#include "nova/physics/optical_helmholtz_1d.hpp"
+#include "toxal/physics/optical_helmholtz_1d.hpp"
 #include <cmath>
 #include <limits>
 #include <numbers>
 #include <stdexcept>
 #include <utility>
 
-namespace nova::optics {
+namespace toxal::optics {
 namespace {
 using C = std::complex<double>;
 constexpr C I{0.0, 1.0};
@@ -305,4 +305,4 @@ ObliqueHelmholtz1DResult solve_oblique_helmholtz_1d(
         throw std::overflow_error("nonfinite oblique power balance");
     return {std::move(u),std::move(loss),r,t,R,T,A,residual};
 }
-} // namespace nova::optics
+} // namespace toxal::optics

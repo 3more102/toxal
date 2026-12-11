@@ -1,10 +1,10 @@
 #pragma once
 
-#include "nova/fem/mesh3d.hpp"
+#include "toxal/fem/mesh3d.hpp"
 
 #include <cstddef>
 
-namespace nova::fem::detail {
+namespace toxal::fem::detail {
 
 // Revalidate topology without sorting all cell or face keys at once when the
 // least-vertex bins fit the staging target. Rare overfull single bins
@@ -12,4 +12,4 @@ namespace nova::fem::detail {
 void validate_checkpoint_mesh_3d(
     const TetrahedralMesh3D& mesh, std::size_t topology_staging_target=4U*1024U*1024U);
 
-} // namespace nova::fem::detail
+} // namespace toxal::fem::detail

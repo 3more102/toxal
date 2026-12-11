@@ -17,9 +17,9 @@ cd "$3"
 for variant in previous candidate; do
     root=${!variant}
     "${CXX:-c++}" -std=c++20 -O3 -DNDEBUG -Wall -Wextra -Wpedantic -I"$root/include" \
-        "$here/verify_main_dynamic_capacity_3d.cpp" "$root/build/libnova_core.a" -o "$variant"
+        "$here/verify_main_dynamic_capacity_3d.cpp" "$root/build/libtoxal_core.a" -o "$variant"
     "${CXX:-c++}" -std=c++20 -O3 -DNDEBUG -Wall -Wextra -Wpedantic -I"$root/include" \
-        "$here/verify_main_mixed_film_scale_3d.cpp" "$root/build/libnova_core.a" -o "mixed.$variant"
+        "$here/verify_main_mixed_film_scale_3d.cpp" "$root/build/libtoxal_core.a" -o "mixed.$variant"
 done
 for variant in previous candidate; do
     "./$variant" 100000000 moving extreme "$variant.trace" >"$variant.csv"

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "nova/linalg/csr_matrix.hpp"
+#include "toxal/linalg/csr_matrix.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -10,7 +10,7 @@
 #include <utility>
 #include <vector>
 
-namespace nova::linalg::detail {
+namespace toxal::linalg::detail {
 
 // Ordered duplicate reduction without an input triplet buffer. Dense rows
 // retain a tree fallback; the sparse path needs only contiguous row bins.
@@ -117,4 +117,4 @@ private:
     bool overflow_=false;
 };
 
-} // namespace nova::linalg::detail
+} // namespace toxal::linalg::detail

@@ -1,4 +1,4 @@
-#include "nova/fem/adaptive_heat_2d.hpp"
+#include "toxal/fem/adaptive_heat_2d.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -7,11 +7,11 @@
 #include <utility>
 
 int main() {
-    auto grid = nova::fem::make_rectangle_mesh_2d(
+    auto grid = toxal::fem::make_rectangle_mesh_2d(
         0.0, 1.0, 0.0, 1.0, 6U, 6U
     );
 
-    nova::fem::TransientHeat2DProblem problem;
+    toxal::fem::TransientHeat2DProblem problem;
     problem.mesh = std::move(grid.mesh);
     problem.volumetric_capacity = [](double, double) { return 1.0; };
     problem.conductivity = [](double, double) { return 1.0; };
@@ -26,9 +26,9 @@ int main() {
         });
     }
 
-    nova::fem::AdaptiveHeat2DOptions options;
-    options.order = nova::fem::H1TriangleOrder::P2;
-    options.scheme = nova::fem::TransientTimeScheme::CrankNicolson;
+    toxal::fem::AdaptiveHeat2DOptions options;
+    options.order = toxal::fem::H1TriangleOrder::P2;
+    options.scheme = toxal::fem::TransientTimeScheme::CrankNicolson;
     options.start_time = 0.0;
     options.end_time = 1.0;
     options.initial_step = 0.4;
@@ -37,9 +37,9 @@ int main() {
     options.absolute_tolerance = 1.0e-5;
     options.relative_tolerance = 1.0e-4;
     options.solver_options.preconditioner =
-        nova::linalg::PreconditionerType::Jacobi;
+        toxal::linalg::PreconditionerType::Jacobi;
 
-    const auto solution = nova::fem::solve_adaptive_heat_2d(
+    const auto solution = toxal::fem::solve_adaptive_heat_2d(
         problem, options
     );
     const auto extrema = std::minmax_element(
@@ -61,7 +61,7 @@ int main() {
     }
 
     std::cout << std::fixed << std::setprecision(8)
-              << "NOVA P2 adaptive Crank-Nicolson heat example\n"
+              << "TOXAL P2 adaptive Crank-Nicolson heat example\n"
               << "Final time: " << solution.final_time << '\n'
               << "H1 DOFs: " << solution.temperature.size() << '\n'
               << "Accepted steps: " << solution.accepted_steps << '\n'

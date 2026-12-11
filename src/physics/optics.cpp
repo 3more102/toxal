@@ -1,11 +1,11 @@
-#include "nova/physics/optics.hpp"
+#include "toxal/physics/optics.hpp"
 #include <cmath>
 #include <limits>
 #include <numbers>
 #include <stdexcept>
 #include <utility>
 
-namespace nova::optics {
+namespace toxal::optics {
 namespace {
 constexpr double two_pi = 2.0 * std::numbers::pi_v<double>;
 bool finite(Complex x) { return std::isfinite(x.real()) && std::isfinite(x.imag()); }
@@ -168,4 +168,4 @@ StackResult oblique_incidence_stack(double wavelength, double incident, double e
     if (A < -1e-9) throw std::runtime_error("passive stack power balance failed");
     return {r,t,R,T,A};
 }
-} // namespace nova::optics
+} // namespace toxal::optics

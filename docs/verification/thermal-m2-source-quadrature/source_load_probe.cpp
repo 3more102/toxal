@@ -1,9 +1,9 @@
-#include "nova/fem/transient_heat_3d.hpp"
+#include "toxal/fem/transient_heat_3d.hpp"
 #include <algorithm>
 #include <cmath>
 #include <iomanip>
 #include <iostream>
-using namespace nova::fem;
+using namespace toxal::fem;
 int main() {
     TransientHeat3DProblem p;
     p.diffusion.mesh = {{{0,0,0},{1,0,0},{0,1,0},{0,0,1}},{{0,1,2,3}}};

@@ -1,4 +1,4 @@
-#include "nova/linalg/csr_matrix.hpp"
+#include "toxal/linalg/csr_matrix.hpp"
 #include "csr_row_dot.hpp"
 #include "csr_combination_walker.hpp"
 
@@ -8,7 +8,7 @@
 #include <numeric>
 #include <stdexcept>
 
-namespace nova::linalg {
+namespace toxal::linalg {
 
 CsrMatrix CsrMatrix::from_triplets(
     const std::size_t rows,
@@ -223,4 +223,4 @@ CsrMatrix CsrMatrix::linear_combination(
     return result;
 }
 
-} // namespace nova::linalg
+} // namespace toxal::linalg

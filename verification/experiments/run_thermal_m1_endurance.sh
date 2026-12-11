@@ -3,8 +3,8 @@ set -euo pipefail
 [[ $# == 2 ]] || { echo "Usage: $0 BUILT_CHECKOUT NEW_OUTPUT_DIRECTORY" >&2; exit 2; }
 build=$(realpath -e "$1")
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-archive=${TOXAL_M1_CORE_ARCHIVE:-"$build/build/libnova_core.a"}
-[[ -r "$archive" ]] || { echo "Build a Linux Release static nova_core first: $archive" >&2; exit 2; }
+archive=${TOXAL_M1_CORE_ARCHIVE:-"$build/build/libtoxal_core.a"}
+[[ -r "$archive" ]] || { echo "Build a Linux Release static toxal_core first: $archive" >&2; exit 2; }
 archive=$(realpath -e "$archive")
 profile=frontier; cells=20447232; frame=$((129*129*209*8)); steps=18; split=16; minimum=3600
 mode=${TOXAL_M1_MODE-full}
@@ -148,7 +148,7 @@ if [[ "$preflight_only" == 1 ]]; then
     exit 0
 fi
 mark build_witness
-"${CXX:-c++}" -O3 -DNDEBUG -std=c++20 -DNOVA_WITNESS_CHECKPOINT_V2 -DNOVA_WITNESS_STREAM_STEP_LEDGER -DNOVA_WITNESS_PHASE_TIMINGS -DNOVA_WITNESS_EARLY_RELEASE_IC0 -I"$build/include" \
+"${CXX:-c++}" -O3 -DNDEBUG -std=c++20 -DTOXAL_WITNESS_CHECKPOINT_V2 -DTOXAL_WITNESS_STREAM_STEP_LEDGER -DTOXAL_WITNESS_PHASE_TIMINGS -DTOXAL_WITNESS_EARLY_RELEASE_IC0 -I"$build/include" \
     "$here/verify_main_dynamic_capacity_3d.cpp" "$archive" -o solve
 mark uninterrupted_solve
 export TOXAL_ENDURANCE_MEMORY=full.memory

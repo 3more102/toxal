@@ -1,6 +1,6 @@
 # Toxal Thermal desktop
 
-The desktop edits native schema-1 isotropic and schema-2 constant-anisotropic thermal box projects. It uses Qt 6 for the controls and the installed `nova-run` process for project validation, canonical persistence, mesh generation, solving and VTK creation.
+The desktop edits native schema-1 isotropic and schema-2 constant-anisotropic thermal box projects. It uses Qt 6 for the controls and the installed `toxal-run` process for project validation, canonical persistence, mesh generation, solving and VTK creation.
 
 ## Development installation
 
@@ -9,14 +9,14 @@ Build and install the Toxal C++ SDK from this revision. In a Python 3.10+ virtua
 ~~~sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release --parallel
-cmake --install build --config Release --prefix ./nova-sdk
+cmake --install build --config Release --prefix ./toxal-sdk
 python -m pip install ./desktop "PySide6-Essentials==6.8.3"
-nova-desktop
+toxal-desktop
 ~~~
 
 On a minimal Linux system, Qt needs the platform runtime libraries supplied by the distribution. Ubuntu offscreen CI installs `libegl1`, `libgl1`, `libfontconfig1` and `libxkbcommon0`. An interactive X11 or Wayland session additionally needs its Qt platform plugin dependencies. [Qt Linux platform requirements](https://doc.qt.io/qt-6/linux-requirements.html).
 
-The desktop launcher can also be opened from the environment's executable directory. In **Study → Locate solver**, select `nova-sdk/bin/nova-run` on Linux or `nova-sdk/bin/nova-run.exe` on Windows. The client remembers this path. For automation, pass `--runner PATH` and an optional project path to the launcher.
+The desktop launcher can also be opened from the environment's executable directory. In **Study → Locate solver**, select `toxal-sdk/bin/toxal-run` on Linux or `toxal-sdk/bin/toxal-run.exe` on Windows. The client remembers this path. For automation, pass `--runner PATH` and an optional project path to the launcher.
 
 ## Create, solve and inspect a study
 
@@ -27,14 +27,14 @@ The desktop launcher can also be opened from the environment's executable direct
 5. Choose XY, XZ or YZ and use the slider to select a nodal plane. Click a colored sample to read its actual coordinates in metres and nodal temperature in kelvin. The scale covers the entire computed field. The display uses nearest nodal samples. Cell heat flux and generation are available through **File → Export result VTK**.
 6. For the shipped wall, the cold face is 325 K and the convective heat rate is 75 W. The status panel also reports the mesh size, CG iteration count and signed heat balance. [Model equations and supported scope](THERMAL_PROJECT.md).
 
-**File formats and scope.** The client reads schema-1 and schema-2 canonical responses from `nova-run show PROJECT` and accepts solver response protocol `NOVA_RESULT 1`. It reads temperatures from the solver's private VTK file and checks its coordinates against the structured grid. Save, open and solve use argument arrays with no shell. The project file contains no executable commands or external output paths. The viewer supports structured box slices, with the full VTK available for external visualization.
+**File formats and scope.** The client reads schema-1 and schema-2 canonical responses from `toxal-run show PROJECT` and accepts solver response protocol `TOXAL_RESULT 1`. It reads temperatures from the solver's private VTK file and checks its coordinates against the structured grid. Save, open and solve use argument arrays with no shell. The project file contains no executable commands or external output paths. The viewer supports structured box slices, with the full VTK available for external visualization.
 
 The desktop is a separately installed development client. Free-form CAD editing, arbitrary mesh viewing, resumable jobs, recovery after a machine failure, signed installers and user acceptance testing remain open. Qt dependency provenance, license choice and distribution obligations require the owner's review before bundling. [Qt for Python commercial use](https://doc.qt.io/qtforpython-6/commercial/index.html).
 
 ## Installed-client verification
 
 ~~~sh
-python desktop/tests/test_desktop.py ./nova-sdk/bin
+python desktop/tests/test_desktop.py ./toxal-sdk/bin
 ~~~
 
 The tests run Qt with the offscreen platform plugin. They exercise actual widget actions, native save/open (including a Unicode path), a separate solver process, all three slice directions, analytical temperature probes, VTK export, invalid input, cancellation, a subsequent solve and failure to launch the solver. They also verify that edits invalidate the result and that a failed save preserves the original project. Hardware-rendered visualization and interactive user usability are separate qualification work.

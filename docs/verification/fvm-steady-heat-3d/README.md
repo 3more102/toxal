@@ -1,6 +1,6 @@
 # Steady heat conduction by 3D Cartesian finite volumes
 
-`nova::fvm::solve_steady_heat_3d` solves scalar heat conduction on a
+`toxal::fvm::solve_steady_heat_3d` solves scalar heat conduction on a
 uniform Cartesian box of width, height and depth in meters. The number
 of cells can differ in each direction. Conductivity and optional
 cell-average volumetric generation are supplied in x-fast order.
@@ -65,9 +65,9 @@ From the repository root after a Release build:
 ```sh
 c++ -O3 -DNDEBUG -std=c++20 -Iinclude \
   verification/experiments/verify_fvm_heat_3d_scale.cpp \
-  /path/to/build/libnova_core.a -o /tmp/nova-fvm-heat-3d
-taskset -c 8 /tmp/nova-fvm-heat-3d 64
-(ulimit -v 786432; taskset -c 8 /tmp/nova-fvm-heat-3d 96)
+  /path/to/build/libtoxal_core.a -o /tmp/toxal-fvm-heat-3d
+taskset -c 8 /tmp/toxal-fvm-heat-3d 64
+(ulimit -v 786432; taskset -c 8 /tmp/toxal-fvm-heat-3d 96)
 ```
 
 ## Measured Linux scaling
@@ -102,7 +102,7 @@ preconditioner, cap and tolerances are the same as the 96³ witness;
 this is not an endurance or speed-comparison result.
 
 ```sh
-(ulimit -v 786432; taskset -c 8 /tmp/nova-fvm-heat-3d 128)
+(ulimit -v 786432; taskset -c 8 /tmp/toxal-fvm-heat-3d 128)
 ```
 
 Linux Release passed 581 unit cases and 18/18 CTest groups, examples

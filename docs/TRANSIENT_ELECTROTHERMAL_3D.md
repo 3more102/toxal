@@ -1,6 +1,6 @@
 # Experimental implicit 3D transient electrothermal coupling
 
-Public API: `nova/physics/transient_electrothermal_3d.hpp`,
+Public API: `toxal/physics/transient_electrothermal_3d.hpp`,
 `solve_transient_electrothermal_3d`.
 
 ## Physics and units
@@ -86,9 +86,9 @@ input rejection and iteration-cap behavior.
 ## Example C++ usage
 
 ```cpp
-#include "nova/physics/transient_electrothermal_3d.hpp"
+#include "toxal/physics/transient_electrothermal_3d.hpp"
 
-nova::physics::TransientElectrothermal3DProblem problem;
+toxal::physics::TransientElectrothermal3DProblem problem;
 problem.electrical = electrical_dc_problem;
 problem.thermal = transient_heat_problem;  // same mesh and ordering
 problem.electrical_conductivity_scale = [](double t) {
@@ -97,11 +97,11 @@ problem.electrical_conductivity_scale = [](double t) {
 problem.thermal_conductivity_scale = [](double t) {
     return 1.0 + 0.01 * (t - 300.0);
 };
-nova::physics::TransientElectrothermal3DOptions options;
+toxal::physics::TransientElectrothermal3DOptions options;
 options.thermal_time.time_step = 0.01;
 options.thermal_time.steps = 100;
 options.max_coupling_iterations = 40;
-const auto result = nova::physics::solve_transient_electrothermal_3d(problem, options);
+const auto result = toxal::physics::solve_transient_electrothermal_3d(problem, options);
 if (!result.converged) {
     // result.failed_step and result.failed_max_normalized_residual
 }

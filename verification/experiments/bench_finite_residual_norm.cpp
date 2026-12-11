@@ -14,7 +14,7 @@ using Fn = std::optional<double> (*)(std::span<const double>);
 std::optional<double> prior(std::span<const double> input) {
     if (!std::all_of(input.begin(), input.end(), [](double x) {return std::isfinite(x);}))
         return std::nullopt;
-    return nova::linalg::detail::euclidean_norm(input);
+    return toxal::linalg::detail::euclidean_norm(input);
 }
 double sample(Fn volatile& operation,std::vector<double>& input,
               unsigned repeats,std::uint64_t expected) {
@@ -40,7 +40,7 @@ int main() {
             input[i]=std::ldexp(static_cast<double>((i%93)+1),-4-static_cast<int>(i%32));
         const auto expected=std::bit_cast<std::uint64_t>(*prior(input));
         Fn volatile separate=prior;
-        Fn volatile combined=nova::linalg::detail::finite_euclidean_norm;
+        Fn volatile combined=toxal::linalg::detail::finite_euclidean_norm;
         (void)sample(separate,input,2,expected);
         (void)sample(combined,input,2,expected);
         for (unsigned pair=0;pair<8;++pair) {

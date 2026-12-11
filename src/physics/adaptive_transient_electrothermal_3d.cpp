@@ -1,4 +1,4 @@
-#include "nova/physics/adaptive_transient_electrothermal_3d.hpp"
+#include "toxal/physics/adaptive_transient_electrothermal_3d.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -7,7 +7,7 @@
 #include <stdexcept>
 #include <utility>
 
-namespace nova::physics {
+namespace toxal::physics {
 namespace {
 
 void validate_progress(const AdaptiveTransientElectrothermal3DProgress& progress) {
@@ -311,4 +311,4 @@ AdaptiveTransientElectrothermal3DResult solve_adaptive_transient_electrothermal_
     return result;
 }
 
-} // namespace nova::physics
+} // namespace toxal::physics

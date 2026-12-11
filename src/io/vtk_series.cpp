@@ -1,4 +1,4 @@
-#include "nova/io/vtk_series.hpp"
+#include "toxal/io/vtk_series.hpp"
 
 #include <cmath>
 #include <iomanip>
@@ -10,7 +10,7 @@
 #include <string_view>
 #include <unordered_set>
 
-namespace nova::io {
+namespace toxal::io {
 namespace {
 
 [[nodiscard]] bool is_safe_vtk_basename(const std::string& filename) {
@@ -94,4 +94,4 @@ void write_pvd_collection(
     }
 }
 
-} // namespace nova::io
+} // namespace toxal::io

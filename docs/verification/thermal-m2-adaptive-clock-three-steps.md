@@ -24,10 +24,10 @@ steps, no rejections and six accepted substep diagnostics.
 
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build --target nova_core
+cmake --build build --target toxal_core
 c++ -DNDEBUG -O3 -std=c++20 -Iinclude \
   verification/experiments/verify_adaptive_clock_three_steps_3d.cpp \
-  build/libnova_core.a -o clock-three
+  build/libtoxal_core.a -o clock-three
 verification/experiments/run_adaptive_clock_three_steps.sh ./clock-three NEW_OUTPUT_DIR 8
 ```
 

@@ -53,7 +53,7 @@ accumulation loop bound from `j < 4` to `j <= i`. In the narrow trial do this
 only in the branch with no time-dependent conductivity; in the broader
 trial do it in both accumulation branches. Do not change the CSR insertion
 loop. Build both Release versions and run
-`(ulimit -v 1048576; taskset -c 8 ./build/nova_adaptive_material_routes 32 sd)`
+`(ulimit -v 1048576; taskset -c 8 ./build/toxal_adaptive_material_routes 32 sd)`
 in alternating order, with `dd` for the combined route and grid 48 for the
 larger case. Use an available core in place of 8. The paired CSV includes
 raw elapsed seconds and Linux peak RSS. This is not a Windows, endurance

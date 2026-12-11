@@ -1,7 +1,7 @@
-#include "nova/linalg/incomplete_cholesky.hpp"
+#include "toxal/linalg/incomplete_cholesky.hpp"
 #include "ic0_factor_kernel.hpp"
 
-namespace nova::linalg {
+namespace toxal::linalg {
 
 IncompleteCholesky0::IncompleteCholesky0(const CsrMatrix& matrix) {
     detail::build_ic0_factor(matrix, row_offsets_, columns_, lower_, diagonal_);
@@ -22,4 +22,4 @@ void IncompleteCholesky0::solve_in_place(std::span<double> result) const {
     detail::apply_ic0_factor(row_offsets_, columns_, lower_, diagonal_, result, result);
 }
 
-} // namespace nova::linalg
+} // namespace toxal::linalg

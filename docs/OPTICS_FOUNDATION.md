@@ -1,6 +1,6 @@
 # Optics, photonics and plasmonics: initial reference module
 
-The C++20 API `nova/physics/optics.hpp` provides analytical and semi-analytical reference models. It is not a Maxwell FEM or nonlinear wave solver.
+The C++20 API `toxal/physics/optics.hpp` provides analytical and semi-analytical reference models. It is not a Maxwell FEM or nonlinear wave solver.
 
 ## Conventions and scope
 SI units, vacuum wavelength, nonmagnetic isotropic media, time dependence exp(-i omega t). Passive indices have nonnegative imaginary part. Exterior half spaces for multilayer propagation must be lossless and have positive real index. Layers may have complex passive refractive index, including purely imaginary index. Zero thickness is allowed; validated zero-thickness layers are omitted from both normal and oblique scattering cascades before interface arithmetic. This preserves exact removal invariance even at extreme index contrast.
@@ -24,7 +24,7 @@ For real positive dielectric epsilon_d and passive metal Re(epsilon_m)<-epsilon_
 Prescribed-intensity scalar Kerr reference: delta_n=n2 I; delta_phi=k0 delta_n L. Both positive and negative n2 are supported. No self-consistent nonlinear field solution, frequency conversion, nonlinear absorption or pulse propagation.
 
 ## Verification
-CTest target nova_optics_reference_tests checks Fresnel reflection, quarter-wave antireflection, the analytical quarter-wave DBR result, lossless power balance, thick absorbing layer stability, Drude signs, SPP dispersion and TM interface continuity, Kerr phase and invalid inputs. Run:
+CTest target toxal_optics_reference_tests checks Fresnel reflection, quarter-wave antireflection, the analytical quarter-wave DBR result, lossless power balance, thick absorbing layer stability, Drude signs, SPP dispersion and TM interface continuity, Kerr phase and invalid inputs. Run:
 ```sh
 cmake --preset default
 cmake --build --preset default

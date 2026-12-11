@@ -1,6 +1,6 @@
 # Planar optical heating on a Cartesian thermal grid
 
-`nova::physics::project_cartesian_optical_heat_3d` produces a volumetric
+`toxal::physics::project_cartesian_optical_heat_3d` produces a volumetric
 heat source from the existing normal-incidence 1D optical Helmholtz solution.
 Use it with a steady or transient 3D Cartesian thermal problem when the
 entire constant-aperture cross section sees the same incident irradiance.
@@ -34,8 +34,8 @@ spatial structure smaller than an optical or thermal cell.
 Build with tests enabled and run:
 
 ```sh
-ctest --test-dir build -R nova_cartesian_optical_heat_3d_reference
-build/nova_cartesian_optical_heat_3d_reference --scale
+ctest --test-dir build -R toxal_cartesian_optical_heat_3d_reference
+build/toxal_cartesian_optical_heat_3d_reference --scale
 ```
 
 The independent homogeneous-layer stack model checks the absorbed power and
@@ -57,12 +57,12 @@ decreased from 0.0533% (128 slabs) to 0.0133% (256 slabs). A deliberately
 
 ## Runnable transient example
 
-Build with `NOVA_BUILD_EXAMPLES=ON` and run:
+Build with `TOXAL_BUILD_EXAMPLES=ON` and run:
 
 ```sh
-build/nova_cartesian_photothermal_3d ledger lit > energy.csv
-build/nova_cartesian_photothermal_3d profile lit > final_profile.csv
-build/nova_cartesian_photothermal_3d profile dark > dark_control.csv
+build/toxal_cartesian_photothermal_3d ledger lit > energy.csv
+build/toxal_cartesian_photothermal_3d profile lit > final_profile.csv
+build/toxal_cartesian_photothermal_3d profile dark > dark_control.csv
 ```
 
 The example is also installed in the build's configured binary directory.
@@ -79,5 +79,5 @@ discrete setup. Total injected energy was 2.12552e−12 J; the insulated slab
 retained it within numerical roundoff. The independent optical layer
 matrix gave 1.21474 mW versus the simulated 1.21458 mW at full irradiance.
 These checks are numerical references, not measured material parameters.
-Run `ctest --test-dir build -R nova_cartesian_photothermal_3d_example` to
+Run `ctest --test-dir build -R toxal_cartesian_photothermal_3d_example` to
 check both light and dark cases plus invalid CLI arguments.

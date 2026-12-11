@@ -1,4 +1,4 @@
-#include "nova/physics/floating_conductor_schur_3d.hpp"
+#include "toxal/physics/floating_conductor_schur_3d.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -8,7 +8,7 @@
 #include <stdexcept>
 #include <vector>
 
-namespace nova::physics {
+namespace toxal::physics {
 namespace {
 
 [[nodiscard]] double checked_abs_difference(const double a, const double b) {
@@ -157,4 +157,4 @@ SchurFloatingConductor3DResult solve_floating_conductor_schur_3d(
     return result;
 }
 
-} // namespace nova::physics
+} // namespace toxal::physics

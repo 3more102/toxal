@@ -1,4 +1,4 @@
-#include "nova/physics/nonlinear_electrothermal_3d.hpp"
+#include "toxal/physics/nonlinear_electrothermal_3d.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -8,10 +8,10 @@
 #include <utility>
 
 namespace {
-using namespace nova::physics;
+using namespace toxal::physics;
 
 NonlinearElectrothermal3DProblem plate(double voltage, std::size_t n) {
-    const auto box = nova::fem::make_box_mesh_3d(0, 1, 0, 1, 0, 1, n, n, n);
+    const auto box = toxal::fem::make_box_mesh_3d(0, 1, 0, 1, 0, 1, n, n, n);
     NonlinearElectrothermal3DProblem problem;
     problem.base.electrical.mesh = box.mesh;
     problem.base.thermal.mesh = box.mesh;
@@ -38,9 +38,9 @@ NonlinearElectrothermal3DProblem plate(double voltage, std::size_t n) {
 
 int main() {
     constexpr std::size_t n = 12, pairs = 6;
-    nova::linalg::SolverOptions inner;
+    toxal::linalg::SolverOptions inner;
     inner.relative_tolerance = 1e-13;
-    inner.preconditioner = nova::linalg::PreconditionerType::IncompleteCholesky0;
+    inner.preconditioner = toxal::linalg::PreconditionerType::IncompleteCholesky0;
     NonlinearElectrothermal3DOptions outer;
     outer.absolute_tolerance_kelvin = 1e-8;
     outer.relative_tolerance = 0;

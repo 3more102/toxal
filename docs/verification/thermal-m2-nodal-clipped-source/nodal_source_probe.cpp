@@ -1,5 +1,5 @@
-#include "nova/fem/tetrahedron_h1.hpp"
-#include "nova/fem/transient_heat_3d.hpp"
+#include "toxal/fem/tetrahedron_h1.hpp"
+#include "toxal/fem/transient_heat_3d.hpp"
 
 #include <charconv>
 #include <cmath>
@@ -10,7 +10,7 @@
 #include <string_view>
 
 int main(int argc,char** argv) try {
-    using namespace nova::fem;
+    using namespace toxal::fem;
     unsigned n{};
     if (argc!=4) throw std::invalid_argument("Usage: nodal_source_probe N cell|nodal FIELD");
     const std::string_view size=argv[1], mode=argv[2];

@@ -1,4 +1,4 @@
-#include "nova/linalg/bicgstab.hpp"
+#include "toxal/linalg/bicgstab.hpp"
 #include "csr_workspace_access.hpp"
 #include "krylov_dot.hpp"
 #include "krylov_norm.hpp"
@@ -9,7 +9,7 @@
 #include <stdexcept>
 #include <utility>
 
-namespace nova::linalg {
+namespace toxal::linalg {
 namespace {
 
 [[nodiscard]] bool all_finite(const std::span<const double> values) {
@@ -358,4 +358,4 @@ SolverResult solve_bicgstab(
     return result;
 }
 
-} // namespace nova::linalg
+} // namespace toxal::linalg

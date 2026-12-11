@@ -40,17 +40,17 @@ From the repository root after a Linux Release build:
 ```sh
 c++ -O3 -DNDEBUG -std=c++20 -Iinclude \
   verification/experiments/verify_fvm_heat_scale.cpp \
-  /path/to/build/libnova_core.a -o /tmp/nova-fvm-heat
+  /path/to/build/libtoxal_core.a -o /tmp/toxal-fvm-heat
 c++ -O3 -DNDEBUG -std=c++20 -Iinclude \
   verification/experiments/verify_fvm_transient_scale.cpp \
-  /path/to/build/libnova_core.a -o /tmp/nova-fvm-time
-taskset -c 8 /tmp/nova-fvm-heat 384 mg
-taskset -c 8 /tmp/nova-fvm-time 384 mg
-taskset -c 8 /tmp/nova-fvm-heat 1024 mg
+  /path/to/build/libtoxal_core.a -o /tmp/toxal-fvm-time
+taskset -c 8 /tmp/toxal-fvm-heat 384 mg
+taskset -c 8 /tmp/toxal-fvm-time 384 mg
+taskset -c 8 /tmp/toxal-fvm-heat 1024 mg
 ```
 
 For the before/after comparison, build the previous FVM translation
-unit against the same libraries, link it ahead of `libnova_core.a`,
+unit against the same libraries, link it ahead of `libtoxal_core.a`,
 and alternate run order. The assembly probe times allocation through
 CSR finalization, including stationary RHS construction where
 applicable. Timing excludes heat-grid preparation, the solver and
@@ -98,5 +98,5 @@ This is a single capped capacity witness, not a long-duration result
 or a measurement of the minimum memory required.
 
 ```sh
-(ulimit -v 614400; taskset -c 8 /tmp/nova-fvm-heat 1536 mg)
+(ulimit -v 614400; taskset -c 8 /tmp/toxal-fvm-heat 1536 mg)
 ```

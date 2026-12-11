@@ -1,6 +1,6 @@
 #include "test_framework.hpp"
 
-#include "nova/fem/mesh3d.hpp"
+#include "toxal/fem/mesh3d.hpp"
 #include "../src/fem/mesh3d_validation.hpp"
 
 #include <algorithm>
@@ -13,9 +13,9 @@
 namespace {
 
 [[nodiscard]] double face_normal_dot_outward(
-    const nova::fem::TetrahedralMesh3D& mesh,
-    const nova::fem::BoundaryFace3D& face,
-    const nova::fem::Point3D& center
+    const toxal::fem::TetrahedralMesh3D& mesh,
+    const toxal::fem::BoundaryFace3D& face,
+    const toxal::fem::Point3D& center
 ) {
     const auto& a = mesh.nodes[face[0]];
     const auto& b = mesh.nodes[face[1]];
@@ -39,53 +39,53 @@ namespace {
 
 } // namespace
 
-NOVA_TEST(box_mesh_3d_has_six_tets_per_cell_and_outward_boundary_faces) {
-    const auto box = nova::fem::make_box_mesh_3d(
+TOXAL_TEST(box_mesh_3d_has_six_tets_per_cell_and_outward_boundary_faces) {
+    const auto box = toxal::fem::make_box_mesh_3d(
         0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1U, 1U, 1U
     );
-    NOVA_REQUIRE(box.mesh.nodes.size() == 8U);
-    NOVA_REQUIRE(box.mesh.elements.size() == 6U);
-    NOVA_REQUIRE(box.boundary_faces.size() == 12U);
+    TOXAL_REQUIRE(box.mesh.nodes.size() == 8U);
+    TOXAL_REQUIRE(box.mesh.elements.size() == 6U);
+    TOXAL_REQUIRE(box.boundary_faces.size() == 12U);
 
-    const auto quality = nova::fem::evaluate_mesh_quality_3d(box.mesh);
-    NOVA_REQUIRE_NEAR(quality.total_volume, 1.0, 1.0e-13);
-    NOVA_REQUIRE(quality.minimum_mean_ratio > 0.0);
-    NOVA_REQUIRE(quality.minimum_dihedral_angle > 0.0);
+    const auto quality = toxal::fem::evaluate_mesh_quality_3d(box.mesh);
+    TOXAL_REQUIRE_NEAR(quality.total_volume, 1.0, 1.0e-13);
+    TOXAL_REQUIRE(quality.minimum_mean_ratio > 0.0);
+    TOXAL_REQUIRE(quality.minimum_dihedral_angle > 0.0);
 
-    const nova::fem::Point3D center{0.5, 0.5, 0.5};
+    const toxal::fem::Point3D center{0.5, 0.5, 0.5};
     for (const auto& face : box.boundary_faces) {
-        NOVA_REQUIRE(face_normal_dot_outward(box.mesh, face, center) > 0.0);
+        TOXAL_REQUIRE(face_normal_dot_outward(box.mesh, face, center) > 0.0);
     }
 }
 
-NOVA_TEST(box_mesh_3d_is_conforming_across_multiple_cells) {
-    const auto box = nova::fem::make_box_mesh_3d(
+TOXAL_TEST(box_mesh_3d_is_conforming_across_multiple_cells) {
+    const auto box = toxal::fem::make_box_mesh_3d(
         -1.0, 2.0, 0.0, 2.0, -0.5, 1.5, 2U, 2U, 2U
     );
-    NOVA_REQUIRE(box.mesh.elements.size() == 48U);
-    NOVA_REQUIRE_NEAR(
-        nova::fem::evaluate_mesh_quality_3d(box.mesh).total_volume,
+    TOXAL_REQUIRE(box.mesh.elements.size() == 48U);
+    TOXAL_REQUIRE_NEAR(
+        toxal::fem::evaluate_mesh_quality_3d(box.mesh).total_volume,
         12.0, 1.0e-12
     );
-    NOVA_REQUIRE(box.boundary_faces.size() == 48U);
+    TOXAL_REQUIRE(box.boundary_faces.size() == 48U);
 }
 
-NOVA_TEST(tetrahedral_mesh_3d_accepts_both_orientations) {
-    auto box = nova::fem::make_box_mesh_3d(
+TOXAL_TEST(tetrahedral_mesh_3d_accepts_both_orientations) {
+    auto box = toxal::fem::make_box_mesh_3d(
         0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1U, 1U, 1U
     );
     std::swap(box.mesh.elements[0][2], box.mesh.elements[0][3]);
     box.mesh.validate();
-    NOVA_REQUIRE_NEAR(
-        nova::fem::evaluate_mesh_quality_3d(box.mesh).total_volume,
+    TOXAL_REQUIRE_NEAR(
+        toxal::fem::evaluate_mesh_quality_3d(box.mesh).total_volume,
         1.0, 1.0e-13
     );
 }
 
-NOVA_TEST(regular_tetrahedron_has_unit_mean_ratio_and_expected_dihedral) {
+TOXAL_TEST(regular_tetrahedron_has_unit_mean_ratio_and_expected_dihedral) {
     const double root3 = std::sqrt(3.0);
     const double root23 = std::sqrt(2.0 / 3.0);
-    const nova::fem::TetrahedralMesh3D mesh{
+    const toxal::fem::TetrahedralMesh3D mesh{
         {
             {0.0, 0.0, 0.0},
             {1.0, 0.0, 0.0},
@@ -94,17 +94,17 @@ NOVA_TEST(regular_tetrahedron_has_unit_mean_ratio_and_expected_dihedral) {
         },
         {{0U, 1U, 2U, 3U}}
     };
-    const auto quality = nova::fem::evaluate_mesh_quality_3d(mesh);
-    NOVA_REQUIRE_NEAR(quality.minimum_mean_ratio, 1.0, 2.0e-13);
-    NOVA_REQUIRE_NEAR(
+    const auto quality = toxal::fem::evaluate_mesh_quality_3d(mesh);
+    TOXAL_REQUIRE_NEAR(quality.minimum_mean_ratio, 1.0, 2.0e-13);
+    TOXAL_REQUIRE_NEAR(
         quality.minimum_dihedral_angle,
         1.2309594173407747,
         2.0e-12
     );
 }
 
-NOVA_TEST(tetrahedral_mesh_3d_rejects_degenerate_and_nonmanifold_cells) {
-    const nova::fem::TetrahedralMesh3D degenerate{
+TOXAL_TEST(tetrahedral_mesh_3d_rejects_degenerate_and_nonmanifold_cells) {
+    const toxal::fem::TetrahedralMesh3D degenerate{
         {
             {0.0, 0.0, 0.0},
             {1.0, 0.0, 0.0},
@@ -119,9 +119,9 @@ NOVA_TEST(tetrahedral_mesh_3d_rejects_degenerate_and_nonmanifold_cells) {
     } catch (const std::invalid_argument&) {
         rejected_degenerate = true;
     }
-    NOVA_REQUIRE(rejected_degenerate);
+    TOXAL_REQUIRE(rejected_degenerate);
 
-    const nova::fem::TetrahedralMesh3D nonmanifold{
+    const toxal::fem::TetrahedralMesh3D nonmanifold{
         {
             {0.0, 0.0, 0.0},
             {1.0, 0.0, 0.0},
@@ -142,29 +142,29 @@ NOVA_TEST(tetrahedral_mesh_3d_rejects_degenerate_and_nonmanifold_cells) {
     } catch (const std::invalid_argument&) {
         rejected_nonmanifold = true;
     }
-    NOVA_REQUIRE(rejected_nonmanifold);
+    TOXAL_REQUIRE(rejected_nonmanifold);
 }
 
-NOVA_TEST(tetrahedron_quality_is_invariant_under_uniform_scaling_and_orientation) {
+TOXAL_TEST(tetrahedron_quality_is_invariant_under_uniform_scaling_and_orientation) {
     for (double size : {1.0, 1.0e-90, 1.0e80}) {
-        nova::fem::TetrahedralMesh3D mesh{
+        toxal::fem::TetrahedralMesh3D mesh{
             {{0, 0, 0}, {size, 0, 0}, {0, size, 0}, {0, 0, size}},
             {{0, 1, 2, 3}}
         };
         for (int orientation = 0; orientation < 2; ++orientation) {
-            const auto quality = nova::fem::evaluate_mesh_quality_3d(mesh);
+            const auto quality = toxal::fem::evaluate_mesh_quality_3d(mesh);
             // Three faces are coordinate planes. The fourth has normal (1,1,1).
-            NOVA_REQUIRE_NEAR(quality.minimum_dihedral_angle,
+            TOXAL_REQUIRE_NEAR(quality.minimum_dihedral_angle,
                               std::acos(1.0 / std::sqrt(3.0)), 1.0e-13);
-            NOVA_REQUIRE_NEAR(quality.minimum_mean_ratio,
+            TOXAL_REQUIRE_NEAR(quality.minimum_mean_ratio,
                               12.0 * std::cbrt(0.25) / 9.0, 1.0e-13);
             std::swap(mesh.elements[0][0], mesh.elements[0][1]);
         }
     }
 }
 
-NOVA_TEST(tetrahedral_mesh_rejects_a_folded_shared_face_and_an_unused_vertex) {
-    nova::fem::TetrahedralMesh3D mesh{
+TOXAL_TEST(tetrahedral_mesh_rejects_a_folded_shared_face_and_an_unused_vertex) {
+    toxal::fem::TetrahedralMesh3D mesh{
         {{0, 0, 0}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}, {0.25, 0.25, 0.5}},
         {{0, 1, 2, 3}, {2, 1, 0, 4}}
     };
@@ -175,26 +175,26 @@ NOVA_TEST(tetrahedral_mesh_rejects_a_folded_shared_face_and_an_unused_vertex) {
         } catch (const std::invalid_argument&) {
             rejected = true;
         }
-        NOVA_REQUIRE(rejected);
+        TOXAL_REQUIRE(rejected);
         mesh.elements.resize(1); // The last vertex now has no supporting cell.
     }
 }
 
-NOVA_TEST(flat_mesh_3d_preserves_ordered_outward_tuples) {
-    using namespace nova::fem;
+TOXAL_TEST(flat_mesh_3d_preserves_ordered_outward_tuples) {
+    using namespace toxal::fem;
     auto box=make_box_mesh_3d(0,1,0,1,0,1,1,1,1);
     std::swap(box.mesh.elements.front()[2],box.mesh.elements.front()[3]);
     const std::vector<BoundaryFace3D> previous{
         {0,3,1},{0,1,5},{0,2,3},{0,6,2},{0,5,4},{0,4,6},
         {1,3,7},{5,1,7},{3,2,7},{2,6,7},{4,5,7},{6,4,7}
     };
-    NOVA_REQUIRE(extract_boundary_faces_3d(box.mesh)==previous);
+    TOXAL_REQUIRE(extract_boundary_faces_3d(box.mesh)==previous);
     std::reverse(box.mesh.elements.begin(),box.mesh.elements.end());
-    NOVA_REQUIRE(extract_boundary_faces_3d(box.mesh)==previous);
+    TOXAL_REQUIRE(extract_boundary_faces_3d(box.mesh)==previous);
 }
 
-NOVA_TEST(flat_mesh_3d_distinguishes_duplicate_folded_and_nonmanifold_topology) {
-    using namespace nova::fem;
+TOXAL_TEST(flat_mesh_3d_distinguishes_duplicate_folded_and_nonmanifold_topology) {
+    using namespace toxal::fem;
     const auto reason=[](const TetrahedralMesh3D& mesh) {
         try { mesh.validate(); } catch(const std::invalid_argument& e) {
             return std::string(e.what());
@@ -205,15 +205,15 @@ NOVA_TEST(flat_mesh_3d_distinguishes_duplicate_folded_and_nonmanifold_topology) 
         {{0,0,0},{1,0,0},{0,1,0},{0,0,1},{0,0,-1},{.25,.25,.5}},
         {{0,1,2,3},{2,0,1,3}}
     };
-    NOVA_REQUIRE(reason(mesh)=="Mesh contains a duplicate tetrahedron.");
+    TOXAL_REQUIRE(reason(mesh)=="Mesh contains a duplicate tetrahedron.");
     mesh.elements[1]={2,0,1,5};
-    NOVA_REQUIRE(reason(mesh)=="Tetrahedra occupy the same side of a shared face.");
+    TOXAL_REQUIRE(reason(mesh)=="Tetrahedra occupy the same side of a shared face.");
     mesh.elements.insert(mesh.elements.begin()+1,{0,2,1,4});
-    NOVA_REQUIRE(reason(mesh)=="More than two tetrahedra share a face.");
+    TOXAL_REQUIRE(reason(mesh)=="More than two tetrahedra share a face.");
 }
 
-NOVA_TEST(checkpoint_topology_bins_preserve_exact_mesh_validation_and_diagnostic_order) {
-    using namespace nova::fem;
+TOXAL_TEST(checkpoint_topology_bins_preserve_exact_mesh_validation_and_diagnostic_order) {
+    using namespace toxal::fem;
     auto base=make_box_mesh_3d(0,1,0,1,0,1,3,3,3).mesh;
     std::reverse(base.elements.begin(),base.elements.end());
     for (const std::size_t target:{1U,67U,85U,199U,10000U}) {
@@ -238,16 +238,16 @@ NOVA_TEST(checkpoint_topology_bins_preserve_exact_mesh_validation_and_diagnostic
         if (variant==4) mesh.elements.back()[3]=mesh.nodes.size();
         if (variant==5) mesh.elements.back()[3]=mesh.elements.back()[0];
         const auto expected=error([&]{mesh.validate();});
-        NOVA_REQUIRE(!expected.empty());
+        TOXAL_REQUIRE(!expected.empty());
         for (const std::size_t target:{1U,67U,85U,199U,10000U}) {
-            NOVA_REQUIRE(error([&]{detail::validate_checkpoint_mesh_3d(mesh,target);})==expected);
+            TOXAL_REQUIRE(error([&]{detail::validate_checkpoint_mesh_3d(mesh,target);})==expected);
         }
     }
 }
 
 
-NOVA_TEST(checkpoint_binned_duplicates_match_across_distant_element_order) {
-    using namespace nova::fem;
+TOXAL_TEST(checkpoint_binned_duplicates_match_across_distant_element_order) {
+    using namespace toxal::fem;
     auto mesh=make_box_mesh_3d(0,1,0,1,0,1,4,3,2).mesh;
     // 144 cells, fewer than 32 cells in any least-vertex group on this box.
     // Place the duplicate at the other end in reversed vertex order; it must
@@ -258,8 +258,8 @@ NOVA_TEST(checkpoint_binned_duplicates_match_across_distant_element_order) {
     auto duplicate=mesh.elements.front();
     const auto first=*std::min_element(duplicate.begin(),duplicate.end());
     ++counts[first];
-    NOVA_REQUIRE(mesh.elements.size()>target);
-    NOVA_REQUIRE(*std::max_element(counts.begin(),counts.end())<=target);
+    TOXAL_REQUIRE(mesh.elements.size()>target);
+    TOXAL_REQUIRE(*std::max_element(counts.begin(),counts.end())<=target);
     std::reverse(duplicate.begin(),duplicate.end());
     mesh.elements.push_back(duplicate);
     bool rejected=false;
@@ -267,5 +267,5 @@ NOVA_TEST(checkpoint_binned_duplicates_match_across_distant_element_order) {
     catch (const std::invalid_argument& e) {
         rejected=std::string(e.what())=="Mesh contains a duplicate tetrahedron.";
     }
-    NOVA_REQUIRE(rejected);
+    TOXAL_REQUIRE(rejected);
 }

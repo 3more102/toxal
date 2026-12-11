@@ -1,4 +1,4 @@
-#include "nova/fem/transient_heat_2d.hpp"
+#include "toxal/fem/transient_heat_2d.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -9,10 +9,10 @@
 int main() {
     // A warm square plate with its outer boundary held at zero.
     // Solve rho*c*dT/dt - div(k*grad(T)) = 0 for 0 <= t <= 0.1.
-    auto generated = nova::fem::make_rectangle_mesh_2d(
+    auto generated = toxal::fem::make_rectangle_mesh_2d(
         0.0, 1.0, 0.0, 1.0, 12U, 12U
     );
-    nova::fem::TransientHeat2DProblem problem;
+    toxal::fem::TransientHeat2DProblem problem;
     problem.mesh = std::move(generated.mesh);
     problem.volumetric_capacity = [](double, double) { return 1.0; };
     problem.conductivity = [](double, double) { return 1.0; };
@@ -27,19 +27,19 @@ int main() {
         });
     }
 
-    nova::fem::TransientHeat2DOptions options;
-    options.order = nova::fem::H1TriangleOrder::P2;
+    toxal::fem::TransientHeat2DOptions options;
+    options.order = toxal::fem::H1TriangleOrder::P2;
     options.time_step = 0.01;
     options.steps = 10U;
     options.solver_options.preconditioner =
-        nova::linalg::PreconditionerType::Jacobi;
+        toxal::linalg::PreconditionerType::Jacobi;
 
-    const auto result = nova::fem::solve_transient_heat_2d(problem, options);
+    const auto result = toxal::fem::solve_transient_heat_2d(problem, options);
     const auto extrema = std::minmax_element(
         result.temperature.begin(), result.temperature.end()
     );
     std::cout << std::fixed << std::setprecision(8)
-              << "NOVA transient heat / Backward Euler\n"
+              << "TOXAL transient heat / Backward Euler\n"
               << "Order: P2\n"
               << "DOFs: " << result.temperature.size() << '\n'
               << "Time: " << result.final_time << '\n'

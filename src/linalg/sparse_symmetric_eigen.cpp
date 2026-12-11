@@ -1,7 +1,7 @@
-#include "nova/linalg/sparse_symmetric_eigen.hpp"
+#include "toxal/linalg/sparse_symmetric_eigen.hpp"
 
-#include "nova/linalg/conjugate_gradient.hpp"
-#include "nova/linalg/symmetric_eigen.hpp"
+#include "toxal/linalg/conjugate_gradient.hpp"
+#include "toxal/linalg/symmetric_eigen.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -12,7 +12,7 @@
 #include <utility>
 #include <vector>
 
-namespace nova::linalg {
+namespace toxal::linalg {
 namespace {
 
 [[nodiscard]] double dot(
@@ -513,4 +513,4 @@ SparseSymmetricEigenResult solve_sparse_symmetric_generalized_eigen(
     return result;
 }
 
-} // namespace nova::linalg
+} // namespace toxal::linalg

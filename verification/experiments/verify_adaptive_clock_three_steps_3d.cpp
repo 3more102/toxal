@@ -1,4 +1,4 @@
-#include "nova/fem/adaptive_heat_3d.hpp"
+#include "toxal/fem/adaptive_heat_3d.hpp"
 #include "linux_process_peak.hpp"
 
 #include <algorithm>
@@ -26,7 +26,7 @@ struct Frame {
 }
 
 int main(int argc, char** argv) {
-    using namespace nova::fem;
+    using namespace toxal::fem;
     try {
         require(argc == 4, "usage: PROBE 32|64 cn|be ordinary|rounded");
         const std::string_view mesh(argv[1]), scheme(argv[2]), grid(argv[3]);

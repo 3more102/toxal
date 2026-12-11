@@ -1,10 +1,10 @@
 #include "p1_integration_3d.hpp"
 
-#include "nova/fem/diffusion_3d.hpp"
+#include "toxal/fem/diffusion_3d.hpp"
 
 #include <limits>
 
-namespace nova::fem::detail {
+namespace toxal::fem::detail {
 namespace {
 
 // K = D R D, with D_ii = sqrt(K_ii). Factor the unit-diagonal R so the
@@ -164,12 +164,12 @@ void add_conductivity_sample(P1Matrix3D& stiffness, const ConductivityField3D& m
     }
 }
 
-} // namespace nova::fem::detail
+} // namespace toxal::fem::detail
 
-namespace nova::fem {
+namespace toxal::fem {
 
 void validate_symmetric_tensor_3d(const SymmetricTensor3D& tensor) {
     detail::validate_symmetric_tensor_3d_impl(tensor);
 }
 
-} // namespace nova::fem
+} // namespace toxal::fem

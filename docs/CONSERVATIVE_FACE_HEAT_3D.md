@@ -29,7 +29,7 @@ The independent element target is the degree-two tetrahedral integral of
 the sum of the spatial source and any per-tetrahedron source density.
 Let H0_F be the raw P1 rate on an exterior Dirichlet face or the average of
 the opposite outgoing raw rates from both adjacent tetrahedra on an interior
-face. With positive face areas A_F, NOVA minimizes
+face. With positive face areas A_F, TOXAL minimizes
 
     sum over adjustable F of A_F * ((H_F - H0_F) / A_F)^2
   = sum over adjustable F of (H_F - H0_F)^2 / A_F
@@ -39,9 +39,9 @@ subject to the exact signed cell constraints
     sum over F on boundary(K) H(K,F) = integral_K Q dV.
 
 The discrete optimality equations are a weighted dual-cell graph Laplacian.
-They are assembled into NOVA's CSR matrix and solved by the existing CG
+They are assembled into TOXAL's CSR matrix and solved by the existing CG
 implementation. Pure-Neumann components have a one-dimensional multiplier
-nullspace: NOVA checks net source/flux compatibility, pins only one dual
+nullspace: TOXAL checks net source/flux compatibility, pins only one dual
 multiplier, and never introduces a fake physical face rate. This auxiliary
 pin is unrelated to a Dirichlet temperature boundary.
 

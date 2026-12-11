@@ -1,4 +1,4 @@
-#include "nova/nonlinear/newton_solver.hpp"
+#include "toxal/nonlinear/newton_solver.hpp"
 
 #include "../linalg/krylov_norm.hpp"
 
@@ -9,7 +9,7 @@
 #include <utility>
 #include <vector>
 
-namespace nova::nonlinear {
+namespace toxal::nonlinear {
 namespace {
 
 [[nodiscard]] bool all_finite(const std::span<const double> values) {
@@ -215,4 +215,4 @@ NewtonResult solve_newton(
     return result;
 }
 
-} // namespace nova::nonlinear
+} // namespace toxal::nonlinear

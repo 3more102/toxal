@@ -26,10 +26,10 @@ included in cumulative process peak RSS. CPU pinning reduces scheduler
 variation, not host contention.
 
 ```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DNOVA_BUILD_TESTS=ON
-cmake --build build --target nova_ic0_deferred_overflow
-ctest --test-dir build -R '^nova_ic0_deferred_overflow$' --output-on-failure
-taskset -c 8 build/nova_ic0_deferred_overflow profile
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DTOXAL_BUILD_TESTS=ON
+cmake --build build --target toxal_ic0_deferred_overflow
+ctest --test-dir build -R '^toxal_ic0_deferred_overflow$' --output-on-failure
+taskset -c 8 build/toxal_ic0_deferred_overflow profile
 ```
 
 ## Isolated end-to-end trial
@@ -45,11 +45,11 @@ cp src/linalg/ic0_apply_dispatch.{hpp,cpp} src/linalg/ic0_factor_kernel.hpp "$tr
 patch -d "$trial_dir" -p1 < verification/experiments/ic0-deferred-dispatch-profile.diff
 c++ -O3 -DNDEBUG -std=c++20 -fPIC -Iinclude -c "$trial_dir/ic0_apply_dispatch.cpp" \
   -o "$trial_dir/ic0_apply_dispatch.cpp.o"
-cp build/libnova_core.a "$trial_dir/libnova_core.a"
-ar r "$trial_dir/libnova_core.a" "$trial_dir/ic0_apply_dispatch.cpp.o"
+cp build/libtoxal_core.a "$trial_dir/libtoxal_core.a"
+ar r "$trial_dir/libtoxal_core.a" "$trial_dir/ic0_apply_dispatch.cpp.o"
 for variant in baseline trial; do
-  core=build/libnova_core.a
-  [ "$variant" != trial ] || core="$trial_dir/libnova_core.a"
+  core=build/libtoxal_core.a
+  [ "$variant" != trial ] || core="$trial_dir/libtoxal_core.a"
   c++ -O3 -DNDEBUG -std=c++20 -Iinclude \
     verification/experiments/verify_adaptive_space_time_tensor.cpp "$core" -pthread \
     -o "$trial_dir/run-$variant"

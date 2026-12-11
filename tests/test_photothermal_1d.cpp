@@ -1,4 +1,4 @@
-#include "nova/physics/photothermal_1d.hpp"
+#include "toxal/physics/photothermal_1d.hpp"
 #include <algorithm>
 #include <array>
 #include <complex>
@@ -14,7 +14,7 @@ void near(double actual, double expected, double tol = 1e-10) {
 }
 
 void end_to_end_helmholtz() {
-    using namespace nova::optics;
+    using namespace toxal::optics;
     constexpr std::size_t cells = 120;
     constexpr double length = 1.2e-6, conductivity = 0.5, irradiance = 2e7;
     constexpr double left = 300, right = 304;
@@ -71,7 +71,7 @@ void end_to_end_helmholtz() {
 }
 int main() {
     end_to_end_helmholtz();
-    using nova::optics::solve_photothermal_1d;
+    using toxal::optics::solve_photothermal_1d;
     const std::array<double, 3> x{0, 0.5, 1};
     const std::array<double, 2> k{2, 2}, a{0.25, 0.25}, zero{0, 0};
     const auto symmetric = solve_photothermal_1d(x, k, a, 80, 300, 300);
@@ -93,7 +93,7 @@ int main() {
     near(asymmetric.face_flux_W_m2[2], 15);
     near(asymmetric.temperature_K[1], 302.5);
     near(asymmetric.temperature_K[2], 300);
-    nova::optics::Helmholtz1DResult optical{};
+    toxal::optics::Helmholtz1DResult optical{};
     optical.cell_absorptance = {0.25, 0.25};
     const auto coupled = solve_photothermal_1d(x, k, optical, 80, 300, 300);
     near(coupled.temperature_K[1], 302.5);

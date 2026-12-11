@@ -35,9 +35,9 @@ was repeated in fresh pinned Linux Release processes under a
 No runtime or endurance claim. No solver behavior changed.
 
 ```sh
-cmake --build build --target nova_thermal_grouped_nonmonotone
-for n in 3 7 15; do build/nova_thermal_grouped_nonmonotone "$n" --offgrid; done
-ctest --test-dir build -R nova_thermal_grouped_nonmonotone --output-on-failure
+cmake --build build --target toxal_thermal_grouped_nonmonotone
+for n in 3 7 15; do build/toxal_thermal_grouped_nonmonotone "$n" --offgrid; done
+ctest --test-dir build -R toxal_thermal_grouped_nonmonotone --output-on-failure
 ```
 
 The n=3 case is in CTest. All 647 Linux Release unit tests and

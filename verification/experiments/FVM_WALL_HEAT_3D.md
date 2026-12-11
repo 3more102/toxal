@@ -37,7 +37,7 @@ Build using the Release core and run:
 
 ```sh
 c++ -std=c++20 -O3 -Iinclude verification/experiments/verify_fvm_wall_heat_3d.cpp \
-    build/libnova_core.a -o build/verify_fvm_wall_heat_3d
+    build/libtoxal_core.a -o build/verify_fvm_wall_heat_3d
 ./build/verify_fvm_wall_heat_3d 96
 ```
 
@@ -61,10 +61,10 @@ The built-in slab tutorial is separate from the analytic witness above. The
 binary can emit comma-separated output for a spreadsheet or plotting tool:
 
 ```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DNOVA_BUILD_EXAMPLES=ON
-cmake --build build --config Release --target nova_fvm_heat_pulses_3d
-./build/nova_fvm_heat_pulses_3d adaptive ledger > heat-ledger.csv
-./build/nova_fvm_heat_pulses_3d adaptive profile > final-temperature.csv
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DTOXAL_BUILD_EXAMPLES=ON
+cmake --build build --config Release --target toxal_fvm_heat_pulses_3d
+./build/toxal_fvm_heat_pulses_3d adaptive ledger > heat-ledger.csv
+./build/toxal_fvm_heat_pulses_3d adaptive profile > final-temperature.csv
 ```
 
 Use `fixed` instead for four one-second steps. The adaptive solver lands at

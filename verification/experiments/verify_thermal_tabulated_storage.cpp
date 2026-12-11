@@ -1,6 +1,6 @@
-#include "nova/fem/nonlinear_heat_step_3d.hpp"
-#include "nova/fem/tetrahedron_h1.hpp"
-#include "nova/model/tabulated_thermal_material_3d.hpp"
+#include "toxal/fem/nonlinear_heat_step_3d.hpp"
+#include "toxal/fem/tetrahedron_h1.hpp"
+#include "toxal/model/tabulated_thermal_material_3d.hpp"
 
 #include <algorithm>
 #include <array>
@@ -17,7 +17,7 @@
 #include <vector>
 
 namespace {
-using namespace nova::fem;
+using namespace toxal::fem;
 constexpr double t0=301.2, slope=3.1, heating=4., dt=.25, k=2.;
 constexpr double low=302., high=304.;
 constexpr double conductivity_slope=.2;
@@ -244,8 +244,8 @@ Measure run(std::size_t n,bool integrated,bool alternate=false,bool profile=fals
             append_row(temperature,capacity);
     }
     std::istringstream input(table.str());
-    const auto law=grouped ? nova::model::read_tabulated_thermal_material_3d_grouped(input)
-                           : nova::model::read_tabulated_thermal_material_3d(input);
+    const auto law=grouped ? toxal::model::read_tabulated_thermal_material_3d_grouped(input)
+                           : toxal::model::read_tabulated_thermal_material_3d(input);
     Measure worst;
     for (int i=0;i<2;++i) {
         NonlinearHeatStep3DOptions options;
@@ -401,7 +401,7 @@ int main(int argc,char** argv) try {
         require(p.ec==std::errc{} && p.ptr==arg.data()+arg.size() && n>=2 && n<=limit,
                 limit==46u ? "N must be in [2,46] for capacity modes" : "N must be in [2,24]");
     } else require(argc==1,
-        "Usage: nova_thermal_tabulated_storage [N [--profile|--oriented|--mixed-oriented|"
+        "Usage: toxal_thermal_tabulated_storage [N [--profile|--oriented|--mixed-oriented|"
         "--varying-tensor|--curved-tensor|--{hybrid,sampled,compare}-capacity|"
         "--dense-{hybrid,sampled,compare,grouped,compare-grouped}-capacity]]");
     std::cout<<std::setprecision(14);

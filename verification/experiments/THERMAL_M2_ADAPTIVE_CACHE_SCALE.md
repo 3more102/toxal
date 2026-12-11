@@ -12,10 +12,10 @@ and excludes building the external mesh. It is a scale test, not a soak.
 Run the Linux driver from a Release build:
 
 ```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DNOVA_BUILD_TESTS=ON
-cmake --build build --target nova_adaptive_space_time_tensor
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DTOXAL_BUILD_TESTS=ON
+cmake --build build --target toxal_adaptive_space_time_tensor
 bash verification/experiments/run_adaptive_cache_scale.sh \
-  ./build/nova_adaptive_space_time_tensor 8 fresh-results
+  ./build/toxal_adaptive_space_time_tensor 8 fresh-results
 ```
 
 Choose a CPU in the process affinity mask and a new output directory. The

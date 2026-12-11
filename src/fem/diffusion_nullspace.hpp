@@ -7,7 +7,7 @@
 #include <span>
 #include <vector>
 
-namespace nova::fem::detail {
+namespace toxal::fem::detail {
 
 // One constant null mode per connected, unanchored continuous scalar H1 space.
 class DiffusionNullspace {
@@ -37,4 +37,4 @@ private:
     std::vector<long double> basis_integrals_;
 };
 
-} // namespace nova::fem::detail
+} // namespace toxal::fem::detail

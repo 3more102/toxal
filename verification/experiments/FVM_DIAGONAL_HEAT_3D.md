@@ -18,12 +18,12 @@ and checks that temperature-error rejects never enter the accepted ledger.
 
 ## Reproduce the numerical and scale witness
 
-From the repository root after a Release build of nova_core:
+From the repository root after a Release build of toxal_core:
 
 ```sh
 c++ -std=c++20 -O3 -DNDEBUG -Iinclude \
     verification/experiments/verify_fvm_diagonal_heat_3d.cpp \
-    build/libnova_core.a -o verify-diagonal
+    build/libtoxal_core.a -o verify-diagonal
 for n in 8 16 32 96; do ./verify-diagonal "$n"; done
 ```
 

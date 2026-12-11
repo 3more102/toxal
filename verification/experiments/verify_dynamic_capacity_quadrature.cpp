@@ -1,4 +1,4 @@
-#include "nova/fem/adaptive_heat_3d.hpp"
+#include "toxal/fem/adaptive_heat_3d.hpp"
 #include "dynamic_capacity_quadrature_fixture.hpp"
 
 #include <bit>
@@ -52,7 +52,7 @@ double run(unsigned n, bool cubic, bool dynamic_k, bool adaptive) {
         o.absolute_tolerance=1e-8;
         o.relative_tolerance=0.;
         o.solver_options.relative_tolerance=1e-13;
-        o.solver_options.preconditioner=nova::linalg::PreconditionerType::IncompleteCholesky0;
+        o.solver_options.preconditioner=toxal::linalg::PreconditionerType::IncompleteCholesky0;
         o.on_step=[&](std::size_t i,double t,const auto& values) { if(i) check_field(i,t,values); };
         const auto r=solve_adaptive_heat_3d(p,o);
         require(r.final_time==1. && frames==4 && r.accepted_steps==frames && r.rejected_steps==0 &&
@@ -66,7 +66,7 @@ double run(unsigned n, bool cubic, bool dynamic_k, bool adaptive) {
         o.steps=4;
         o.retain_step_solutions=false;
         o.solver_options.relative_tolerance=1e-13;
-        o.solver_options.preconditioner=nova::linalg::PreconditionerType::IncompleteCholesky0;
+        o.solver_options.preconditioner=toxal::linalg::PreconditionerType::IncompleteCholesky0;
         o.on_accepted_step=[&](std::size_t i,const auto& values,const auto& row,const auto& cg) {
             require(cg.converged,"nonconverged fixed solve");
             check_field(i,row.time,values);

@@ -11,9 +11,9 @@ The other experiment modes remain capped at 24; invalid limits were checked.
 ## Reproduce on Linux
 
 ```sh
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DNOVA_BUILD_TESTS=ON -DNOVA_BUILD_EXAMPLES=ON
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DTOXAL_BUILD_TESTS=ON -DTOXAL_BUILD_EXAMPLES=ON
 cmake --build build
-python3 docs/verification/thermal-m2-hybrid-capacity-100k/run.py build/nova_thermal_tabulated_storage capacity-100k --cpu 8
+python3 docs/verification/thermal-m2-hybrid-capacity-100k/run.py build/toxal_thermal_tabulated_storage capacity-100k --cpu 8
 ```
 
 Select an allowed idle CPU and a nonexistent output directory. The runner uses

@@ -56,7 +56,7 @@ After a Release build (static library) from the repository root:
 ```sh
 g++ -std=c++20 -O3 -I include \
     docs/verification/thermal-m2-clipped-source/cut_source_probe.cpp \
-    build/libnova_core.a -o build/cut_source_probe
+    build/libtoxal_core.a -o build/cut_source_probe
 python3 docs/verification/thermal-m2-clipped-source/collect_linux.py \
     ./build/cut_source_probe 8 build/cut-source
 ```

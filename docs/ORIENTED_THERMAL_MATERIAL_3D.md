@@ -1,7 +1,7 @@
 # Thermal conductivity in oriented material axes
 
 The C++ SDK function
-`nova::model::orient_thermal_material_3d(material, axes)` wraps
+`toxal::model::orient_thermal_material_3d(material, axes)` wraps
 an existing nonlinear heat material into global Cartesian axes.
 
 **Convention:** columns of the 3×3 matrix R are the local material
@@ -30,7 +30,7 @@ non-affine, temperature-dependent tensor case.
 
 ## Nonaffine spatial convergence with a real table
 
-A separate target, `nova_thermal_oriented_nonaffine`, uses the real SI
+A separate target, `toxal_thermal_oriented_nonaffine`, uses the real SI
 table reader and production orientation callback together, with the
 stationary *quadratic* field T = 300 + x² on the unit cube. This isolates
 spatial error: the exact solution is stationary, though the solver

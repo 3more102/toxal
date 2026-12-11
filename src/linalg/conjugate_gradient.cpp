@@ -1,5 +1,5 @@
-#include "nova/linalg/conjugate_gradient.hpp"
-#include "nova/linalg/incomplete_cholesky.hpp"
+#include "toxal/linalg/conjugate_gradient.hpp"
+#include "toxal/linalg/incomplete_cholesky.hpp"
 #include "csr_workspace_access.hpp"
 #include "cg_preconditioner.hpp"
 #include "krylov_dot.hpp"
@@ -14,7 +14,7 @@
 #include <stdexcept>
 #include <utility>
 
-namespace nova::linalg {
+namespace toxal::linalg {
 
 namespace detail {
 
@@ -451,4 +451,4 @@ SolverResult detail::SharedMatrixCgCache::solve(
     return solve_conjugate_gradient_impl(*matrix, rhs, options, initial_guess, nullptr, &*factor_, timings);
 }
 
-} // namespace nova::linalg
+} // namespace toxal::linalg

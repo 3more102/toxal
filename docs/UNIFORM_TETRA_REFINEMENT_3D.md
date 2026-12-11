@@ -1,6 +1,6 @@
 # Uniform tetrahedral refinement (experimental)
 
-NOVA provides conforming global 1-to-8 refinement of straight-sided P1
+TOXAL provides conforming global 1-to-8 refinement of straight-sided P1
 tetrahedral meshes. This operation is independent of the steady and transient
 3D heat solvers; it produces new mesh geometry and transfer maps, but does not
 silently alter the PDE coefficients or boundary conditions.
@@ -8,17 +8,17 @@ silently alter the PDE coefficients or boundary conditions.
 ## C++20 usage
 
 ```cpp
-#include "nova/fem/mesh_refinement_3d.hpp"
+#include "toxal/fem/mesh_refinement_3d.hpp"
 
-auto box = nova::fem::make_box_mesh_3d(
+auto box = toxal::fem::make_box_mesh_3d(
     0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1, 1, 1
 );
-auto refined = nova::fem::refine_tetrahedra_uniformly_3d(
+auto refined = toxal::fem::refine_tetrahedra_uniformly_3d(
     box.mesh, box.boundary_faces
 );
 std::vector<double> temperatures(box.mesh.nodes.size(), 300.0);
 auto refined_temperatures =
-    nova::fem::prolongate_p1_uniform_3d(refined, temperatures);
+    toxal::fem::prolongate_p1_uniform_3d(refined, temperatures);
 ```
 
 Each unique coarse edge gets **one shared midpoint**, so neighboring

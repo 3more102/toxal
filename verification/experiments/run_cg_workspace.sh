@@ -12,7 +12,7 @@ cd "$3"
 for variant in parent candidate; do
     root=${!variant}
     "${CXX:-c++}" -std=c++20 -O3 -DNDEBUG -I"$root/include" \
-        "$here/verify_cg_workspace.cpp" "$root/build/libnova_core.a" -o "cg.$variant"
+        "$here/verify_cg_workspace.cpp" "$root/build/libtoxal_core.a" -o "cg.$variant"
     "./cg.$variant" 256 "${TOXAL_CG_REPEATS:-8}" "$variant.trace" >"$variant.csv"
 done
 cmp parent.trace candidate.trace

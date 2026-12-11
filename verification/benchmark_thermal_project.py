@@ -20,12 +20,12 @@ def main():
         parser.error("Peak RSS in this benchmark uses Linux wait4 KiB units.")
     fixture = args.fixture.read_text(encoding="ascii")
     if "structured_tet 8 3 2" not in fixture:
-        parser.error("Expected the distributed convecting_wall.nova reference fixture.")
+        parser.error("Expected the distributed convecting_wall.toxal reference fixture.")
     csvout = csv.writer(sys.stdout, lineterminator="\n")
     csvout.writerow(("divisions", "nodes", "tetrahedra", "wall_s", "peak_rss_KiB",
                      "cg_iterations", "cg_residual", "cold_error_K", "convection_error_W", "balance_W"))
     with tempfile.TemporaryDirectory() as directory:
-        project = Path(directory) / "wall.nova"
+        project = Path(directory) / "wall.toxal"
         for n in args.sizes:
             project.write_text(fixture.replace("structured_tet 8 3 2", f"structured_tet {n} {n} {n}"),
                                encoding="ascii")

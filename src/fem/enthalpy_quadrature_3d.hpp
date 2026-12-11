@@ -3,7 +3,7 @@
 #include <array>
 #include <cstddef>
 
-namespace nova::fem::detail {
+namespace toxal::fem::detail {
 
 struct EnthalpyQuadraturePoint3D {
     std::array<long double,4> basis;
@@ -43,4 +43,4 @@ inline constexpr auto enthalpy_audit_gauss8_3d = make_enthalpy_quadrature_3d(
                .18134189168918099148L,.15685332293894364367L,
                .11119051722668723527L,.050614268145188129576L});
 
-} // namespace nova::fem::detail
+} // namespace toxal::fem::detail

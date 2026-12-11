@@ -20,10 +20,10 @@ second macro step. Absolute temperatures remain positive. The integral of
 
 ~~~
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build --target nova_core
+cmake --build build --target toxal_core
 c++ -DNDEBUG -O3 -std=c++20 -Iinclude \
   verification/experiments/verify_adaptive_signed_dynamic_storage_3d.cpp \
-  build/libnova_core.a -o signed-storage-clock
+  build/libtoxal_core.a -o signed-storage-clock
 for n in 32 48; do
   for clock in ordinary rounded; do
     (ulimit -v 1048576; taskset -c 8 ./signed-storage-clock "$n" "$clock") > "$n-$clock.csv"

@@ -1,4 +1,4 @@
-#include "nova/linalg/symmetric_eigen.hpp"
+#include "toxal/linalg/symmetric_eigen.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -7,7 +7,7 @@
 #include <stdexcept>
 #include <utility>
 
-namespace nova::linalg {
+namespace toxal::linalg {
 namespace {
 struct Dense {
     std::size_t n;
@@ -207,4 +207,4 @@ SymmetricEigenResult solve_symmetric_generalized_eigen(
     return result;
 }
 
-} // namespace nova::linalg
+} // namespace toxal::linalg

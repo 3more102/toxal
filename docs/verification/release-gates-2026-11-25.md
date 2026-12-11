@@ -1,6 +1,6 @@
-# NOVA 1.0 release-gate inventory, 25 November 2026
+# TOXAL 1.0 release-gate inventory, 25 November 2026
 
-**Commercial release decision: blocked.** CMake declares version 0.8.0. The audited main commit is [ed41d9a](https://github.com/3more102/nova-multiphysics/commit/ed41d9afa6794fe8c7cf0a714a00bed55bc8a4e4). Results described for PR #252 belong to its integration branch until it merges. The release gate for each row below remains incomplete. A specific benchmark can pass while qualification for a subsystem remains open.
+**Commercial release decision: blocked.** CMake declares version 0.8.0. The audited main commit is [ed41d9a](https://github.com/3more102/toxal-multiphysics/commit/ed41d9afa6794fe8c7cf0a714a00bed55bc8a4e4). Results described for PR #252 belong to its integration branch until it merges. The release gate for each row below remains incomplete. A specific benchmark can pass while qualification for a subsystem remains open.
 
 ## Backlog and build evidence
 
@@ -11,11 +11,11 @@ The opening snapshot had 262 remote branch heads, 74 open pull requests and zero
 | Clean | 252, 249, 248, 242, 239, 238, 237, 234, 233, 223, 221, 211, 209, 208, 206, 205, 200, 198, 176, 173, 169, 168, 167, 166, 165, 163, 162, 160, 158, 156 |
 | Conflicts | 241, 240, 236, 235, 232, 229, 228, 227, 226, 224, 222, 220, 219, 218, 217, 216, 215, 214, 213, 210, 207, 204, 203, 201, 199, 192, 190, 188, 187, 171, 164, 161, 159, 155, 131, 17, 14, 13, 12, 10, 9, 7, 6, 5 |
 
-- [PR #252](https://github.com/3more102/nova-multiphysics/pull/252) now incorporates the two-generation mesh transfers, boundary winding and material-volume checks from [#163](https://github.com/3more102/nova-multiphysics/pull/163). Its installed SDK smoke test exercises the bounded-driver use case from [#160](https://github.com/3more102/nova-multiphysics/pull/160). The latter proposes a different public history type and needs an API decision before closure.
-- [Issue #253](https://github.com/3more102/nova-multiphysics/issues/253) records premature refinement of an already-accepted mesh. Its regression failed on the original #252 head. The correction and the regression are in the same PR.
-- [PR #249](https://github.com/3more102/nova-multiphysics/pull/249) changes the project schema, editor and runner for anisotropy. It is a separate file-format and product compatibility decision from the solver change.
+- [PR #252](https://github.com/3more102/toxal-multiphysics/pull/252) now incorporates the two-generation mesh transfers, boundary winding and material-volume checks from [#163](https://github.com/3more102/toxal-multiphysics/pull/163). Its installed SDK smoke test exercises the bounded-driver use case from [#160](https://github.com/3more102/toxal-multiphysics/pull/160). The latter proposes a different public history type and needs an API decision before closure.
+- [Issue #253](https://github.com/3more102/toxal-multiphysics/issues/253) records premature refinement of an already-accepted mesh. Its regression failed on the original #252 head. The correction and the regression are in the same PR.
+- [PR #249](https://github.com/3more102/toxal-multiphysics/pull/249) changes the project schema, editor and runner for anisotropy. It is a separate file-format and product compatibility decision from the solver change.
 - Overlapping candidates include zero-permittivity tests (#237/#238), oblique multilayers (#192/#216/#222), slab modes (#198/#215), rings (#213/#214/#217/#219) and dispersive materials (#199/#200/#201/#206). Preserve distinct physical cases, interfaces and tests when reconciling these branches.
-- The baseline [main CI run](https://github.com/3more102/nova-multiphysics/actions/runs/45470001906) passed. Subsequent branch results are available in [PR checks](https://github.com/3more102/nova-multiphysics/pull/252/checks). No line/branch coverage measurement was established in this checkpoint.
+- The baseline [main CI run](https://github.com/3more102/toxal-multiphysics/actions/runs/45470001906) passed. Subsequent branch results are available in [PR checks](https://github.com/3more102/toxal-multiphysics/pull/252/checks). No line/branch coverage measurement was established in this checkpoint.
 
 Reproduce triage with `git fetch --prune origin` in a disposable clone, GitHub's paginated open PR list, and `git merge-tree --write-tree <base-sha> <pr-head-sha>` for each pair. The check identified integration conflicts without modifying any development branch.
 
@@ -70,7 +70,7 @@ ctest --test-dir build --output-on-failure
 cmake -S tests/package_consumer -B consumer -DCMAKE_PREFIX_PATH="$PWD/sdk"
 cmake --build consumer
 ctest --test-dir consumer --output-on-failure
-build/nova_adaptive_diffusion_3d
-python verification/verify_thermal_project.py cube sdk/bin/nova-run sdk/share/nova/projects/internally_heated_cube.nova --scipy
-python verification/benchmark_thermal_project.py sdk/bin/nova-run sdk/share/nova/projects/convecting_wall.nova 8 16 32
+build/toxal_adaptive_diffusion_3d
+python verification/verify_thermal_project.py cube sdk/bin/toxal-run sdk/share/toxal/projects/internally_heated_cube.toxal --scipy
+python verification/benchmark_thermal_project.py sdk/bin/toxal-run sdk/share/toxal/projects/convecting_wall.toxal 8 16 32
 ~~~

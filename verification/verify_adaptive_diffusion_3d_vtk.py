@@ -15,7 +15,7 @@ def read_vtk(path: pathlib.Path):
     lines = path.read_text(encoding="utf-8").splitlines()
     if lines[:4] != [
         "# vtk DataFile Version 3.0",
-        "NOVA P1 tetrahedral scalar result",
+        "TOXAL P1 tetrahedral scalar result",
         "ASCII",
         "DATASET UNSTRUCTURED_GRID",
     ]:
@@ -96,7 +96,7 @@ def read_vtk(path: pathlib.Path):
 def main():
     if len(sys.argv) != 2:
         raise SystemExit("Usage: verify_adaptive_diffusion_3d_vtk.py executable")
-    with tempfile.TemporaryDirectory(prefix="nova_adaptive3d_") as temp:
+    with tempfile.TemporaryDirectory(prefix="toxal_adaptive3d_") as temp:
         directory = pathlib.Path(temp)
         coarse = directory / "coarse.vtk"
         refined = directory / "refined.vtk"
@@ -104,7 +104,7 @@ def main():
             [sys.argv[1], "--vtk", str(coarse), str(refined)],
             capture_output=True, text=True, check=True, timeout=120,
         )
-        if "NOVA adaptive 3D diffusion demonstration" not in process.stdout:
+        if "TOXAL adaptive 3D diffusion demonstration" not in process.stdout:
             raise AssertionError("Missing expected example diagnostics")
         n0, k0 = read_vtk(coarse)
         n1, k1 = read_vtk(refined)

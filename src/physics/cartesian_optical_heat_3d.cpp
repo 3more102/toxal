@@ -1,10 +1,10 @@
-#include "nova/physics/cartesian_optical_heat_3d.hpp"
+#include "toxal/physics/cartesian_optical_heat_3d.hpp"
 #include "planar_optical_power_gate.hpp"
 
 #include <cmath>
 #include <stdexcept>
 
-namespace nova::physics {
+namespace toxal::physics {
 
 CartesianOpticalHeat3D project_cartesian_optical_heat_3d(
     const fvm::CartesianCellFaces3D& target_faces,
@@ -48,4 +48,4 @@ CartesianOpticalHeat3D project_cartesian_optical_heat_3d(
     return out;
 }
 
-} // namespace nova::physics
+} // namespace toxal::physics

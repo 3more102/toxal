@@ -1,0 +1,5 @@
+@PACKAGE_INIT@
+
+include("${CMAKE_CURRENT_LIST_DIR}/TOXALTargets.cmake")
+set(TOXAL_PROJECT_EXAMPLE_DIR "@PACKAGE_CMAKE_INSTALL_DATADIR@/toxal/projects")
+check_required_components(TOXAL)

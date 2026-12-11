@@ -23,7 +23,7 @@ void operator delete(void* p) noexcept { std::free(p); }
 void operator delete(void* p, std::size_t) noexcept { std::free(p); }
 
 int main() {
-    using namespace nova::linalg;
+    using namespace toxal::linalg;
     try {
         constexpr std::size_t n=1310720;
         constexpr double tolerance=0.25;

@@ -37,7 +37,7 @@ The resumed field suffix hash was
 `d445eb05c9431216c8227f64c2cfaa1672f944effdf502b9291e98be456e9958`.
 Those large raw files are not present in the recovered checkout or
 included in the backup. To regenerate them, compile the witness with
-`-DNOVA_WITNESS_CHECKPOINT_V2`, run
+`-DTOXAL_WITNESS_CHECKPOINT_V2`, run
 `100000000 moving stretch out.trace 2 --save-v2 state.chk out.ledger 1`,
 then run
 `100000000 moving stretch resume.trace 1 --resume-v2 state.chk resume.ledger`.

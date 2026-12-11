@@ -1,4 +1,4 @@
-#include "nova/physics/cartesian_optical_heat_3d.hpp"
+#include "toxal/physics/cartesian_optical_heat_3d.hpp"
 
 #include <algorithm>
 #include <array>
@@ -10,7 +10,7 @@
 #include <vector>
 
 int main(int argc, char** argv) {
-    using namespace nova;
+    using namespace toxal;
     const bool scale=argc==2 && std::string_view(argv[1])=="--scale";
     if (argc>2 || (argc==2 && !scale)) return 2;
     constexpr double depth=0x1p-20;

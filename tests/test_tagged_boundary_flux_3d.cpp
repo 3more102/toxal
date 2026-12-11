@@ -1,6 +1,6 @@
 #include "test_framework.hpp"
 
-#include "nova/fem/tagged_boundary_flux_3d.hpp"
+#include "toxal/fem/tagged_boundary_flux_3d.hpp"
 
 #include <algorithm>
 #include <array>
@@ -11,7 +11,7 @@
 #include <vector>
 
 namespace {
-using namespace nova::fem;
+using namespace toxal::fem;
 
 ScalarDiffusion3DProblem unit_problem() {
     ScalarDiffusion3DProblem problem;
@@ -36,7 +36,7 @@ int classify(const TetrahedralMesh3D& mesh, const BoundaryFace3D& face) {
 const TaggedBoundaryFlux3D& group(const std::vector<TaggedBoundaryFlux3D>& rows, int tag) {
     const auto found = std::find_if(rows.begin(), rows.end(),
                                     [tag](const auto& r) { return r.physical_tag == tag; });
-    NOVA_REQUIRE(found != rows.end());
+    TOXAL_REQUIRE(found != rows.end());
     return *found;
 }
 
@@ -52,7 +52,7 @@ bool rejects(F&& operation) {
 
 } // namespace
 
-NOVA_TEST(tagged_boundary_flux_reports_signed_analytic_heat_rates) {
+TOXAL_TEST(tagged_boundary_flux_reports_signed_analytic_heat_rates) {
     auto problem = unit_problem();
     const auto faces = extract_boundary_faces_3d(problem.mesh);
     std::vector<int> tags;
@@ -63,20 +63,20 @@ NOVA_TEST(tagged_boundary_flux_reports_signed_analytic_heat_rates) {
         problem.mesh, faces, tags, field
     );
 
-    NOVA_REQUIRE(result.size() == 3);
-    NOVA_REQUIRE(result[0].physical_tag == 0);
-    NOVA_REQUIRE(group(result, 0).face_count == 2);
-    NOVA_REQUIRE_NEAR(group(result, 0).area, 1.0, 1e-14);
-    NOVA_REQUIRE_NEAR(group(result, 0).outward_heat_rate, 0.0, 1e-14);
-    NOVA_REQUIRE(group(result, 101).face_count == 1);
-    NOVA_REQUIRE_NEAR(group(result, 101).area, 0.5, 1e-14);
-    NOVA_REQUIRE_NEAR(group(result, 101).outward_heat_rate, 1.0, 1e-14);
-    NOVA_REQUIRE(group(result, 102).face_count == 1);
-    NOVA_REQUIRE_NEAR(group(result, 102).area, std::sqrt(3.0) / 2, 1e-14);
-    NOVA_REQUIRE_NEAR(group(result, 102).outward_heat_rate, -1.0, 1e-14);
+    TOXAL_REQUIRE(result.size() == 3);
+    TOXAL_REQUIRE(result[0].physical_tag == 0);
+    TOXAL_REQUIRE(group(result, 0).face_count == 2);
+    TOXAL_REQUIRE_NEAR(group(result, 0).area, 1.0, 1e-14);
+    TOXAL_REQUIRE_NEAR(group(result, 0).outward_heat_rate, 0.0, 1e-14);
+    TOXAL_REQUIRE(group(result, 101).face_count == 1);
+    TOXAL_REQUIRE_NEAR(group(result, 101).area, 0.5, 1e-14);
+    TOXAL_REQUIRE_NEAR(group(result, 101).outward_heat_rate, 1.0, 1e-14);
+    TOXAL_REQUIRE(group(result, 102).face_count == 1);
+    TOXAL_REQUIRE_NEAR(group(result, 102).area, std::sqrt(3.0) / 2, 1e-14);
+    TOXAL_REQUIRE_NEAR(group(result, 102).outward_heat_rate, -1.0, 1e-14);
 }
 
-NOVA_TEST(tagged_boundary_flux_ignores_boundary_winding_and_cell_orientation) {
+TOXAL_TEST(tagged_boundary_flux_ignores_boundary_winding_and_cell_orientation) {
     auto problem = unit_problem();
     auto faces = extract_boundary_faces_3d(problem.mesh);
     std::vector<int> tags;
@@ -91,11 +91,11 @@ NOVA_TEST(tagged_boundary_flux_ignores_boundary_winding_and_cell_orientation) {
     const auto rows = evaluate_tagged_boundary_flux_3d(
         problem.mesh, faces, tags, fields
     );
-    NOVA_REQUIRE_NEAR(group(rows, 101).outward_heat_rate, 1.0, 1e-14);
-    NOVA_REQUIRE_NEAR(group(rows, 102).outward_heat_rate, -1.0, 1e-14);
+    TOXAL_REQUIRE_NEAR(group(rows, 101).outward_heat_rate, 1.0, 1e-14);
+    TOXAL_REQUIRE_NEAR(group(rows, 102).outward_heat_rate, -1.0, 1e-14);
 }
 
-NOVA_TEST(tagged_boundary_flux_rejects_duplicate_missing_interior_and_invalid_data) {
+TOXAL_TEST(tagged_boundary_flux_rejects_duplicate_missing_interior_and_invalid_data) {
     auto problem = unit_problem();
     const auto faces = extract_boundary_faces_3d(problem.mesh);
     const auto fields = evaluate_p1_tetrahedral_flux_3d(
@@ -105,31 +105,31 @@ NOVA_TEST(tagged_boundary_flux_rejects_duplicate_missing_interior_and_invalid_da
         return evaluate_tagged_boundary_flux_3d(
             problem.mesh, faces, std::array{0, 0, 0, 0}, fields);
     };
-    NOVA_REQUIRE(valid().size() == 1);
-    NOVA_REQUIRE(rejects([&] {
+    TOXAL_REQUIRE(valid().size() == 1);
+    TOXAL_REQUIRE(rejects([&] {
         (void)evaluate_tagged_boundary_flux_3d(
             problem.mesh, faces, std::array{0, 0, 0}, fields);
     }));
-    NOVA_REQUIRE(rejects([&] {
+    TOXAL_REQUIRE(rejects([&] {
         (void)evaluate_tagged_boundary_flux_3d(
             problem.mesh, std::array{faces[0], faces[0]}, std::array{7, 7}, fields);
     }));
-    NOVA_REQUIRE(rejects([&] {
+    TOXAL_REQUIRE(rejects([&] {
         (void)evaluate_tagged_boundary_flux_3d(
             problem.mesh, std::array<BoundaryFace3D, 1>{faces[0]}, std::array{-1}, fields);
     }));
-    NOVA_REQUIRE(rejects([&] {
+    TOXAL_REQUIRE(rejects([&] {
         (void)evaluate_tagged_boundary_flux_3d(
             problem.mesh, std::array<BoundaryFace3D, 1>{BoundaryFace3D{0,1,99}}, std::array{1}, fields);
     }));
-    NOVA_REQUIRE(rejects([&] {
+    TOXAL_REQUIRE(rejects([&] {
         (void)evaluate_tagged_boundary_flux_3d(
             problem.mesh, faces, std::array{0,0,0,0},
             std::array<P1TetrahedralFlux3D, 0>{});
     }));
     auto nan_field = fields;
     nan_field[0].flux.y = std::numeric_limits<double>::quiet_NaN();
-    NOVA_REQUIRE(rejects([&] {
+    TOXAL_REQUIRE(rejects([&] {
         (void)evaluate_tagged_boundary_flux_3d(
             problem.mesh, faces, std::array{0,0,0,0}, nan_field);
     }));
@@ -142,7 +142,7 @@ NOVA_TEST(tagged_boundary_flux_rejects_duplicate_missing_interior_and_invalid_da
         P1TetrahedralFlux3D{Point3D{}, Point3D{-2,0,0}},
         P1TetrahedralFlux3D{Point3D{}, Point3D{-2,0,0}}
     };
-    NOVA_REQUIRE(rejects([&] {
+    TOXAL_REQUIRE(rejects([&] {
         (void)evaluate_tagged_boundary_flux_3d(
             problem.mesh, std::array<BoundaryFace3D, 1>{BoundaryFace3D{0,1,2}}, std::array{9}, two_fields);
     }));

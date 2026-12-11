@@ -33,10 +33,10 @@ scientific CSVs. Results establish numerical behavior in this uniform
 field case, not a new speed or endurance claim.
 
 ```sh
-cmake --build build --target nova_thermal_grouped_nonmonotone
-build/nova_thermal_grouped_nonmonotone 3
-build/nova_thermal_grouped_nonmonotone 8
-ctest --test-dir build -R nova_thermal_grouped_nonmonotone --output-on-failure
+cmake --build build --target toxal_thermal_grouped_nonmonotone
+build/toxal_thermal_grouped_nonmonotone 3
+build/toxal_thermal_grouped_nonmonotone 8
+ctest --test-dir build -R toxal_thermal_grouped_nonmonotone --output-on-failure
 ```
 
 The standard test uses 162 tetrahedra. Linux Release regression: 647

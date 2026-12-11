@@ -18,7 +18,7 @@
 #include <utility>
 #include <vector>
 
-namespace nova::io {
+namespace toxal::io {
 namespace {
 
 using FaceKey = std::array<std::size_t, 3>;
@@ -310,4 +310,4 @@ GmshTetrahedralMesh3D detail::read_gmsh22_after_format_line(
     return result;
 }
 
-} // namespace nova::io
+} // namespace toxal::io

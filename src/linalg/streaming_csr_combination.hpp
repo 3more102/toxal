@@ -3,7 +3,7 @@
 #include "csr_combination_walker.hpp"
 #include "csr_row_dot.hpp"
 
-namespace nova::linalg::detail {
+namespace toxal::linalg::detail {
 
 inline void validate_streamed_csr_combination(
     const CsrMatrix& a, double sa, const CsrMatrix& b, double sb
@@ -73,4 +73,4 @@ inline void validate_streamed_csr_nested_sum(
     return result;
 }
 
-} // namespace nova::linalg::detail
+} // namespace toxal::linalg::detail

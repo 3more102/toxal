@@ -6,7 +6,7 @@
 #include <stdexcept>
 #include <utility>
 
-namespace nova::linalg::detail {
+namespace toxal::linalg::detail {
 
 // A canonical input already has sorted, unique, finite, nonzero entries.
 // Filtering rows/columns therefore needs no triplet staging or reduction.
@@ -164,4 +164,4 @@ public:
     }
 };
 
-} // namespace nova::linalg::detail
+} // namespace toxal::linalg::detail

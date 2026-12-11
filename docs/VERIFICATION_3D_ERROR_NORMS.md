@@ -1,7 +1,7 @@
 # 3D P1 tetrahedral error-norm verification
 
-NOVA provides `compute_error_norms_3d` in
-`nova/fem/error_norms_3d.hpp`. It integrates the nodal P1 FEM field
+TOXAL provides `compute_error_norms_3d` in
+`toxal/fem/error_norms_3d.hpp`. It integrates the nodal P1 FEM field
 against user-supplied exact scalar and Cartesian-gradient callbacks.
 
 The reported norms are

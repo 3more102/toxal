@@ -1,10 +1,10 @@
-#include "nova/fem/diffusion_3d.hpp"
-#include "nova/fem/energy_balance_3d.hpp"
-#include "nova/fem/interior_flux_jumps_3d.hpp"
-#include "nova/fem/p1_flux_3d.hpp"
-#include "nova/fem/tagged_boundary_flux_3d.hpp"
-#include "nova/io/gmsh_tetrahedral.hpp"
-#include "nova/io/vtk_legacy_3d.hpp"
+#include "toxal/fem/diffusion_3d.hpp"
+#include "toxal/fem/energy_balance_3d.hpp"
+#include "toxal/fem/interior_flux_jumps_3d.hpp"
+#include "toxal/fem/p1_flux_3d.hpp"
+#include "toxal/fem/tagged_boundary_flux_3d.hpp"
+#include "toxal/io/gmsh_tetrahedral.hpp"
+#include "toxal/io/vtk_legacy_3d.hpp"
 
 #include <algorithm>
 #include <charconv>
@@ -26,18 +26,18 @@
 namespace {
 
 namespace fs = std::filesystem;
-using namespace nova::fem;
+using namespace toxal::fem;
 
 constexpr const char* usage =
-    "Usage: nova_gmsh_diffusion_3d mesh.msh <dirichlet-tag-or-name>\n"
-    "   or: nova_gmsh_diffusion_3d mesh.msh --material volume-tag-or-name k ...\n"
+    "Usage: toxal_gmsh_diffusion_3d mesh.msh <dirichlet-tag-or-name>\n"
+    "   or: toxal_gmsh_diffusion_3d mesh.msh --material volume-tag-or-name k ...\n"
     "       [--temperature face-tag-or-name T] [--flux face-tag-or-name q_out]\n"
     "       [--material-tensor volume-tag-or-name xx yy zz xy xz yz]\n"
     "       [--convection face-tag-or-name h T_ambient] [--source Q]\n"
     "       [--heat-source volume-tag-or-name Q] ... [--vtk result.vtk]\n"
     "       [--flux-report] [--balance-report] [--jump-report] [--quality-report]\n"
     "       [--min-mean-ratio q] [--phase-timings]\n"
-    "   or: nova_gmsh_diffusion_3d mesh.msh --check-mesh [--min-mean-ratio q]";
+    "   or: toxal_gmsh_diffusion_3d mesh.msh --check-mesh [--min-mean-ratio q]";
 
 template<class T>
 T number(std::string_view token) {
@@ -51,7 +51,7 @@ T number(std::string_view token) {
 }
 
 int physical_tag(std::string_view token, int dimension,
-                 const nova::io::GmshTetrahedralMesh3D& mesh) {
+                 const toxal::io::GmshTetrahedralMesh3D& mesh) {
     int numeric{};
     const auto parsed = std::from_chars(token.data(), token.data() + token.size(), numeric);
     if (parsed.ec == std::errc{} && parsed.ptr == token.data() + token.size()) {
@@ -93,7 +93,7 @@ struct Settings {
 };
 
 Settings read_settings(int argc, char** argv,
-                       const nova::io::GmshTetrahedralMesh3D& mesh) {
+                       const toxal::io::GmshTetrahedralMesh3D& mesh) {
     if (argc < 3) throw std::invalid_argument(usage);
     Settings settings;
     if (argc == 3 && !std::string_view(argv[2]).starts_with("--")) {
@@ -209,7 +209,7 @@ void check_selected_tags(const std::map<int, Value>& selected, const std::vector
     }
 }
 
-ScalarDiffusion3DProblem bind_problem(nova::io::GmshTetrahedralMesh3D& imported,
+ScalarDiffusion3DProblem bind_problem(toxal::io::GmshTetrahedralMesh3D& imported,
                                       const Settings& settings) {
     ScalarDiffusion3DProblem problem;
     problem.mesh = std::move(imported.mesh);
@@ -299,7 +299,7 @@ void export_result(const fs::path& target, const ScalarDiffusion3DProblem& probl
     } cleanup{frame, temporary};
     std::ofstream output(frame);
     if (!output) throw std::runtime_error("Cannot open VTK output: " + frame.string());
-    nova::io::write_legacy_vtk_conduction_3d(
+    toxal::io::write_legacy_vtk_conduction_3d(
         output, problem.mesh, temperature, tags, fields, effective_generation);
     output.close();
     if (!output) throw std::runtime_error("Could not finish writing VTK output.");
@@ -315,7 +315,7 @@ int main(int argc, char** argv) {
         const auto phase_start = Clock::now();
         std::ifstream input(argv[1]);
         if (!input) throw std::runtime_error("Cannot open Gmsh input: " + std::string(argv[1]));
-        auto imported = nova::io::read_gmsh_tetrahedra(input);
+        auto imported = toxal::io::read_gmsh_tetrahedra(input);
         const auto mesh_ready = Clock::now();
         const auto settings = read_settings(argc, argv, imported);
         if (settings.vtk && fs::exists(*settings.vtk) && fs::equivalent(*settings.vtk, argv[1])) {
@@ -330,7 +330,7 @@ int main(int argc, char** argv) {
             const std::size_t worst_index =
                 static_cast<std::size_t>(worst - quality.elements.begin());
             std::cout << std::setprecision(17)
-                      << "NOVA Gmsh tetrahedral mesh quality\n"
+                      << "TOXAL Gmsh tetrahedral mesh quality\n"
                       << "Mesh nodes: " << imported.mesh.nodes.size() << '\n'
                       << "Mesh tetrahedra: " << quality.elements.size() << '\n'
                       << "Total tetrahedral volume [m^3]: " << quality.total_volume << '\n'
@@ -350,8 +350,8 @@ int main(int argc, char** argv) {
         if (settings.check_mesh_only) return 0;
         auto problem = bind_problem(imported, settings);
 
-        nova::linalg::SolverOptions options;
-        options.preconditioner = nova::linalg::PreconditionerType::Jacobi;
+        toxal::linalg::SolverOptions options;
+        options.preconditioner = toxal::linalg::PreconditionerType::Jacobi;
         options.relative_tolerance = settings.unit_example ? 1e-11 : 1e-12;
         if (!settings.unit_example) options.absolute_tolerance = 0.0;
         const auto solve_start = Clock::now();
@@ -409,7 +409,7 @@ int main(int argc, char** argv) {
         }
         const auto [lo, hi] = std::minmax_element(result.values.begin(), result.values.end());
         std::cout << std::setprecision(17)
-                  << "NOVA imported Gmsh P1 tetrahedral diffusion\n"
+                  << "TOXAL imported Gmsh P1 tetrahedral diffusion\n"
                   << "Nodes: " << problem.mesh.nodes.size() << '\n'
                   << "Tetrahedra: " << problem.mesh.elements.size() << '\n'
                   << "Dirichlet faces: " << problem.dirichlet_faces.size() << '\n'

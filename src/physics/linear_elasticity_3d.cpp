@@ -1,6 +1,6 @@
-#include "nova/physics/linear_elasticity_3d.hpp"
+#include "toxal/physics/linear_elasticity_3d.hpp"
 
-#include "nova/fem/tetrahedron_h1.hpp"
+#include "toxal/fem/tetrahedron_h1.hpp"
 #include "../linalg/streaming_csr_builder.hpp"
 
 #include <algorithm>
@@ -14,7 +14,7 @@
 #include <utility>
 #include <vector>
 
-namespace nova::physics {
+namespace toxal::physics {
 namespace {
 
 struct LameParameters {
@@ -481,4 +481,4 @@ LinearElasticity3DResult solve_linear_elasticity_3d(
     return result;
 }
 
-} // namespace nova::physics
+} // namespace toxal::physics

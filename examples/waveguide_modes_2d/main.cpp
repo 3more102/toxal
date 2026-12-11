@@ -1,5 +1,5 @@
-#include "nova/fem/mesh2d.hpp"
-#include "nova/physics/waveguide_modes_2d.hpp"
+#include "toxal/fem/mesh2d.hpp"
+#include "toxal/physics/waveguide_modes_2d.hpp"
 
 #include <cmath>
 #include <iomanip>
@@ -15,10 +15,10 @@ int main() {
     constexpr double core_half_width = 1.20e-6;
     constexpr double domain_half_height = 6.0e-6;
 
-    auto rectangle = nova::fem::make_rectangle_mesh_2d(
+    auto rectangle = toxal::fem::make_rectangle_mesh_2d(
         -2.0e-6, 2.0e-6, -domain_half_height, domain_half_height, 2U, 40U);
 
-    nova::physics::WaveguideModeProblem2D problem;
+    toxal::physics::WaveguideModeProblem2D problem;
     problem.mesh = std::move(rectangle.mesh);
     problem.vacuum_wavelength_m = wavelength;
     problem.cladding_index = cladding_index;
@@ -39,21 +39,21 @@ int main() {
         problem.materials.push_back({index * index, 1.0});
     }
 
-    std::cout << "NOVA 2D scalar waveguide eigenmode reference\n"
+    std::cout << "TOXAL 2D scalar waveguide eigenmode reference\n"
               << "P1 triangles=" << problem.mesh.elements.size()
               << " vertices=" << problem.mesh.nodes.size() << '\n'
               << std::setprecision(12);
 
-    nova::linalg::SparseSymmetricEigenOptions eigen_options;
+    toxal::linalg::SparseSymmetricEigenOptions eigen_options;
     eigen_options.max_subspace = 128U;
     bool successful = true;
     for (const auto polarization : {
-             nova::physics::WaveguidePolarization2D::TE_Ez,
-             nova::physics::WaveguidePolarization2D::TM_Hz}) {
+             toxal::physics::WaveguidePolarization2D::TE_Ez,
+             toxal::physics::WaveguidePolarization2D::TM_Hz}) {
         problem.polarization = polarization;
-        const auto result = nova::physics::solve_waveguide_modes_2d(
+        const auto result = toxal::physics::solve_waveguide_modes_2d(
             problem, 4U, eigen_options);
-        const char* name = polarization == nova::physics::WaveguidePolarization2D::TE_Ez
+        const char* name = polarization == toxal::physics::WaveguidePolarization2D::TE_Ez
             ? "TE_Ez" : "TM_Hz";
         if (!result.converged || result.modes.empty()) {
             std::cout << name << ": no converged guided-mode candidate\n";

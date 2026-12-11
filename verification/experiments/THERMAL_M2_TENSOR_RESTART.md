@@ -34,12 +34,12 @@ corruption, not authenticity. The atomic helper does not promise
 power-loss durability.
 
 ```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DNOVA_BUILD_TESTS=ON
-cmake --build build --target nova_tensor_checkpoint_restart
-ctest --test-dir build -R '^nova_tensor_checkpoint_restart$' --output-on-failure
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DTOXAL_BUILD_TESTS=ON
+cmake --build build --target toxal_tensor_checkpoint_restart
+ctest --test-dir build -R '^toxal_tensor_checkpoint_restart$' --output-on-failure
 (ulimit -v 1048576; taskset -c 8 python3 \
     verification/experiments/check_tensor_checkpoint_restart.py \
-    ./build/nova_tensor_checkpoint_restart 48)
+    ./build/toxal_tensor_checkpoint_restart 48)
 ```
 
 Choose a CPU inside the affinity mask. The temporary artifacts are local
@@ -87,7 +87,7 @@ invalidates its saved sidecar even if its calculations would agree.
 Use absolute paths and an exclusive experiment directory:
 
 ```sh
-witness="$PWD/build/nova_tensor_checkpoint_restart"
+witness="$PWD/build/toxal_tensor_checkpoint_restart"
 run=verification/experiments/tensor_restart_manifest.py
 python3 "$run" "$witness" 16 full   case.v2 all.bin    case.identity.json
 python3 "$run" "$witness" 16 resume case.v2 suffix.bin case.identity.json

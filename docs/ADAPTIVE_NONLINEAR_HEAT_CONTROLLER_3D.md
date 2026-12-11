@@ -17,7 +17,7 @@ may have a smaller remaining step than the minimum; that final step
 must pass without a smaller retry. This is a local error controller,
 not a general guarantee on the global temperature error.
 
-The separate `nova::io` envelope reads/writes this state across process
+The separate `toxal::io` envelope reads/writes this state across process
 restarts. It records the next width and counters plus a required
 caller-supplied case ID, and embeds the normal native thermal v2 field.
 An outer CRC over controller fields and temperatures rejects even a
@@ -38,7 +38,7 @@ checkpoint splice, altered step metadata, failure state rollback and
 the clipped final step. No native Windows cross-build equivalence
 or adaptive restart on the 20M mesh is claimed.
 
-The `nova_adaptive_nonlinear_restart_3d` CTest (requires Python)
+The `toxal_adaptive_nonlinear_restart_3d` CTest (requires Python)
 launches a complete run, an independent prefix writing an on-disk
 checkpoint at accepted step three, and a separate process reading it.
 It compares the joined trace byte for byte, including candidate widths,

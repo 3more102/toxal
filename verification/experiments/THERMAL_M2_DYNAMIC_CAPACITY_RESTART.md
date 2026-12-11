@@ -26,10 +26,10 @@ a forced one-iteration nonconvergence cannot publish an accepted frame;
 the original v2 artifact remains unchanged.
 
 ```sh
-cmake --build build --target nova_dynamic_capacity_checkpoint_restart nova_tensor_checkpoint_restart
-ctest --test-dir build -R '^nova_dynamic_capacity_checkpoint_restart$' --output-on-failure
+cmake --build build --target toxal_dynamic_capacity_checkpoint_restart toxal_tensor_checkpoint_restart
+ctest --test-dir build -R '^toxal_dynamic_capacity_checkpoint_restart$' --output-on-failure
 python verification/experiments/check_tensor_checkpoint_restart.py \
-    build/nova_dynamic_capacity_checkpoint_restart 48 build/nova_tensor_checkpoint_restart
+    build/toxal_dynamic_capacity_checkpoint_restart 48 build/toxal_tensor_checkpoint_restart
 ```
 
 ## Linux measurements

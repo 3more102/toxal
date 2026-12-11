@@ -44,7 +44,7 @@ After building the Release static library, run from the repository root:
 ```sh
 g++ -std=c++20 -O3 -I include \
   docs/verification/thermal-m2-nodal-clipped-source/nodal_source_probe.cpp \
-  build/libnova_core.a -o build/nodal_source_probe
+  build/libtoxal_core.a -o build/nodal_source_probe
 python3 docs/verification/thermal-m2-nodal-clipped-source/collect_linux.py \
   ./build/nodal_source_probe 8 build/nodal-cut
 ```

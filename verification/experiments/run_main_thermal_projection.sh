@@ -13,10 +13,10 @@ cd "$3"
 for variant in baseline candidate; do
     "${CXX:-c++}" -O3 -DNDEBUG -std=c++20 -I"$baseline/include" \
         "$source_root/verify_main_static_stream_3d.cpp" \
-        "${!variant}/build/libnova_core.a" -o "static.$variant"
+        "${!variant}/build/libtoxal_core.a" -o "static.$variant"
     "${CXX:-c++}" -O3 -DNDEBUG -std=c++20 -I"$baseline/include" \
         "$source_root/verify_main_mixed_film_scale_3d.cpp" \
-        "${!variant}/build/libnova_core.a" -o "dynamic.$variant"
+        "${!variant}/build/libtoxal_core.a" -o "dynamic.$variant"
 done
 run_pair() {
     local type=$1 sample=$2

@@ -47,16 +47,16 @@ index 61d5a20..d26256d 100644
 +#include <algorithm>
 @@ -3,0 +5 @@
 +#include <optional>
-@@ -8 +10 @@ namespace nova::linalg::detail {
+@@ -8 +10 @@ namespace toxal::linalg::detail {
 -[[nodiscard]] inline double euclidean_norm(std::span<const double> vector) {
 +[[nodiscard]] inline double euclidean_sum_squares(std::span<const double> vector) {
-@@ -11 +13,4 @@ namespace nova::linalg::detail {
+@@ -11 +13,4 @@ namespace toxal::linalg::detail {
 -    if (std::isnormal(squared)) return std::sqrt(squared);
 +    return squared;
 +}
 +
 +[[nodiscard]] inline double scaled_euclidean_norm(std::span<const double> vector) {
-@@ -28,0 +34,20 @@ namespace nova::linalg::detail {
+@@ -28,0 +34,20 @@ namespace toxal::linalg::detail {
 +[[nodiscard]] inline double euclidean_norm(std::span<const double> vector) {
 +    const double squared = euclidean_sum_squares(vector);
 +    if (std::isnormal(squared)) return std::sqrt(squared);
@@ -87,35 +87,35 @@ index 3b352e3..21878a7 100644
 +#include <bit>
 +#include <cstdint>
 +#include <limits>
-@@ -363,0 +368,44 @@ NOVA_TEST(conjugate_gradient_reports_infinite_residual_for_a_nonfinite_iterate)
+@@ -363,0 +368,44 @@ TOXAL_TEST(conjugate_gradient_reports_infinite_residual_for_a_nonfinite_iterate)
 +
-+NOVA_TEST(cg_finite_norm_distinguishes_nonfinite_entries_from_finite_range_limits) {
-+    using nova::linalg::detail::finite_euclidean_norm;
++TOXAL_TEST(cg_finite_norm_distinguishes_nonfinite_entries_from_finite_range_limits) {
++    using toxal::linalg::detail::finite_euclidean_norm;
 +    for (const auto invalid : {std::numeric_limits<double>::infinity(),
 +                              -std::numeric_limits<double>::infinity(),
 +                               std::numeric_limits<double>::quiet_NaN()}) {
 +        for (std::size_t i=0; i<4; ++i) {
 +            std::array values{1e295,1e-295,0.0,-2.0};
 +            values[i]=invalid;
-+            NOVA_REQUIRE(!finite_euclidean_norm(values).has_value());
++            TOXAL_REQUIRE(!finite_euclidean_norm(values).has_value());
 +        }
 +    }
 +    const auto representable=finite_euclidean_norm(std::array{3e200,4e200});
-+    NOVA_REQUIRE(representable.has_value());
-+    NOVA_REQUIRE_NEAR(*representable/1e200,5.0,1e-14);
++    TOXAL_REQUIRE(representable.has_value());
++    TOXAL_REQUIRE_NEAR(*representable/1e200,5.0,1e-14);
 +    const double max=std::numeric_limits<double>::max();
 +    const auto unrepresentable=finite_euclidean_norm(std::array{max,max});
-+    NOVA_REQUIRE(unrepresentable.has_value());
-+    NOVA_REQUIRE(std::isinf(*unrepresentable));
++    TOXAL_REQUIRE(unrepresentable.has_value());
++    TOXAL_REQUIRE(std::isinf(*unrepresentable));
 +}
 +
-+NOVA_TEST(cg_finite_norm_is_bitwise_equal_to_previous_norm_across_binary64_scales) {
-+    using nova::linalg::detail::euclidean_norm;
-+    using nova::linalg::detail::finite_euclidean_norm;
++TOXAL_TEST(cg_finite_norm_is_bitwise_equal_to_previous_norm_across_binary64_scales) {
++    using toxal::linalg::detail::euclidean_norm;
++    using toxal::linalg::detail::finite_euclidean_norm;
 +    const auto same=[&](std::span<const double> v) {
 +        const auto actual=finite_euclidean_norm(v);
-+        NOVA_REQUIRE(actual.has_value());
-+        NOVA_REQUIRE(std::bit_cast<std::uint64_t>(*actual)==std::bit_cast<std::uint64_t>(euclidean_norm(v)));
++        TOXAL_REQUIRE(actual.has_value());
++        TOXAL_REQUIRE(std::bit_cast<std::uint64_t>(*actual)==std::bit_cast<std::uint64_t>(euclidean_norm(v)));
 +    };
 +    same({});
 +    same(std::array{0.0,-0.0});

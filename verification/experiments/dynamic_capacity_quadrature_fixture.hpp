@@ -1,6 +1,6 @@
 #pragma once
 
-#include "nova/fem/transient_heat_3d.hpp"
+#include "toxal/fem/transient_heat_3d.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -8,7 +8,7 @@
 #include <utility>
 
 namespace thermal_capacity_witness {
-using namespace nova::fem;
+using namespace toxal::fem;
 
 inline void require(bool condition, const char* message) {
     if (!condition) throw std::runtime_error(message);

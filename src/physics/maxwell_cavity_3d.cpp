@@ -1,11 +1,11 @@
-#include "nova/physics/maxwell_cavity_3d.hpp"
+#include "toxal/physics/maxwell_cavity_3d.hpp"
 #include <algorithm>
 #include <cmath>
 #include <numbers>
 #include <stdexcept>
 #include <utility>
 
-namespace nova::physics {
+namespace toxal::physics {
 MaxwellCavityResult3D solve_maxwell_cavity_3d(
     const MaxwellCavityMatrices3D& matrices,std::size_t max_modes,
     double relative_nullspace_tolerance,const linalg::SymmetricEigenOptions& options) {
@@ -44,4 +44,4 @@ MaxwellCavityResult3D solve_maxwell_cavity_3d(
     }
     return out;
 }
-} // namespace nova::physics
+} // namespace toxal::physics

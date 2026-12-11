@@ -1,6 +1,6 @@
-#include "nova/fem/diffusion_2d.hpp"
+#include "toxal/fem/diffusion_2d.hpp"
 
-namespace nova::fem {
+namespace toxal::fem {
 
 // Keep the established P1 API while routing all scalar 2D diffusion
 // assembly through the shared H1 P1/P2 kernel.
@@ -13,4 +13,4 @@ ScalarDiffusion2DResult solve_scalar_diffusion_2d(
     );
 }
 
-} // namespace nova::fem
+} // namespace toxal::fem

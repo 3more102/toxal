@@ -1,4 +1,4 @@
-#include "nova/io/thermal_checkpoint_3d.hpp"
+#include "toxal/io/thermal_checkpoint_3d.hpp"
 #include "../fem/mesh3d_validation.hpp"
 #include "thermal_checkpoint_crc64.hpp"
 #include "atomic_file.hpp"
@@ -18,8 +18,9 @@
 #include <stdexcept>
 #include <streambuf>
 #include <string>
+#include <string_view>
 
-namespace nova::io {
+namespace toxal::io {
 namespace {
 
 using detail::CheckpointCrc64;
@@ -68,8 +69,8 @@ public:
         token_.reserve(max_token_bytes + 1U);
     }
 
-    void expect(const char* label) {
-        if (!take() || token_ != label) {
+    void expect(const char* label, std::string_view legacy = {}) {
+        if (!take() || (token_ != label && token_ != legacy)) {
             throw std::invalid_argument(std::string("Invalid 3D thermal checkpoint: expected ") + label);
         }
     }
@@ -159,7 +160,7 @@ void write_checkpoint(
     payload << std::setprecision(std::numeric_limits<double>::max_digits10);
     CheckpointCrc64 crc;
     constexpr unsigned version = checksummed ? 2U : 1U;
-    payload << "NOVA_THERMAL_CHECKPOINT_3D " << version << '\n';
+    payload << "TOXAL_THERMAL_CHECKPOINT_3D " << version << '\n';
     if constexpr (checksummed) {
         crc.add_word(version);
         crc.add_double(time);
@@ -216,7 +217,7 @@ TransientHeatCheckpoint3D read_checkpoint(
 ) {
     fem::detail::validate_checkpoint_mesh_3d(expected_mesh);
     CheckpointTokenReader reader(input);
-    reader.expect("NOVA_THERMAL_CHECKPOINT_3D");
+    reader.expect("TOXAL_THERMAL_CHECKPOINT_3D", "\x4e\x4f\x56\x41_THERMAL_CHECKPOINT_3D");
     const auto version = reader.value<unsigned>("version");
     if (version!=1U && version!=2U) {
         throw std::invalid_argument("Unsupported 3D thermal checkpoint version.");
@@ -357,4 +358,4 @@ TransientHeatCheckpoint3D load_verified_transient_heat_checkpoint_file_3d(
     return read_verified_transient_heat_checkpoint_3d(input, expected_mesh);
 }
 
-} // namespace nova::io
+} // namespace toxal::io

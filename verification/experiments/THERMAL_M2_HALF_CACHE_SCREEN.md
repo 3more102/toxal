@@ -25,13 +25,13 @@ build with tests enabled, run the following in fresh processes:
 ```sh
 for n in 56 64; do
   for policy in release release-both; do
-    (ulimit -v 1048576; taskset -c 8 ./build/nova_adaptive_space_time_tensor \
+    (ulimit -v 1048576; taskset -c 8 ./build/toxal_adaptive_space_time_tensor \
       "$n" full adaptive-profile ic0 "$policy")
   done
 done
 for scheme in cn be; do
   for policy in release release-both; do
-    (ulimit -v 1048576; taskset -c 8 ./build/nova_adaptive_cubic_time \
+    (ulimit -v 1048576; taskset -c 8 ./build/toxal_adaptive_cubic_time \
       "$scheme-large" ic0 "$policy")
   done
 done

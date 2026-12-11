@@ -25,8 +25,8 @@ leaving the film and checks global and per-cell conservation.
 The steady test does not model a finite interfacial contact
 resistance or arbitrary rotated conductivity tensors.
 
-With `NOVA_BUILD_TESTS=ON`, run
-`ctest --test-dir <build> -R '^nova_fvm_layered_orthotropic_heat_3d_' -V`.
+With `TOXAL_BUILD_TESTS=ON`, run
+`ctest --test-dir <build> -R '^toxal_fvm_layered_orthotropic_heat_3d_' -V`.
 The executable accepts an even dimension (4–112) and one of
 `mg`, `ic0`, or `capped`. The capped test forces one iteration
 and requires that no face-rate fields are published. Healthy

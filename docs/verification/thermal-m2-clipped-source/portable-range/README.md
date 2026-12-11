@@ -39,7 +39,7 @@ comparison is represented by this probe.
 ## Reproduction and measured results
 
 Build with GCC 14.2 in Release on Linux and link the
-[native range probe](native_range_probe.cpp) against `libnova_core.a`.
+[native range probe](native_range_probe.cpp) against `libtoxal_core.a`.
 To reproduce the sensitivity to intermediate format, compile
 `transient_heat_3d.cpp` in separate objects against the corresponding
 internal source header: for the reference header (commit `7c97fb6`),

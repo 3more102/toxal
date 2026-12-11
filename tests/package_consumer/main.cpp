@@ -1,22 +1,22 @@
-#include "nova/physics/electrothermal_3d.hpp"
-#include "nova/physics/nonlinear_electrothermal_3d.hpp"
-#include "nova/physics/transient_electrothermal_3d.hpp"
-#include "nova/physics/adaptive_transient_electrothermal_3d.hpp"
-#include "nova/fem/adaptive_diffusion_3d.hpp"
-#include "nova/fem/diffusion_3d.hpp"
-#include "nova/fem/poisson_1d.hpp"
-#include "nova/fem/residual_error_estimator_3d.hpp"
-#include "nova/linalg/csr_matrix.hpp"
-#include "nova/linalg/conjugate_gradient.hpp"
-#include "nova/linalg/incomplete_cholesky.hpp"
-#include "nova/physics/electrostatics_3d.hpp"
-#include "nova/physics/electrode_charge_3d.hpp"
-#include "nova/physics/floating_electrodes_3d.hpp"
-#include "nova/physics/floating_conductor_schur_3d.hpp"
-#include "nova/io/gmsh_tetrahedral.hpp"
-#include "nova/io/thermal_checkpoint_3d.hpp"
-#include "nova/io/adaptive_electrothermal_checkpoint_3d.hpp"
-#include "nova/io/adaptive_electrothermal_checkpoint_file_3d.hpp"
+#include "toxal/physics/electrothermal_3d.hpp"
+#include "toxal/physics/nonlinear_electrothermal_3d.hpp"
+#include "toxal/physics/transient_electrothermal_3d.hpp"
+#include "toxal/physics/adaptive_transient_electrothermal_3d.hpp"
+#include "toxal/fem/adaptive_diffusion_3d.hpp"
+#include "toxal/fem/diffusion_3d.hpp"
+#include "toxal/fem/poisson_1d.hpp"
+#include "toxal/fem/residual_error_estimator_3d.hpp"
+#include "toxal/linalg/csr_matrix.hpp"
+#include "toxal/linalg/conjugate_gradient.hpp"
+#include "toxal/linalg/incomplete_cholesky.hpp"
+#include "toxal/physics/electrostatics_3d.hpp"
+#include "toxal/physics/electrode_charge_3d.hpp"
+#include "toxal/physics/floating_electrodes_3d.hpp"
+#include "toxal/physics/floating_conductor_schur_3d.hpp"
+#include "toxal/io/gmsh_tetrahedral.hpp"
+#include "toxal/io/thermal_checkpoint_3d.hpp"
+#include "toxal/io/adaptive_electrothermal_checkpoint_3d.hpp"
+#include "toxal/io/adaptive_electrothermal_checkpoint_file_3d.hpp"
 
 #include <array>
 #include <chrono>
@@ -28,14 +28,14 @@
 
 int main() {
     // Exercise 1D FEM and CSR algebra across the installed library boundary.
-    nova::fem::Poisson1DProblem p;
+    toxal::fem::Poisson1DProblem p;
     p.elements = 16;
     p.source = [](double) { return 2.0; };
-    const auto one_d = nova::fem::solve_poisson_1d(p);
+    const auto one_d = toxal::fem::solve_poisson_1d(p);
     if (one_d.values.size() != 17 ||
         std::abs(one_d.values[8] - 0.25) > 1.0e-7) return 1;
 
-    const auto a = nova::linalg::CsrMatrix::from_triplets(2, 2,
+    const auto a = toxal::linalg::CsrMatrix::from_triplets(2, 2,
         {{0, 0, 2.0}, {1, 1, 3.0}});
     const std::vector<double> x{4.0, 5.0};
     const auto y = a.multiply(x);
@@ -43,20 +43,20 @@ int main() {
         std::abs(y[1] - 15.0) > 1.0e-12) return 2;
 
     // Exercise the installed IC(0) factor and CG selection API.
-    const auto spd = nova::linalg::CsrMatrix::from_triplets(2, 2,
+    const auto spd = toxal::linalg::CsrMatrix::from_triplets(2, 2,
         {{0, 0, 4.0}, {0, 1, 1.0}, {1, 0, 1.0}, {1, 1, 3.0}});
     const std::array<double, 2> rhs{1.0, 2.0};
-    nova::linalg::SolverOptions ic_options;
-    ic_options.preconditioner = nova::linalg::PreconditionerType::IncompleteCholesky0;
+    toxal::linalg::SolverOptions ic_options;
+    ic_options.preconditioner = toxal::linalg::PreconditionerType::IncompleteCholesky0;
     ic_options.relative_tolerance = 1.0e-12;
     ic_options.absolute_tolerance = 1.0e-14;
     const auto ic_solution =
-        nova::linalg::solve_conjugate_gradient(spd, rhs, ic_options);
+        toxal::linalg::solve_conjugate_gradient(spd, rhs, ic_options);
     if (!ic_solution.converged || ic_solution.iterations != 1 ||
         std::abs(ic_solution.solution[0] - 1.0 / 11.0) > 1.0e-12 ||
         std::abs(ic_solution.solution[1] - 7.0 / 11.0) > 1.0e-12) return 8;
 
-    nova::linalg::CachedConjugateGradient cached_cg;
+    toxal::linalg::CachedConjugateGradient cached_cg;
     const std::array<double, 2> second_exact{-1.0, 2.0};
     const auto cached_first = cached_cg.solve(spd, rhs, ic_options);
     const auto cached_second =
@@ -68,7 +68,7 @@ int main() {
 
     // Independent installed 3D API consumer: -Delta(u)=0, u=x, with
     // fixed temperatures at x=0 and x=1 and insulated remaining faces.
-    using namespace nova::fem;
+    using namespace toxal::fem;
     const auto box = make_box_mesh_3d(
         0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 2U, 2U, 2U);
     ScalarDiffusion3DProblem problem;
@@ -95,7 +95,7 @@ int main() {
             return 4;
     }
     // Exercise the installed stationary one-way electrothermal public API.
-    nova::physics::Electrothermal3DProblem electrothermal;
+    toxal::physics::Electrothermal3DProblem electrothermal;
     electrothermal.electrical = problem;
     electrothermal.thermal = problem;
     electrothermal.thermal.diffusivity =
@@ -104,7 +104,7 @@ int main() {
     for (auto& fixed : electrothermal.thermal.dirichlet_faces) {
         fixed.value = [](double, double, double) { return 300.0; };
     }
-    const auto coupled = nova::physics::solve_one_way_electrothermal_3d(electrothermal);
+    const auto coupled = toxal::physics::solve_one_way_electrothermal_3d(electrothermal);
     if (!coupled.electrical_solution.linear_solver.converged ||
         !coupled.thermal_solution.linear_solver.converged ||
         std::abs(coupled.total_joule_power_watts - 1.0) > 1.0e-8 ||
@@ -114,13 +114,13 @@ int main() {
 
     // Exercise the installed nonlinear electrothermal symbol and temperature
     // feedback independently of the public one-way solve.
-    nova::physics::NonlinearElectrothermal3DProblem feedback;
+    toxal::physics::NonlinearElectrothermal3DProblem feedback;
     feedback.base = electrothermal;
     feedback.base.electrical.diffusivity = {};
     feedback.base.electrical.cell_diffusivity.assign(
         box.mesh.elements.size(), 1.0);
     feedback.conductivity_scale = [](double) { return 1.0; };
-    const auto nonlinear = nova::physics::solve_nonlinear_electrothermal_3d(feedback);
+    const auto nonlinear = toxal::physics::solve_nonlinear_electrothermal_3d(feedback);
     if (!nonlinear.converged ||
         nonlinear.iterations < 2 ||
         std::abs(nonlinear.fields.total_joule_power_watts - 1.0) > 1.0e-8 ||
@@ -138,7 +138,7 @@ int main() {
     feedback.base.thermal.cell_diffusivity.assign(
         box.mesh.elements.size(), 4.0);
     const auto dual_material =
-        nova::physics::solve_nonlinear_electrothermal_3d(feedback);
+        toxal::physics::solve_nonlinear_electrothermal_3d(feedback);
     if (!dual_material.converged ||
         dual_material.fields.heated_thermal_problem.cell_diffusivity.size() !=
             box.mesh.elements.size() ||
@@ -148,10 +148,10 @@ int main() {
 
     // Exercise optional adaptive relaxation and public per-iteration history
     // through the installed SDK, including diagnostic field consistency.
-    nova::physics::NonlinearElectrothermal3DOptions adaptive_options;
+    toxal::physics::NonlinearElectrothermal3DOptions adaptive_options;
     adaptive_options.adaptive_relaxation = true;
     adaptive_options.minimum_relaxation = 0.1;
-    const auto diagnosed = nova::physics::solve_nonlinear_electrothermal_3d(
+    const auto diagnosed = toxal::physics::solve_nonlinear_electrothermal_3d(
         feedback, adaptive_options);
     if (!diagnosed.converged ||
         diagnosed.history.size() != diagnosed.iterations ||
@@ -162,18 +162,18 @@ int main() {
         return 26;
 
     // Installed C++20 SDK: transient electrothermal joule source + BE heat.
-    nova::physics::TransientElectrothermal3DProblem transient_coupling;
+    toxal::physics::TransientElectrothermal3DProblem transient_coupling;
     transient_coupling.electrical = electrothermal.electrical;
     transient_coupling.thermal.diffusion = electrothermal.thermal;
     transient_coupling.thermal.cell_volumetric_capacity.assign(
         box.mesh.elements.size(), 2.0);
     transient_coupling.thermal.initial_temperature.assign(
         box.mesh.nodes.size(), 300.0);
-    nova::physics::TransientElectrothermal3DOptions transient_options;
+    toxal::physics::TransientElectrothermal3DOptions transient_options;
     transient_options.thermal_time.time_step = 0.02;
     transient_options.thermal_time.steps = 2U;
     const auto transient_solution =
-        nova::physics::solve_transient_electrothermal_3d(
+        toxal::physics::solve_transient_electrothermal_3d(
             transient_coupling, transient_options);
     if (!transient_solution.converged ||
         transient_solution.accepted_steps.size() != 2U ||
@@ -184,7 +184,7 @@ int main() {
 
     // The adaptive time-step controller must link from the installed SDK,
     // preserve discrete energy accounting and expose accepted-step telemetry.
-    nova::physics::AdaptiveTransientElectrothermal3DOptions adaptive_thermal;
+    toxal::physics::AdaptiveTransientElectrothermal3DOptions adaptive_thermal;
     adaptive_thermal.coupling = transient_options;
     adaptive_thermal.end_time = 0.02;
     adaptive_thermal.initial_time_step = 0.02;
@@ -200,7 +200,7 @@ int main() {
         }
     };
     const auto adaptive_solution =
-        nova::physics::solve_adaptive_transient_electrothermal_3d(
+        toxal::physics::solve_adaptive_transient_electrothermal_3d(
             transient_coupling, adaptive_thermal);
     if (!adaptive_solution.completed ||
         adaptive_solution.accepted_steps.size() != 1U ||
@@ -215,13 +215,13 @@ int main() {
     // Installed SDK integration: single-file adaptive state plus numerical
     // controller compatibility checking and exact restart metadata.
     std::ostringstream adaptive_checkpoint_text;
-    nova::io::write_adaptive_electrothermal_checkpoint_3d(
+    toxal::io::write_adaptive_electrothermal_checkpoint_3d(
         adaptive_checkpoint_text, box.mesh, "sdk_probe_v1", adaptive_thermal,
         {adaptive_solution.final_time, adaptive_solution.temperature,
          adaptive_solution.accepted_steps.front().next_time_step,
          adaptive_solution.progress});
     std::istringstream adaptive_checkpoint_stream(adaptive_checkpoint_text.str());
-    const auto recovered = nova::io::read_adaptive_electrothermal_checkpoint_3d(
+    const auto recovered = toxal::io::read_adaptive_electrothermal_checkpoint_3d(
         adaptive_checkpoint_stream, box.mesh, "sdk_probe_v1", adaptive_thermal);
     if (recovered.temperature != adaptive_solution.temperature ||
         recovered.time != adaptive_solution.final_time ||
@@ -236,16 +236,16 @@ int main() {
     // Installed SDK exports safe on-disk checkpoint save/load entrypoints.
     const auto durable_checkpoint_path =
         std::filesystem::temp_directory_path() /
-        ("nova_sdk_electrothermal_" +
+        ("toxal_sdk_electrothermal_" +
          std::to_string(std::chrono::steady_clock::now()
                             .time_since_epoch().count()) + ".dat");
-    nova::io::save_adaptive_electrothermal_checkpoint_file_3d(
+    toxal::io::save_adaptive_electrothermal_checkpoint_file_3d(
         durable_checkpoint_path, box.mesh, "sdk_probe_v1", adaptive_thermal,
         {adaptive_solution.final_time, adaptive_solution.temperature,
          adaptive_solution.accepted_steps.front().next_time_step,
          adaptive_solution.progress});
     const auto durable_recovered =
-        nova::io::load_adaptive_electrothermal_checkpoint_file_3d(
+        toxal::io::load_adaptive_electrothermal_checkpoint_file_3d(
             durable_checkpoint_path, box.mesh, "sdk_probe_v1", adaptive_thermal);
     std::error_code checkpoint_cleanup_error;
     std::filesystem::remove(durable_checkpoint_path, checkpoint_cleanup_error);
@@ -311,10 +311,10 @@ int main() {
         history.final_problem.mesh.elements != adaptive.refined_problem.mesh.elements) return 31;
 
     // Exercise the installed experimental electrostatics API and exported symbol.
-    nova::physics::Electrostatics3DProblem electrostatic;
+    toxal::physics::Electrostatics3DProblem electrostatic;
     electrostatic.mesh = box.mesh;
     electrostatic.permittivity = [](double, double, double) { return 2.0; };
-    std::vector<nova::fem::BoundaryFace3D> electrode_faces;
+    std::vector<toxal::fem::BoundaryFace3D> electrode_faces;
     std::vector<int> electrode_ids;
     for (const auto& face : box.boundary_faces) {
         const bool left = electrostatic.mesh.nodes[face[0]].x == 0.0 &&
@@ -330,7 +330,7 @@ int main() {
             electrode_ids.push_back(right ? 2 : 1);
         }
     }
-    const auto capacitor = nova::physics::solve_electrostatics_3d(electrostatic);
+    const auto capacitor = toxal::physics::solve_electrostatics_3d(electrostatic);
     if (!capacitor.linear_solver.converged ||
         capacitor.potential.size() != electrostatic.mesh.nodes.size() ||
         std::abs(capacitor.stored_energy_joules - 100.0) > 1.0e-8) return 5;
@@ -339,7 +339,7 @@ int main() {
             return 6;
     }
     // Verify the installed fixed-electrode charge API and exported symbol.
-    const auto electrode_charges = nova::physics::evaluate_electrode_charges_3d(
+    const auto electrode_charges = toxal::physics::evaluate_electrode_charges_3d(
         electrostatic, capacitor, electrode_faces, electrode_ids);
     if (electrode_charges.size() != 2 ||
         electrode_charges[0].electrode_id != 1 ||
@@ -349,7 +349,7 @@ int main() {
         std::abs(electrode_charges[1].area_square_metres - 1.0) > 1.0e-12) return 10;
     // The installed SDK also exposes the discrete P1 reaction charge,
     // independent of raw boundary-displacement surface integration.
-    const auto reactions = nova::physics::evaluate_discrete_electrode_reactions_3d(
+    const auto reactions = toxal::physics::evaluate_discrete_electrode_reactions_3d(
         electrostatic, capacitor, electrode_faces, electrode_ids);
     if (reactions.size() != 2 ||
         std::abs(reactions[0].reaction_charge_coulombs + 20.0) > 1.0e-8 ||
@@ -361,7 +361,7 @@ int main() {
     if (std::abs(installed_capacitance - 2.0) > 1.0e-9) return 11;
     // Verify the newly installed generic Gmsh importer as an SDK consumer.
     // This minimal MSH 4.1 file has sparse-compatible block records and no
-    // physical groups; topology and exterior faces are reconstructed by NOVA.
+    // physical groups; topology and exterior faces are reconstructed by TOXAL.
     const std::string msh41 = R"msh($MeshFormat
 4.1 0 8
 $EndMeshFormat
@@ -381,7 +381,7 @@ $Elements
 $EndElements
 )msh";
     std::istringstream mesh_stream(msh41);
-    const auto imported = nova::io::read_gmsh_tetrahedra(mesh_stream);
+    const auto imported = toxal::io::read_gmsh_tetrahedra(mesh_stream);
     if (imported.mesh.nodes.size() != 4 ||
         imported.mesh.elements.size() != 1 ||
         imported.volume_physical_tags.size() != 1 ||
@@ -389,7 +389,7 @@ $EndElements
         imported.exterior_faces.size() != 4) return 7;
 
     // Verify the installed multi-terminal capacitance-matrix API and symbol.
-    std::vector<nova::physics::ElectrodeBoundaryGroup3D> electrode_groups{
+    std::vector<toxal::physics::ElectrodeBoundaryGroup3D> electrode_groups{
         {1, {}}, {2, {}}
     };
     for (const auto& face : box.boundary_faces) {
@@ -403,7 +403,7 @@ $EndElements
         if (right) electrode_groups[1].faces.push_back(face);
     }
     const auto capacitance_matrix =
-        nova::physics::extract_capacitance_matrix_3d(electrostatic, electrode_groups);
+        toxal::physics::extract_capacitance_matrix_3d(electrostatic, electrode_groups);
     if (capacitance_matrix.electrode_ids != std::vector<int>{1, 2} ||
         capacitance_matrix.matrix_farads.size() != 4 ||
         std::abs(capacitance_matrix.matrix_farads[0] - 2.0) > 1.0e-8 ||
@@ -415,7 +415,7 @@ $EndElements
     // Verify the installed FEM-reaction capacitance extractor as an
     // independent public symbol, preserving the raw flux API.
     const auto discrete_capacitance =
-        nova::physics::extract_discrete_capacitance_matrix_3d(
+        toxal::physics::extract_discrete_capacitance_matrix_3d(
             electrostatic, electrode_groups);
     if (discrete_capacitance.electrode_ids !=
             std::vector<int>({1, 2}) ||
@@ -427,10 +427,10 @@ $EndElements
 
     // Check installed floating-electrode terminal algebra and exported symbol.
     const auto floating_voltages =
-        nova::physics::solve_floating_electrode_potentials_3d(
+        toxal::physics::solve_floating_electrode_potentials_3d(
             capacitance_matrix,
-            std::vector<nova::physics::FixedElectrodePotential3D>{{1, 0.0}},
-            std::vector<nova::physics::FloatingElectrodeCharge3D>{{2, 20.0}});
+            std::vector<toxal::physics::FixedElectrodePotential3D>{{1, 0.0}},
+            std::vector<toxal::physics::FloatingElectrodeCharge3D>{{2, 20.0}});
     if (floating_voltages.potential_volts.size() != 2 ||
         std::abs(floating_voltages.potential_volts[1] - 10.0) > 1.0e-8 ||
         std::abs(floating_voltages.estimated_charge_coulombs[0] + 20.0) > 1.0e-8 ||
@@ -439,10 +439,10 @@ $EndElements
 
     // Installed SDK symbol: terminal inference followed by a new FEM field solve.
     const auto reconstructed =
-        nova::physics::reconstruct_floating_electrostatic_field_3d(
+        toxal::physics::reconstruct_floating_electrostatic_field_3d(
             electrostatic, electrode_groups,
-            std::vector<nova::physics::FixedElectrodePotential3D>{{1, 0.0}},
-            std::vector<nova::physics::FloatingElectrodeCharge3D>{{2, 20.0}});
+            std::vector<toxal::physics::FixedElectrodePotential3D>{{1, 0.0}},
+            std::vector<toxal::physics::FloatingElectrodeCharge3D>{{2, 20.0}});
     if (!reconstructed.field.linear_solver.converged ||
         reconstructed.field.potential.size() != box.mesh.nodes.size() ||
         reconstructed.electrode_charges.size() != 2 ||
@@ -452,10 +452,10 @@ $EndElements
 
     // Installed discrete Schur system: Q_high=20 C -> V_high=10 V
     // -> one reconstructed FEM field and consistent Galerkin electrode Q.
-    const auto schur = nova::physics::solve_floating_conductor_schur_3d(
+    const auto schur = toxal::physics::solve_floating_conductor_schur_3d(
         electrostatic, electrode_groups,
-        std::vector<nova::physics::FixedElectrodePotential3D>{{1, 0.0}},
-        std::vector<nova::physics::FloatingElectrodeCharge3D>{{2, 20.0}});
+        std::vector<toxal::physics::FixedElectrodePotential3D>{{1, 0.0}},
+        std::vector<toxal::physics::FloatingElectrodeCharge3D>{{2, 20.0}});
     if (!schur.field.linear_solver.converged ||
         schur.discrete_reactions.size() != 2 ||
         schur.boundary_flux_charges.size() != 2 ||
@@ -469,10 +469,10 @@ $EndElements
     // Verify the installed SDK exports the versioned thermal checkpoint API.
     const std::vector<double> saved_temperature(box.mesh.nodes.size(), 301.25);
     std::stringstream checkpoint_stream;
-    nova::io::write_transient_heat_checkpoint_3d(
+    toxal::io::write_transient_heat_checkpoint_3d(
         checkpoint_stream, box.mesh, 1.75, saved_temperature);
     std::istringstream checkpoint_input(checkpoint_stream.str());
-    const auto restored = nova::io::read_transient_heat_checkpoint_3d(
+    const auto restored = toxal::io::read_transient_heat_checkpoint_3d(
         checkpoint_input, box.mesh);
     if (restored.time != 1.75 || restored.temperature != saved_temperature) return 12;
     return 0;

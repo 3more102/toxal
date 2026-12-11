@@ -1,6 +1,6 @@
-#include "nova/fvm/transient_heat_3d.hpp"
+#include "toxal/fvm/transient_heat_3d.hpp"
 
-#include "nova/linalg/conjugate_gradient.hpp"
+#include "toxal/linalg/conjugate_gradient.hpp"
 #include "../linalg/ordered_csr_builder.hpp"
 #include "../linalg/shared_matrix_cg_cache.hpp"
 #include "cartesian_heat_faces.hpp"
@@ -16,7 +16,7 @@
 #include <stdexcept>
 #include <utility>
 
-namespace nova::fvm {
+namespace toxal::fvm {
 namespace {
 
 using detail::BoundaryFace;
@@ -793,4 +793,4 @@ AdaptiveTransientHeat3DResult solve_adaptive_transient_heat_3d(
     return out;
 }
 
-} // namespace nova::fvm
+} // namespace toxal::fvm

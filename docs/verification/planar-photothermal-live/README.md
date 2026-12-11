@@ -1,6 +1,6 @@
 # Live planar optical field → steady 3D heat, with independently meshed domains
 
-`nova::physics::solve_planar_photothermal_3d` is a public C++ entry point.
+`toxal::physics::solve_planar_photothermal_3d` is a public C++ entry point.
 Set `PlanarPhotothermal3DProblem::thermal` to a steady scalar diffusion
 problem and supply the optical plane coordinates, passive complex relative
 permittivity per optical interval, wavelength, external refractive indices,
@@ -50,7 +50,7 @@ coupling and transfer translation units instrumented; leaks and the
 remainder of the thermal/optical core were not instrumented.
 The two measured whole workflow calls were 0.0149 and 0.1413 seconds on
 one Release test execution, without an A/B speed or peak memory claim.
-Run `ctest -R '^nova_unit_tests$' -V` for raw diagnostics; see the
+Run `ctest -R '^toxal_unit_tests$' -V` for raw diagnostics; see the
 [verified Release output](release-results.txt).
 
 An opt-in exact P1 load integration for cut thermal elements is documented in [consistent P1 optical source](../planar-consistent-p1/README.md). The previous cell-average mode remains the default.

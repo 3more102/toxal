@@ -14,7 +14,7 @@ cd "$3"
 for variant in before after; do
     root=${!variant}
     "${CXX:-c++}" -std=c++20 -O3 -DNDEBUG -I"$root/include" \
-        "$here/verify_main_dynamic_capacity_3d.cpp" "$root/build/libnova_core.a" -o "$variant"
+        "$here/verify_main_dynamic_capacity_3d.cpp" "$root/build/libtoxal_core.a" -o "$variant"
 done
 # Not concurrent: the reference can approach the available memory limit.
 (ulimit -v $((8000*1024)); ./before 100000000 moving stretch reference.trace) >reference.csv
@@ -49,7 +49,7 @@ if [[ "${TOXAL_EARLY_RETIRE_CHECK_MIXED:-0}" == 1 ]]; then
     for variant in before after; do
         root=${!variant}
         "${CXX:-c++}" -std=c++20 -O3 -DNDEBUG -I"$root/include" \
-            "$here/verify_main_mixed_film_scale_3d.cpp" "$root/build/libnova_core.a" -o "mixed.$variant"
+            "$here/verify_main_mixed_film_scale_3d.cpp" "$root/build/libtoxal_core.a" -o "mixed.$variant"
     done
     ./mixed.before mixed-mega mixed.reference.trace >mixed.reference.csv
     (ulimit -v $((2000*1024)); ./mixed.after mixed-mega mixed.capped.trace) >mixed.capped.csv

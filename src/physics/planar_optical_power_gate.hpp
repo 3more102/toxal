@@ -1,12 +1,12 @@
 #pragma once
 
-#include "nova/physics/optical_helmholtz_power_audit.hpp"
+#include "toxal/physics/optical_helmholtz_power_audit.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
-namespace nova::physics::detail {
+namespace toxal::physics::detail {
 
 inline void require_planar_optical_power_balance(const optics::Helmholtz1DResult& optical,
     const optics::HelmholtzPowerAudit& audit) {
@@ -23,4 +23,4 @@ inline void require_planar_optical_power_balance(const optics::Helmholtz1DResult
         throw std::runtime_error("Planar photothermal optical power audit failed.");
 }
 
-} // namespace nova::physics::detail
+} // namespace toxal::physics::detail

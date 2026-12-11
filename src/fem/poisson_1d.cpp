@@ -1,6 +1,6 @@
-#include "nova/fem/poisson_1d.hpp"
+#include "toxal/fem/poisson_1d.hpp"
 
-#include "nova/linalg/csr_matrix.hpp"
+#include "toxal/linalg/csr_matrix.hpp"
 
 #include <array>
 #include <cmath>
@@ -8,7 +8,7 @@
 #include <utility>
 #include <vector>
 
-namespace nova::fem {
+namespace toxal::fem {
 
 Poisson1DResult solve_poisson_1d(
     const Poisson1DProblem& problem,
@@ -118,4 +118,4 @@ Poisson1DResult solve_poisson_1d(
     };
 }
 
-} // namespace nova::fem
+} // namespace toxal::fem

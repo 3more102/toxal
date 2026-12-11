@@ -1,7 +1,7 @@
-#include "nova/physics/electrostatics_3d.hpp"
+#include "toxal/physics/electrostatics_3d.hpp"
 
-#include "nova/fem/p1_flux_3d.hpp"
-#include "nova/fem/tetrahedron_h1.hpp"
+#include "toxal/fem/p1_flux_3d.hpp"
+#include "toxal/fem/tetrahedron_h1.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -9,7 +9,7 @@
 #include <stdexcept>
 #include <utility>
 
-namespace nova::physics {
+namespace toxal::physics {
 
 Electrostatics3DResult solve_electrostatics_3d(
     const Electrostatics3DProblem& problem,
@@ -73,4 +73,4 @@ Electrostatics3DResult solve_electrostatics_3d(
     return result;
 }
 
-} // namespace nova::physics
+} // namespace toxal::physics

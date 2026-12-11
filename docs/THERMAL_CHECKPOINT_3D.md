@@ -1,26 +1,26 @@
 # Validated 3D thermal restart checkpoints (experimental)
 
-NOVA's fixed-step P1 tetrahedral heat solver already supports restarting from an
+TOXAL's fixed-step P1 tetrahedral heat solver already supports restarting from an
 absolute nodal-temperature vector at any finite physical start time. This
 module adds **versioned text serialization** for that state without changing
 the solver or the physics formulation.
 
 ## Public API
 
-`#include "nova/io/thermal_checkpoint_3d.hpp"`
+`#include "toxal/io/thermal_checkpoint_3d.hpp"`
 
 ```cpp
 // The caller owns the mesh, physical model and time-stepping settings.
-nova::io::save_checksummed_transient_heat_checkpoint_file_3d(
+toxal::io::save_checksummed_transient_heat_checkpoint_file_3d(
     "thermal.restart", problem.diffusion.mesh,
     first_result.final_time, first_result.temperature);
 
 // In a new process, reconstruct the same model first, then load strict v2.
-const auto saved = nova::io::load_verified_transient_heat_checkpoint_file_3d(
+const auto saved = toxal::io::load_verified_transient_heat_checkpoint_file_3d(
     "thermal.restart", problem.diffusion.mesh);
 problem.initial_temperature = saved.temperature;
 options.start_time = saved.time;
-const auto second_result = nova::fem::solve_transient_heat_3d(problem, options);
+const auto second_result = toxal::fem::solve_transient_heat_3d(problem, options);
 ```
 
 Existing stream APIs remain available for v1 and v2 serialization.
@@ -31,7 +31,7 @@ Version 1 is UTF-8-compatible, whitespace-separated ASCII. Version 2 uses
 the same fields, with a version 2 header and a CRC-64 field before `end`.
 
 ```text
-NOVA_THERMAL_CHECKPOINT_3D 1
+TOXAL_THERMAL_CHECKPOINT_3D 1
 time <double>
 nodes <count>
 <x> <y> <z>    # repeated for every node

@@ -1,4 +1,4 @@
-#include "nova/fem/poisson_1d.hpp"
+#include "toxal/fem/poisson_1d.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -6,7 +6,7 @@
 #include <iostream>
 
 int main() {
-    nova::fem::Poisson1DProblem problem;
+    toxal::fem::Poisson1DProblem problem;
     problem.length = 1.0;
     problem.elements = 16;
     problem.conductivity = 1.0;
@@ -14,7 +14,7 @@ int main() {
     problem.left_value = 0.0;
     problem.right_value = 0.0;
 
-    const nova::fem::Poisson1DResult result = nova::fem::solve_poisson_1d(problem);
+    const toxal::fem::Poisson1DResult result = toxal::fem::solve_poisson_1d(problem);
 
     std::cout << "Toxal Multiphysics - 1D Poisson benchmark\n";
     std::cout << "Equation: -u'' = 2 on [0, 1], with u(0) = u(1) = 0\n";

@@ -1,4 +1,4 @@
-#include "nova/fem/adaptive_heat_3d.hpp"
+#include "toxal/fem/adaptive_heat_3d.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -8,7 +8,7 @@
 #include <stdexcept>
 
 int main(int argc, char** argv) {
-    using namespace nova::fem;
+    using namespace toxal::fem;
     try {
         if (argc != 2) throw std::invalid_argument("Usage: adaptive TRACE");
         std::ofstream out(argv[1]);
@@ -40,7 +40,7 @@ int main(int argc, char** argv) {
         opts.initial_step=.5; opts.max_step=.5; opts.min_step=.0001;
         opts.absolute_tolerance=2e-6; opts.relative_tolerance=0;
         opts.max_attempts=128;
-        opts.solver_options={4000,1e-12,1e-13,nova::linalg::PreconditionerType::IncompleteCholesky0};
+        opts.solver_options={4000,1e-12,1e-13,toxal::linalg::PreconditionerType::IncompleteCholesky0};
         double field_error=0, energy_error=0;
         std::size_t frames=0;
         opts.on_step=[&](std::size_t index,double time,const auto& state) {

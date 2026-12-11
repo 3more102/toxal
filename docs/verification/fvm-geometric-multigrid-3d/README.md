@@ -37,8 +37,8 @@ Build the scale experiment against a Release archive as in the
 Use the same executable and cap for both settings:
 
 ```sh
-(ulimit -v 786432; taskset -c 8 /tmp/nova-fvm-heat-3d 96)
-(ulimit -v 786432; taskset -c 8 /tmp/nova-fvm-heat-3d 96 mg)
+(ulimit -v 786432; taskset -c 8 /tmp/toxal-fvm-heat-3d 96)
+(ulimit -v 786432; taskset -c 8 /tmp/toxal-fvm-heat-3d 96 mg)
 ```
 
 An intentional build without the transpose post-sweep failed the

@@ -1,12 +1,12 @@
 #pragma once
 
-#include "nova/fem/transient_heat_2d.hpp"
+#include "toxal/fem/transient_heat_2d.hpp"
 
 #include <cstddef>
 #include <optional>
 #include <vector>
 
-namespace nova::fem::detail {
+namespace toxal::fem::detail {
 
 struct TransientHeat2DBoundaryData {
     std::vector<Point2D> coordinates;
@@ -50,4 +50,4 @@ struct TransientHeat2DStepCache {
     TransientHeat2DStepCache& cache
 );
 
-} // namespace nova::fem::detail
+} // namespace toxal::fem::detail

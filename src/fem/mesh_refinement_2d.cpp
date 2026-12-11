@@ -1,4 +1,4 @@
-#include "nova/fem/mesh_refinement_2d.hpp"
+#include "toxal/fem/mesh_refinement_2d.hpp"
 
 #include <algorithm>
 #include <array>
@@ -10,7 +10,7 @@
 #include <utility>
 #include <vector>
 
-namespace nova::fem {
+namespace toxal::fem {
 namespace {
 
 using EdgeKey = std::pair<std::size_t, std::size_t>;
@@ -223,4 +223,4 @@ std::vector<double> prolongate_p1_uniform_2d(
     return values;
 }
 
-} // namespace nova::fem
+} // namespace toxal::fem

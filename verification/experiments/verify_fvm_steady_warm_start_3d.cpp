@@ -1,4 +1,4 @@
-#include "nova/fvm/steady_heat_3d.hpp"
+#include "toxal/fvm/steady_heat_3d.hpp"
 
 #include <algorithm>
 #include <charconv>
@@ -13,7 +13,7 @@
 #include <utility>
 
 namespace {
-using namespace nova::fvm;
+using namespace toxal::fvm;
 constexpr double hot = 310.0, old_ambient = 290.0, new_ambient = 290.1, h = 4.0;
 constexpr double k_left = 0.5, k_right = 20.0, split = 0.5;
 
@@ -27,7 +27,7 @@ struct Measure {
     SteadyHeat3DTimings timings;
 };
 
-Measure measure(const SteadyHeat3DProblem& p,const nova::linalg::SolverOptions& options,
+Measure measure(const SteadyHeat3DProblem& p,const toxal::linalg::SolverOptions& options,
                 std::span<const double> seed,bool profile=false) {
     const auto begin=std::chrono::steady_clock::now();
     SteadyHeat3DTimings timings;
@@ -82,7 +82,7 @@ int main(int argc,char** argv) {
     try {
         const bool profile=argc==4 && std::string_view(argv[3])=="--profile";
         require(argc==3 || profile,
-                "Usage: nova_fvm_steady_warm_start_3d N cold-first|warm-first [--profile]");
+                "Usage: toxal_fvm_steady_warm_start_3d N cold-first|warm-first [--profile]");
         const std::string_view size=argv[1],order=argv[2];
         std::size_t n=0;
         const auto parsed=std::from_chars(size.data(),size.data()+size.size(),n);
@@ -99,7 +99,7 @@ int main(int argc,char** argv) {
         p.boundary[0]={HeatBoundaryKind::Temperature,[](double,double,double){return hot;},0};
         auto ambient=old_ambient;
         p.boundary[1]={HeatBoundaryKind::Convection,[&](double,double,double){return ambient;},h};
-        const nova::linalg::SolverOptions controls{2000,0.0,1e-8,nova::linalg::PreconditionerType::None};
+        const toxal::linalg::SolverOptions controls{2000,0.0,1e-8,toxal::linalg::PreconditionerType::None};
         auto prior=measure(p,controls,{});
         (void)audit(prior.solve,n,old_ambient);
         ambient=new_ambient;

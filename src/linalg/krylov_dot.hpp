@@ -4,7 +4,7 @@
 #include <cmath>
 #include <vector>
 
-namespace nova::linalg::detail {
+namespace toxal::linalg::detail {
 
 // A mantissa/exponent inner product prevents tiny Krylov products from
 // underflowing when their ratio (alpha or beta) is representable.
@@ -48,4 +48,4 @@ struct ScaledDot { double mantissa{}; int exponent{}; };
     return {left_mantissa * right_mantissa, left_exponent + right_exponent};
 }
 
-} // namespace nova::linalg::detail
+} // namespace toxal::linalg::detail

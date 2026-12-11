@@ -12,8 +12,8 @@ from PySide6.QtCore import QEventLoop, QPoint, Qt, QTimer
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QFileDialog, QToolBar
 
-from nova_desktop.app import Window, configure_application
-from nova_desktop.field import NodalField
+from toxal_desktop.app import Window, configure_application
+from toxal_desktop.field import NodalField
 
 
 class DesktopWorkflow(unittest.TestCase):
@@ -65,11 +65,11 @@ class DesktopWorkflow(unittest.TestCase):
     def test_product_branding_preserves_settings_identity(self):
         self.assertTrue(self.win.windowTitle().endswith("Toxal Thermal"))
         self.assertEqual(self.app.applicationDisplayName(), "Toxal Thermal")
-        self.assertEqual(self.app.organizationName(), "NOVA Multiphysics")
-        self.assertEqual(self.app.applicationName(), "NOVA Thermal")
+        self.assertEqual(self.app.organizationName(), "TOXAL Multiphysics")
+        self.assertEqual(self.app.applicationName(), "TOXAL Thermal")
 
     def test_create_save_reopen_solve_probe_and_export(self):
-        project = self.directory / "قياس thermal model.nova"
+        project = self.directory / "قياس thermal model.toxal"
         exported = self.directory / "exported.vtk"
         field = self.win.editor.fields["project"]
         field.selectAll()
@@ -112,7 +112,7 @@ class DesktopWorkflow(unittest.TestCase):
         self.assertTrue(self.win.dirty)
 
     def test_invalid_save_solve_and_open_preserve_project(self):
-        path = self.directory / "saved.nova"
+        path = self.directory / "saved.toxal"
         self.assertTrue(self.win.save_to(path))
         expected = path.read_bytes()
         self.win.editor.fields["k"].setText("-1")
@@ -121,8 +121,8 @@ class DesktopWorkflow(unittest.TestCase):
         self.assertFalse(self.wait_for_study(self.win.start_solve))
         self.assertIn("conductivity", self.win.console.toPlainText().lower())
         self.assertFalse(self.win.export_action.isEnabled())
-        damaged = self.directory / "damaged.nova"
-        damaged.write_text("NOVA_PROJECT 9000\n", encoding="ascii")
+        damaged = self.directory / "damaged.toxal"
+        damaged.write_text("TOXAL_PROJECT 9000\n", encoding="ascii")
         self.assertFalse(self.win.open_path(damaged))
         self.assertEqual(self.win.editor.fields["k"].text(), "-1")
         self.assertEqual(self.win.path, path)
@@ -152,10 +152,10 @@ class DesktopWorkflow(unittest.TestCase):
         editor.set_boundary("zmin", "outward_flux", "22.5")
         editor.set_boundary("zmax", "outward_flux", "-22.5")
 
-        project = self.directory / "anisotropic.nova"
+        project = self.directory / "anisotropic.toxal"
         self.assertTrue(self.win.save_to(project), self.win.console.toPlainText())
         saved = project.read_text(encoding="ascii")
-        self.assertTrue(saved.startswith("NOVA_PROJECT 2\n"))
+        self.assertTrue(saved.startswith("TOXAL_PROJECT 2\n"))
         material = next(line.split() for line in saved.splitlines()
                         if line.startswith("material "))
         self.assertEqual(material[:3], ["material", "benchmark-solid", "anisotropic"])
@@ -236,7 +236,7 @@ class DesktopWorkflow(unittest.TestCase):
         editor.set_boundary("ymin", "outward_flux", "-12.5")
         editor.set_boundary("zmax", "convection", "2", "290.25")
         editor.preconditioner.setCurrentText("ic0")
-        path = self.directory / "settings.nova"
+        path = self.directory / "settings.toxal"
         self.assertTrue(self.win.save_to(path))
         original = path.read_bytes()
         self.win.new_project()
@@ -252,6 +252,6 @@ class DesktopWorkflow(unittest.TestCase):
 if __name__ == "__main__":
     if len(sys.argv) != 2:
         raise SystemExit("Usage: python test_desktop.py INSTALLED_SOLVER_BIN_DIR")
-    name = "nova-run.exe" if os.name == "nt" else "nova-run"
+    name = "toxal-run.exe" if os.name == "nt" else "toxal-run"
     RUNNER = str((Path(sys.argv.pop(1)) / name).resolve(strict=True))
     unittest.main(verbosity=2)

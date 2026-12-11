@@ -1,4 +1,4 @@
-#include "nova/physics/coherent_two_port.hpp"
+#include "toxal/physics/coherent_two_port.hpp"
 #include <array>
 #include <iostream>
 #include <stdexcept>
@@ -8,7 +8,7 @@ void near(double a,double b,double tol,const char* msg) {
     if (!std::isfinite(a) || std::abs(a-b)>tol) throw std::runtime_error(msg);
 }
 
-void complex_near(nova::optics::Complex actual, nova::optics::Complex expected,
+void complex_near(toxal::optics::Complex actual, toxal::optics::Complex expected,
                   const char* message) {
     near(std::abs(actual - expected), 0.0, 1e-12, message);
 }
@@ -22,10 +22,10 @@ struct FilmLoss {
 // The incident waves and material are the only inputs: this reference does
 // not use the stack solver's S matrix or its inferred outgoing power.
 FilmLoss integrate_film_loss(double lambda, double left, double right, double angle,
-                            nova::optics::Polarization pol, nova::optics::Layer film,
-                            nova::optics::Complex a, nova::optics::Complex b,
+                            toxal::optics::Polarization pol, toxal::optics::Layer film,
+                            toxal::optics::Complex a, toxal::optics::Complex b,
                             int panels) {
-    using namespace nova::optics;
+    using namespace toxal::optics;
     const bool tm = pol == Polarization::tm;
     const double p = left * std::sin(angle);
     const double k0 = 2.0 * std::numbers::pi_v<double> / lambda;
@@ -62,8 +62,8 @@ FilmLoss integrate_film_loss(double lambda, double left, double right, double an
     return {scale * (transverse + longitudinal), scale * longitudinal};
 }
 
-void verify_material_energy_balance(nova::optics::Polarization pol) {
-    using namespace nova::optics;
+void verify_material_energy_balance(toxal::optics::Polarization pol) {
+    using namespace toxal::optics;
     constexpr double lambda = 1.55e-6;
     constexpr double left = 1.32;
     constexpr double right = 1.08;
@@ -99,8 +99,8 @@ void verify_material_energy_balance(nova::optics::Polarization pol) {
 }
 
 void verify_single_film(double lambda, double left, double right, double angle,
-                        nova::optics::Polarization pol, nova::optics::Layer film) {
-    using namespace nova::optics;
+                        toxal::optics::Polarization pol, toxal::optics::Layer film) {
+    using namespace toxal::optics;
     const std::array<Layer, 1> layers{film};
     const auto s = coherent_two_port(lambda, left, right, angle, pol, layers);
     const double transverse = left * std::sin(angle);
@@ -142,7 +142,7 @@ void verify_single_film(double lambda, double left, double right, double angle,
 }
 }
 int main() {
-    using namespace nova::optics;
+    using namespace toxal::optics;
     constexpr double lambda=1.55e-6;
     try {
         for (auto pol : {Polarization::te,Polarization::tm}) {

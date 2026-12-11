@@ -31,10 +31,10 @@ negative control must increase the temperature L2 error despite satisfying
 the same discrete balance and integrated Neumann gates.
 
 ```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DNOVA_BUILD_TESTS=ON
-cmake --build build --target nova_tensor_spatial_convergence
-ctest --test-dir build -R '^nova_tensor_spatial_convergence$' --output-on-failure
-(ulimit -v 1048576; taskset -c 8 ./build/nova_tensor_spatial_convergence larger)
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DTOXAL_BUILD_TESTS=ON
+cmake --build build --target toxal_tensor_spatial_convergence
+ctest --test-dir build -R '^toxal_tensor_spatial_convergence$' --output-on-failure
+(ulimit -v 1048576; taskset -c 8 ./build/toxal_tensor_spatial_convergence larger)
 ```
 
 Select a CPU available within the current affinity mask. The larger run

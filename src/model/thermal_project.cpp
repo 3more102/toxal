@@ -1,4 +1,4 @@
-#include "nova/model/thermal_project.hpp"
+#include "toxal/model/thermal_project.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -7,7 +7,7 @@
 #include <string_view>
 #include <utility>
 
-namespace nova::model {
+namespace toxal::model {
 namespace {
 
 bool valid_id(std::string_view id) {
@@ -164,4 +164,4 @@ ThermalStudyResult solve_thermal_project(const ThermalProject& project) {
     return {std::move(problem.mesh), std::move(temperature), std::move(fluxes), balance, project.generation_w_m3};
 }
 
-} // namespace nova::model
+} // namespace toxal::model

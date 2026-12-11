@@ -1,4 +1,4 @@
-#include "nova/fvm/steady_heat_2d.hpp"
+#include "toxal/fvm/steady_heat_2d.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -9,7 +9,7 @@
 #include <string>
 
 int main(int argc,char** argv) {
-    using namespace nova::fvm;
+    using namespace toxal::fvm;
     if (argc<2 || argc>3) throw std::invalid_argument("Usage: verify_fvm_heat_scale EVEN_N [mg]");
     const bool mg=argc==3 && std::string(argv[2])=="mg";
     if (argc==3 && !mg) throw std::invalid_argument("Unknown preconditioner.");
@@ -23,8 +23,8 @@ int main(int argc,char** argv) {
     for (std::size_t c=0;c<n*n;++c) p.conductivity_W_m_K[c]=c%n < n/2 ? 1 : 10;
     p.boundary[0]={HeatBoundaryKind::Temperature,[](double,double){return 310.0;},0};
     p.boundary[1]={HeatBoundaryKind::Convection,[](double,double){return 290.0;},4};
-    const nova::linalg::SolverOptions controls{5000,2e-13,1e-15,
-        mg ? nova::linalg::PreconditionerType::None : nova::linalg::PreconditionerType::IncompleteCholesky0};
+    const toxal::linalg::SolverOptions controls{5000,2e-13,1e-15,
+        mg ? toxal::linalg::PreconditionerType::None : toxal::linalg::PreconditionerType::IncompleteCholesky0};
     const auto start=std::chrono::steady_clock::now();
     const auto r=solve_steady_heat_2d(p,controls);
     const auto seconds=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();

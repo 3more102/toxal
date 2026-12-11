@@ -41,7 +41,7 @@ This is not an endurance result or a comparison with another product.
 From a configured Release build with verification targets enabled:
 
 ```sh
-python3 docs/verification/thermal-m2-hybrid-capacity-100k/run.py build/nova_thermal_tabulated_storage dense-24 --cpu 8 --n 24 --pairs 4 --dense-knots --grouped-secant
+python3 docs/verification/thermal-m2-hybrid-capacity-100k/run.py build/toxal_thermal_tabulated_storage dense-24 --cpu 8 --n 24 --pairs 4 --dense-knots --grouped-secant
 ```
 
 Select an idle CPU allowed by the current process.

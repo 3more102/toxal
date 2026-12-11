@@ -1,5 +1,5 @@
 #include "space_time_tensor_fixture.hpp"
-#include "nova/fem/error_norms_3d.hpp"
+#include "toxal/fem/error_norms_3d.hpp"
 
 #include <algorithm>
 #include <array>
@@ -65,7 +65,7 @@ Evidence run(unsigned n, bool omit_curvature_flux) {
     opts.steps=steps;
     opts.retain_step_solutions=false;
     opts.solver_options.relative_tolerance=1e-13;
-    opts.solver_options.preconditioner=nova::linalg::PreconditionerType::IncompleteCholesky0;
+    opts.solver_options.preconditioner=toxal::linalg::PreconditionerType::IncompleteCholesky0;
     Evidence evidence;
     std::size_t accepted=0;
     opts.on_accepted_step=[&](std::size_t i,const auto&,const auto& row,const auto& solve) {

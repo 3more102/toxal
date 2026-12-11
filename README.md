@@ -92,10 +92,10 @@ On Windows with a multi-configuration generator, executables are typically found
 
 Open **Toxal Thermal** to create, save, solve and probe a supported box study. [Desktop installation and user guide](docs/THERMAL_DESKTOP.md).
 
-The installed `nova-run` executable opens a versioned `.nova` model, generates a tetrahedral box mesh and solves stationary heat conduction. The example runs without custom C++ or an external mesher.
+The installed `toxal-run` executable opens a versioned `.toxal` model, generates a tetrahedral box mesh and solves stationary heat conduction. The example runs without custom C++ or an external mesher.
 
 ~~~bash
-./build/nova-run solve examples/projects/convecting_wall.nova --vtk wall.vtk
+./build/toxal-run solve examples/projects/convecting_wall.toxal --vtk wall.vtk
 ~~~
 
 The output includes temperature extrema, CG residual and signed heat rates. [Project format, analytical checks and limits](docs/THERMAL_PROJECT.md) · [Commercial readiness matrix](docs/COMMERCIAL_READINESS.md).
@@ -109,7 +109,7 @@ Run these commands from the repository root after building the examples.
 The sample mesh has two material regions and tagged exterior surfaces. This run applies fixed temperature, convection, and two thermal conductivities, then exports a ParaView-readable VTK file.
 
 ~~~bash
-./build/nova_gmsh_diffusion_3d \
+./build/toxal_gmsh_diffusion_3d \
   examples/gmsh_diffusion_3d/two_layer_wall.msh \
   --material 11 2 --material 22 6 \
   --temperature 101 400 \
@@ -122,7 +122,7 @@ For the **zero-volumetric-source** reference case, the analytical 1D solution gi
 Inspect mesh quality without performing a solve:
 
 ~~~bash
-./build/nova_gmsh_diffusion_3d \
+./build/toxal_gmsh_diffusion_3d \
   tests/data/unit_tetrahedron.msh \
   --check-mesh --min-mean-ratio 0.8
 ~~~
@@ -132,7 +132,7 @@ Read the [model conventions, SI units, quality checks and verification criteria]
 ### 2. Transient heat in a 3D solid
 
 ~~~bash
-./build/nova_gmsh_transient_heat_3d \
+./build/toxal_gmsh_transient_heat_3d \
   examples/gmsh_diffusion_3d/two_layer_wall.msh \
   --material 11 2 --material 22 6 \
   --capacity 11 2000000 --capacity 22 3500000 \
@@ -148,29 +148,29 @@ Open `heated_wall.pvd` in **ParaView** to visualize temperature over time. The C
 ### 3. Additional numerical demonstrations
 
 ~~~bash
-./build/nova_poisson_1d
-./build/nova_diffusion_2d
-./build/nova_transient_heat_2d
-./build/nova_adaptive_heat_2d
-./build/nova_nonlinear_diffusion_1d
-./build/nova_electrostatics_3d
+./build/toxal_poisson_1d
+./build/toxal_diffusion_2d
+./build/toxal_transient_heat_2d
+./build/toxal_adaptive_heat_2d
+./build/toxal_nonlinear_diffusion_1d
+./build/toxal_electrostatics_3d
 ~~~
 
 The 3D elasticity and selected advanced electrostatic/adaptation workflows are currently exposed through **C++ APIs and test cases**, not dedicated end-user CLI applications.
 
 ## C++ SDK integration
 
-Toxal's core can be installed and consumed using CMake package discovery. Existing commands (`nova-run`, `nova-desktop`), the `NOVA` CMake package and `NOVA::Core` target, and `.nova` project files keep their names and formats for compatibility:
+Toxal's core can be installed and consumed using CMake package discovery. Existing commands (`toxal-run`, `toxal-desktop`), the `TOXAL` CMake package and `TOXAL::Core` target, and `.toxal` project files keep their names and formats for compatibility:
 
 ~~~bash
-cmake --install build --config Release --prefix ./nova-sdk
+cmake --install build --config Release --prefix ./toxal-sdk
 ~~~
 
 In a separate C++20 CMake project:
 
 ~~~cmake
-find_package(NOVA 0.8 CONFIG REQUIRED)
-target_link_libraries(your_target PRIVATE NOVA::Core)
+find_package(TOXAL 0.8 CONFIG REQUIRED)
+target_link_libraries(your_target PRIVATE TOXAL::Core)
 ~~~
 
 Configure the consuming project with `CMAKE_PREFIX_PATH` pointing to the installation prefix. The package is **pre-1.0** and has **no guaranteed stable API or ABI**. For full external-consumer compilation and testing instructions, see [SDK installation and verification](docs/SDK_INSTALL.md).
@@ -200,7 +200,7 @@ The command reports the results for **your build and environment**. No numerical
 Toxal separates numerical infrastructure from physics modules and integration boundaries:
 
 ~~~text
-include/nova/      Public C++ API headers
+include/toxal/      Public C++ API headers
 src/linalg/        Sparse matrices, iterative linear solvers and preconditioners
 src/fem/           Meshes, finite elements, assembly, time integration and indicators
 src/physics/       Physics-facing interfaces and operators
@@ -237,3 +237,5 @@ Toxal Multiphysics is ongoing experimental software research. It is **not safety
 ---
 
 **Toxal Multiphysics** · *Independent numerical engineering. Verification first.*
+
+See the [Toxal roadmap](docs/TOXAL_ROADMAP.md) for the geometry, solver, desktop, and distribution verification milestones.

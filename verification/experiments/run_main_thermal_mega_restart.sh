@@ -12,7 +12,7 @@ cd "$3"
 for variant in previous candidate; do
     "${CXX:-c++}" -O3 -DNDEBUG -std=c++20 -I"$previous/include" \
         "$source_root/verify_main_mixed_film_scale_3d.cpp" \
-        "${!variant}/build/libnova_core.a" -o "$variant"
+        "${!variant}/build/libtoxal_core.a" -o "$variant"
 done
 
 ./candidate mixed-mega continuous.trace > continuous.csv

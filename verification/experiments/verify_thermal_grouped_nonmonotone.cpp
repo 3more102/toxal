@@ -1,6 +1,6 @@
-#include "nova/fem/nonlinear_heat_step_3d.hpp"
-#include "nova/fem/tetrahedron_h1.hpp"
-#include "nova/model/tabulated_thermal_material_3d.hpp"
+#include "toxal/fem/nonlinear_heat_step_3d.hpp"
+#include "toxal/fem/tetrahedron_h1.hpp"
+#include "toxal/model/tabulated_thermal_material_3d.hpp"
 
 #include <algorithm>
 #include <array>
@@ -15,7 +15,7 @@
 #include <vector>
 
 namespace {
-using namespace nova::fem;
+using namespace toxal::fem;
 constexpr auto rows=257u;
 constexpr double volume=.375, dt=.5, slope=.03125;
 constexpr std::array affine_t{300.125,301.40625,300.375,300.40625};
@@ -69,8 +69,8 @@ auto run(std::size_t n,bool grouped,bool affine,bool offgrid,bool omit_cross_flu
     const double gradient=affine ? slope : 0.;
     const auto [data,bytes]=material_input(affine);
     std::istringstream input(bytes);
-    auto law=grouped ? nova::model::read_tabulated_thermal_material_3d_grouped(input)
-                     : nova::model::read_tabulated_thermal_material_3d(input);
+    auto law=grouped ? toxal::model::read_tabulated_thermal_material_3d_grouped(input)
+                     : toxal::model::read_tabulated_thermal_material_3d(input);
     const auto underlying=law.enthalpy_secant;
     std::size_t long_calls=0, short_calls=0;
     law.enthalpy_secant=[&](double a,double b) {
@@ -200,7 +200,7 @@ int main(int argc,char** argv) try {
     const bool offgrid=option=="--offgrid" || split_aligned;
     const bool flux_control=option=="--cross-flux-control";
     const bool affine=offgrid || flux_control || option=="--affine";
-    require(argc<=2 || affine,"Usage: nova_thermal_grouped_nonmonotone [mesh divisions"
+    require(argc<=2 || affine,"Usage: toxal_thermal_grouped_nonmonotone [mesh divisions"
             " [--affine|--offgrid|--split-aligned|--cross-flux-control]]");
     if (argc>=2) {
         const std::string_view arg=argv[1];

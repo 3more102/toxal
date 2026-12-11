@@ -53,7 +53,7 @@ def temperature_range(stdout: str) -> tuple[float, float]:
 
 def verify(executable: Path) -> None:
     baseline = run(executable)
-    with tempfile.TemporaryDirectory(prefix="nova-thermal-pvd-") as directory:
+    with tempfile.TemporaryDirectory(prefix="toxal-thermal-pvd-") as directory:
         target = Path(directory) / "thermal_case.pvd"
         result = run(executable, "--vtk-series", str(target))
         assert "ParaView collection:" in result

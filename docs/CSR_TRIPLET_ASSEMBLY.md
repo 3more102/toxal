@@ -18,9 +18,9 @@ at a time without storing a full triplet list.
 ## Verification
 
 ```sh
-ctest --test-dir build -R nova_csr_triplet_assembly
-build/nova_csr_triplet_assembly_reference ordered scale
-build/nova_csr_triplet_assembly_reference scrambled scale
+ctest --test-dir build -R toxal_csr_triplet_assembly
+build/toxal_csr_triplet_assembly_reference ordered scale
+build/toxal_csr_triplet_assembly_reference scrambled scale
 ```
 
 The seven-point 3D stencil witness verifies every matrix-vector result against

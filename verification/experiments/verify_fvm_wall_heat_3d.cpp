@@ -1,4 +1,4 @@
-#include "nova/fvm/transient_heat_3d.hpp"
+#include "toxal/fvm/transient_heat_3d.hpp"
 
 #include <algorithm>
 #include <array>
@@ -12,7 +12,7 @@
 #include <vector>
 
 int main(int argc,char** argv) {
-    using namespace nova::fvm;
+    using namespace toxal::fvm;
     const auto n=argc>=2?std::strtoul(argv[1],nullptr,10):32UL;
     const bool independent=argc==3 && std::string_view(argv[2])=="--independent";
     if (argc>3 || (argc==3 && !independent)) return 2;
@@ -36,8 +36,8 @@ int main(int argc,char** argv) {
     p.source_schedule={{0.,.5},{3./128.,2.},{15./128.,0.}};
     if (independent)
         p.face_outward_flux_schedule[1]={{0.,1.},{5./128.,0.},{10./128.,2.},{17./128.,0.}};
-    const nova::linalg::SolverOptions options{
-        5000,2e-13,1e-17,nova::linalg::PreconditionerType::IncompleteCholesky0};
+    const toxal::linalg::SolverOptions options{
+        5000,2e-13,1e-17,toxal::linalg::PreconditionerType::IncompleteCholesky0};
     const auto start=std::chrono::steady_clock::now();
     const auto r=solve_transient_heat_3d(p,options);
     const auto elapsed=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();

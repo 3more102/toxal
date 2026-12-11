@@ -1,6 +1,6 @@
 # Coherent planar optical two-port reference
 
-`nova/physics/coherent_two_port.hpp` extends the isotropic oblique stack reference
+`toxal/physics/coherent_two_port.hpp` extends the isotropic oblique stack reference
 to simultaneous coherent illumination from two propagating, lossless exterior
 ports. Both excitations share the same transverse wavevector and TE or TM
 polarization. The right angle follows Snell's law; the reversed layer sequence
@@ -21,7 +21,7 @@ device. No evanescent exterior ports, anisotropy, gain, finite beams or
 incoherent phase averaging are supported. Near-grazing/critical or ill-conditioned
 states may be rejected.
 
-CTest target: `nova_coherent_two_port_tests`. Tests include lossless unequal
+CTest target: `toxal_coherent_two_port_tests`. Tests include lossless unequal
 exterior media, TE/TM reciprocity, asymmetric passive stacks, one-sided parity,
 phase sweeps, independent even/odd Fabry-Perot eigenchannels and invalid ports.
 
@@ -33,13 +33,13 @@ complex illumination. This is not an independent volume-loss measurement.
 
 ## Run the phase-sweep example
 
-With `NOVA_BUILD_EXAMPLES=ON` (the default), build the example and run either
+With `TOXAL_BUILD_EXAMPLES=ON` (the default), build the example and run either
 polarization:
 
 ```sh
-cmake --build build --target nova_coherent_two_port
-./build/nova_coherent_two_port te
-./build/nova_coherent_two_port tm
+cmake --build build --target toxal_coherent_two_port
+./build/toxal_coherent_two_port te
+./build/toxal_coherent_two_port tm
 ```
 
 The executable prints all four complex S parameters for a lossy film at

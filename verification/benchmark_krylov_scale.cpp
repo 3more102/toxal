@@ -1,6 +1,6 @@
 // Standalone driver: compile this same file against each library under comparison.
-#include "nova/linalg/bicgstab.hpp"
-#include "nova/linalg/gmres.hpp"
+#include "toxal/linalg/bicgstab.hpp"
+#include "toxal/linalg/gmres.hpp"
 
 #include <algorithm>
 #include <array>
@@ -80,7 +80,7 @@ bool measure(std::string_view name, const std::vector<double>& exact,
 } // namespace
 
 int main() {
-    using namespace nova::linalg;
+    using namespace toxal::linalg;
     std::vector<double> exact(dimension), unit_load(dimension);
     std::vector<Triplet> entries;
     for (std::size_t i = 0; i < dimension; ++i) {

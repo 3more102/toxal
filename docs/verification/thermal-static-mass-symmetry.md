@@ -40,7 +40,7 @@ Run from the project root after a Release build:
 ```sh
 c++ -std=c++20 -O3 -DNDEBUG -Iinclude \
   verification/experiments/verify_static_thermal_mass_symmetry.cpp \
-  build/libnova_core.a -o build/verify_static_thermal_mass_symmetry
+  build/libtoxal_core.a -o build/verify_static_thermal_mass_symmetry
 build/verify_static_thermal_mass_symmetry
 ```
 

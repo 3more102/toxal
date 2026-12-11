@@ -8,12 +8,12 @@ From the repository root on a single-configuration CMake build:
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release --parallel
 ctest --test-dir build -C Release --output-on-failure
-./build/nova_gmsh_diffusion_3d examples/gmsh_diffusion_3d/two_layer_wall.msh --material 11 2 --material 22 6 --temperature 101 400 --convection 102 12 300 --vtk wall.vtk
-python verification/verify_tagged_conduction_3d.py ./build/nova_gmsh_diffusion_3d examples/gmsh_diffusion_3d/two_layer_wall.msh
+./build/toxal_gmsh_diffusion_3d examples/gmsh_diffusion_3d/two_layer_wall.msh --material 11 2 --material 22 6 --temperature 101 400 --convection 102 12 300 --vtk wall.vtk
+python verification/verify_tagged_conduction_3d.py ./build/toxal_gmsh_diffusion_3d examples/gmsh_diffusion_3d/two_layer_wall.msh
 ```
 
 On a Visual Studio multi-configuration build the executable is
-`build/Release/nova_gmsh_diffusion_3d.exe`. Open `wall.vtk` as a legacy
+`build/Release/toxal_gmsh_diffusion_3d.exe`. Open `wall.vtk` as a legacy
 unstructured grid. It has nodal `temperature`, cell `material_id` and cell
 `heat_flux` vectors in global Cartesian coordinates. With `--heat-source`
 the VTK result additionally contains `heat_generation` in W/m³ per cell,
@@ -50,7 +50,7 @@ The importer validates records, and names are scoped by geometric dimension
 (3 for volumes, 2 for boundary surfaces). Untagged IDs use numeric 0.
 
 ```sh
-nova_gmsh_diffusion_3d tests/data/unit_tetrahedron.msh \
+toxal_gmsh_diffusion_3d tests/data/unit_tetrahedron.msh \
   --material solid 1 --temperature fixed-temperature 0 --heat-source solid 20
 ```
 
@@ -59,7 +59,7 @@ interface vertices. Surface triangle records identify *exterior* faces. An inter
 physical triangle record is rejected. Omit interior surface records and identify
 the adjoining solids by their volume IDs. Unassigned exterior faces are insulated.
 The executable rejects absent, duplicate and conflicting assignments. The shorthand
-`nova_gmsh_diffusion_3d mesh.msh tag` runs the unit-conductivity, unit-source example
+`toxal_gmsh_diffusion_3d mesh.msh tag` runs the unit-conductivity, unit-source example
 with zero temperature on the selected tag.
 
 ### Gmsh MSH 4.1 and mesh-quality screening
@@ -67,7 +67,7 @@ with zero temperature on the selected tag.
 The public `read_gmsh_tetrahedra` importer accepts both MSH 2.2 ASCII and
 MSH 4.1 ASCII. For MSH 4.1 it maps entity physical groups and names, handles
 sparse node/element identifiers, multiple node and element blocks, and
-parametric node coordinates, then reuses NOVA's validated topology and
+parametric node coordinates, then reuses TOXAL's validated topology and
 outward-boundary-face extraction. The steady and transient Gmsh CLIs use this
 same importer, so the two study types share the same format and physical-group
 semantics.
@@ -82,7 +82,7 @@ may therefore require additional memory.
 Inspect a mesh without assigning materials or running the solver:
 
 ```sh
-./build/nova_gmsh_diffusion_3d tests/data/unit_tetrahedron41.msh --check-mesh
+./build/toxal_gmsh_diffusion_3d tests/data/unit_tetrahedron41.msh --check-mesh
 ```
 
 The report includes total tetrahedral volume, minimum mean ratio (0 to 1,
@@ -102,7 +102,7 @@ conductivity and source. Three degree-two face points integrate heat flux and
 convection. Convection adds an `h N_i N_j` face matrix and an `h T_inf N_i` load.
 A prescribed outward flux contributes `−q_out N_i` to the right-hand side.
 Symmetric elimination lifts prescribed temperatures into the free equations.
-NOVA assembles CSR and solves with Jacobi-preconditioned CG. Tagged mode uses a
+TOXAL assembles CSR and solves with Jacobi-preconditioned CG. Tagged mode uses a
 relative true-residual tolerance of 1e-12 with zero absolute tolerance. An
 unanchored connected component needs balanced loads and receives a volume-mean-zero
 reference temperature.
@@ -141,7 +141,7 @@ Run a mixed isotropic/anisotropic tagged wall (here off-diagonals are zero so
 the one-dimensional analytical reference remains valid):
 
 ```sh
-./build/nova_gmsh_diffusion_3d examples/gmsh_diffusion_3d/two_layer_wall.msh \
+./build/toxal_gmsh_diffusion_3d examples/gmsh_diffusion_3d/two_layer_wall.msh \
   --material-tensor 11 2 9 4 0 0 0 --material 22 6 \
   --temperature 101 400 --convection 102 12 300 --vtk anisotropic-wall.vtk
 ```
@@ -184,7 +184,7 @@ the output can be used as a strict energy-conservation certificate.
 
 Append `--jump-report` to a solved Gmsh case, or call
 `evaluate_interior_flux_jumps_3d` from
-`nova/fem/interior_flux_jumps_3d.hpp`, to inspect every shared tetrahedral
+`toxal/fem/interior_flux_jumps_3d.hpp`, to inspect every shared tetrahedral
 face. For an interior face `F`, let `q_1` and `q_2` be the adjacent
 cell-averaged raw P1 conductive fluxes, and let `n_1` and `n_2` be their
 outward unit normals. The signed jump is

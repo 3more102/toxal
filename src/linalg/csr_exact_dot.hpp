@@ -10,7 +10,7 @@
 #include <span>
 #include <stdexcept>
 
-namespace nova::linalg::detail {
+namespace toxal::linalg::detail {
 
 static_assert(sizeof(double) == sizeof(std::uint64_t));
 static_assert(std::numeric_limits<double>::is_iec559);
@@ -245,4 +245,4 @@ inline void add_exact_product(ExactAccumulator& positive, ExactAccumulator& nega
     return round_exact_difference(positive, negative);
 }
 
-} // namespace nova::linalg::detail
+} // namespace toxal::linalg::detail

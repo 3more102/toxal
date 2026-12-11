@@ -1,5 +1,5 @@
-#include "nova/fem/transient_heat_3d.hpp"
-#include "nova/io/thermal_checkpoint_3d.hpp"
+#include "toxal/fem/transient_heat_3d.hpp"
+#include "toxal/io/thermal_checkpoint_3d.hpp"
 #include "linux_process_peak.hpp"
 
 #include <chrono>
@@ -19,7 +19,7 @@
 #include <sys/resource.h>
 
 int main(int argc, char** argv) {
-    using namespace nova::fem;
+    using namespace toxal::fem;
     const auto require = [](bool ok, const char* msg) {
         if (!ok) throw std::runtime_error(msg);
     };
@@ -34,8 +34,8 @@ int main(int argc, char** argv) {
         const bool ledger_only=argc==8 && action=="--ledger";
         const bool stream_save=action=="--stream-save-v2";
         const bool require_crc=action=="--resume-v2", save_crc=action=="--save-v2" || stream_save;
-#ifndef NOVA_WITNESS_CHECKPOINT_V2
-        require(!require_crc && !save_crc,"Verified replay witness requires NOVA_WITNESS_CHECKPOINT_V2");
+#ifndef TOXAL_WITNESS_CHECKPOINT_V2
+        require(!require_crc && !save_crc,"Verified replay witness requires TOXAL_WITNESS_CHECKPOINT_V2");
 #endif
         const bool saving=action=="--save" || save_crc, resuming=action=="--resume" || require_crc,
                    fault=action=="--fault";
@@ -127,10 +127,10 @@ int main(int argc, char** argv) {
             std::ifstream checkpoint(argv[7], std::ios::binary);
             require(static_cast<bool>(checkpoint), "Unable to open input checkpoint");
             auto loaded =
-#ifdef NOVA_WITNESS_CHECKPOINT_V2
-                require_crc ? nova::io::read_verified_transient_heat_checkpoint_3d(checkpoint,mesh) :
+#ifdef TOXAL_WITNESS_CHECKPOINT_V2
+                require_crc ? toxal::io::read_verified_transient_heat_checkpoint_3d(checkpoint,mesh) :
 #endif
-                nova::io::read_transient_heat_checkpoint_3d(checkpoint,mesh);
+                toxal::io::read_transient_heat_checkpoint_3d(checkpoint,mesh);
             require(loaded.time>=start && std::fmod(loaded.time-start,dt)==0.0,
                     "Checkpoint off witness time grid");
             solve_start=loaded.time;
@@ -174,14 +174,14 @@ int main(int argc, char** argv) {
         double rejected_time=0, rejected_residual=0;
         std::string diagnostic;
         TransientHeat3DOptions o;
-#ifdef NOVA_WITNESS_EARLY_RELEASE_IC0
+#ifdef TOXAL_WITNESS_EARLY_RELEASE_IC0
         o.release_obsolete_ic0_early = std::getenv("TOXAL_EARLY_RELEASE_IC0") != nullptr;
 #endif
         o.start_time=solve_start; o.time_step=dt; o.steps=steps;
         o.scheme=TransientHeat3DScheme::CrankNicolson;
         o.retain_step_solutions=false;
         o.solver_options={4000,1e-12,1e-13,
-                          nova::linalg::PreconditionerType::IncompleteCholesky0};
+                          toxal::linalg::PreconditionerType::IncompleteCholesky0};
         if (const char* cap=std::getenv("TOXAL_CG_ITERATION_CAP")) {
             std::size_t used=0;
             const auto count=std::stoull(cap,&used);
@@ -206,7 +206,7 @@ int main(int argc, char** argv) {
         }
         Clock::time_point solver_begin;
         Clock::duration callback_time{};
-#ifdef NOVA_WITNESS_PHASE_TIMINGS
+#ifdef TOXAL_WITNESS_PHASE_TIMINGS
         std::ofstream phases, cg_phases;
         if (const char* path=std::getenv("TOXAL_ENDURANCE_CG_TIMINGS")) {
             require(std::getenv("TOXAL_ENDURANCE_PHASES")!=nullptr,
@@ -241,7 +241,7 @@ int main(int argc, char** argv) {
         }
 #endif
         const auto audit_step = [&](std::size_t step,
-                const TransientHeatStepDiagnostics3D& d, const nova::linalg::SolverResult& solver) {
+                const TransientHeatStepDiagnostics3D& d, const toxal::linalg::SolverResult& solver) {
             const auto k=step-1;
             const auto t=solve_start+step*dt;
             require(d.time==t,"Diagnostic time does not match accepted step");
@@ -269,7 +269,7 @@ int main(int argc, char** argv) {
             iters+=solver.iterations;
         };
         const auto append_ledger = [&](std::size_t step, const TransientHeatStepDiagnostics3D& d,
-                                       const nova::linalg::SolverResult& solver) {
+                                       const toxal::linalg::SolverResult& solver) {
             if (ledger.is_open()) {
                 ledger<<d.time<<','<<d.heat_content<<','<<d.source_energy<<','<<d.neumann_energy<<','
                       <<d.robin_energy<<','<<d.dirichlet_energy<<','<<d.balance_residual<<','
@@ -278,7 +278,7 @@ int main(int argc, char** argv) {
             }
         };
         const auto publish=[&](std::size_t step,double t,const auto& u,
-                const TransientHeatStepDiagnostics3D* d, const nova::linalg::SolverResult* solver) {
+                const TransientHeatStepDiagnostics3D* d, const toxal::linalg::SolverResult* solver) {
             const auto callback_begin=Clock::now();
             require(step == published && step < wall_flux.size() && t==solve_start+step*dt,
                     "Unexpected callback index or time");
@@ -346,11 +346,11 @@ int main(int argc, char** argv) {
                 }
                 std::ofstream file(staging,std::ios::binary | std::ios::trunc);
                 require(static_cast<bool>(file),"Unable to open staging checkpoint");
-#ifdef NOVA_WITNESS_CHECKPOINT_V2
-                if (save_crc) nova::io::write_checksummed_transient_heat_checkpoint_3d(file,mesh,t,u);
+#ifdef TOXAL_WITNESS_CHECKPOINT_V2
+                if (save_crc) toxal::io::write_checksummed_transient_heat_checkpoint_3d(file,mesh,t,u);
                 else
 #endif
-                nova::io::write_transient_heat_checkpoint_3d(file,mesh,t,u);
+                toxal::io::write_transient_heat_checkpoint_3d(file,mesh,t,u);
                 file.close();
                 require(static_cast<bool>(file),"Unable to close staging checkpoint");
                 if (!stream_save) std::filesystem::rename(staging,path);
@@ -358,12 +358,12 @@ int main(int argc, char** argv) {
             callback_time+=Clock::now()-callback_begin;
         };
         o.on_step=[&](std::size_t step,double t,const auto& u) {
-#ifdef NOVA_WITNESS_STREAM_STEP_LEDGER
+#ifdef TOXAL_WITNESS_STREAM_STEP_LEDGER
             if (step != 0) return;
 #endif
             publish(step,t,u,nullptr,nullptr);
         };
-#ifdef NOVA_WITNESS_STREAM_STEP_LEDGER
+#ifdef TOXAL_WITNESS_STREAM_STEP_LEDGER
         o.on_accepted_step=[&](std::size_t step,const auto& u,const auto& d,const auto& solver) {
             publish(step,d.time,u,&d,&solver);
         };
@@ -375,7 +375,7 @@ int main(int argc, char** argv) {
             const auto solver_seconds=std::chrono::duration<double>(Clock::now()-solver_begin-callback_time).count();
             require(!fault && published == steps+1 && result.diagnostics.size() == steps &&
                     result.linear_solvers.size() == steps, "Incomplete or unexpectedly successful solution");
-#ifndef NOVA_WITNESS_STREAM_STEP_LEDGER
+#ifndef TOXAL_WITNESS_STREAM_STEP_LEDGER
             for (std::size_t k=0;k<o.steps;++k) {
                 audit_step(k+1,result.diagnostics.at(k),result.linear_solvers.at(k));
                 append_ledger(k+1,result.diagnostics.at(k),result.linear_solvers.at(k));

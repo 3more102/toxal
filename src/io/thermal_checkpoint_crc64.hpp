@@ -6,7 +6,7 @@
 #include <cstdint>
 #include <limits>
 
-namespace nova::io::detail {
+namespace toxal::io::detail {
 
 // CRC-64/ECMA-182: non-reflected, init=0, xorout=0. Slice s is the
 // ordinary single-byte contribution advanced by s zero bytes.
@@ -60,4 +60,4 @@ private:
     std::uint64_t crc_{};
 };
 
-} // namespace nova::io::detail
+} // namespace toxal::io::detail

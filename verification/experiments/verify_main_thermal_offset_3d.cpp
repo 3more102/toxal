@@ -1,4 +1,4 @@
-#include "nova/fem/transient_heat_3d.hpp"
+#include "toxal/fem/transient_heat_3d.hpp"
 
 #include <algorithm>
 #include <array>
@@ -10,7 +10,7 @@
 #include <string_view>
 
 int main(int argc, char** argv) {
-    using namespace nova::fem;
+    using namespace toxal::fem;
     const auto require = [](bool ok, const char* msg) {
         if (!ok) throw std::runtime_error(msg);
     };
@@ -103,7 +103,7 @@ int main(int argc, char** argv) {
         o.scheme=TransientHeat3DScheme::CrankNicolson;
         o.retain_step_solutions=false;
         o.solver_options={4000,tight ? 1e-14 : 1e-12,tight ? 1e-15 : 1e-13,
-                           nova::linalg::PreconditionerType::IncompleteCholesky0};
+                           toxal::linalg::PreconditionerType::IncompleteCholesky0};
         o.on_step=[&](std::size_t step,double t,const auto& u) {
             require(step == published && step < wall_flux.size(),
                     "Unexpected callback index");

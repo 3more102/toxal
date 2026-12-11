@@ -1,4 +1,4 @@
-#include "nova/fvm/transient_heat_3d.hpp"
+#include "toxal/fvm/transient_heat_3d.hpp"
 
 #include <algorithm>
 #include <bit>
@@ -11,7 +11,7 @@
 #include <string>
 
 int main(int argc,char** argv) {
-    using namespace nova::fvm;
+    using namespace toxal::fvm;
     const auto n=argc==2?static_cast<std::size_t>(std::stoull(argv[1])):32;
     if (n<4 || n>128 || argc>2) throw std::invalid_argument("Expected N in [4,128].");
     const auto cells=n*n*n;
@@ -48,8 +48,8 @@ int main(int argc,char** argv) {
     p.energy_limit_J=1e-10;
     p.reuse_step_operators=true;
     p.source_schedule={{0.,1.},{.03125,2.},{.0625,0.},{.125,.5},{.1875,1.}};
-    const nova::linalg::SolverOptions options{
-        1000,2e-13,1e-17,nova::linalg::PreconditionerType::IncompleteCholesky0};
+    const toxal::linalg::SolverOptions options{
+        1000,2e-13,1e-17,toxal::linalg::PreconditionerType::IncompleteCholesky0};
 
     const auto begin=std::chrono::steady_clock::now();
     const auto r=solve_adaptive_transient_heat_3d(p,options);

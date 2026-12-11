@@ -1,9 +1,9 @@
-#include "nova/fem/tetrahedron_h1.hpp"
+#include "toxal/fem/tetrahedron_h1.hpp"
 
 #include <cmath>
 #include <stdexcept>
 
-namespace nova::fem {
+namespace toxal::fem {
 namespace {
 
 struct Vector3 {
@@ -87,4 +87,4 @@ evaluate_tetrahedron_p1_physical_gradients_3d(
     return result;
 }
 
-} // namespace nova::fem
+} // namespace toxal::fem

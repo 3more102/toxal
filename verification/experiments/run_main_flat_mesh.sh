@@ -13,10 +13,10 @@ cd "$4"
 for variant in prev candidate; do
     "${CXX:-c++}" -O3 -DNDEBUG -std=c++20 -I"$prev/include" \
         "$source_root/verify_main_flat_mesh_3d.cpp" \
-        "${!variant}/build/libnova_core.a" -o "mesh.$variant"
+        "${!variant}/build/libtoxal_core.a" -o "mesh.$variant"
     "${CXX:-c++}" -O3 -DNDEBUG -std=c++20 -I"$prev/include" \
         "$source_root/verify_main_mixed_film_scale_3d.cpp" \
-        "${!variant}/build/libnova_core.a" -o "solver.$variant"
+        "${!variant}/build/libtoxal_core.a" -o "solver.$variant"
 done
 for sample in 1 2; do
     if [[ $sample == 1 ]]; then order=(prev candidate); else order=(candidate prev); fi

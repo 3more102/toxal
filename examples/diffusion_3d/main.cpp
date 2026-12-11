@@ -1,11 +1,11 @@
-#include "nova/fem/diffusion_3d.hpp"
+#include "toxal/fem/diffusion_3d.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <iostream>
 
 int main() {
-    using namespace nova::fem;
+    using namespace toxal::fem;
 
     const auto box = make_box_mesh_3d(
         0.0, 1.0, 0.0, 1.0, 0.0, 1.0,
@@ -38,8 +38,8 @@ int main() {
         }
     }
 
-    nova::linalg::SolverOptions solver_options;
-    solver_options.preconditioner = nova::linalg::PreconditionerType::Jacobi;
+    toxal::linalg::SolverOptions solver_options;
+    solver_options.preconditioner = toxal::linalg::PreconditionerType::Jacobi;
     solver_options.relative_tolerance = 1.0e-11;
 
     const auto result = solve_scalar_diffusion_3d(problem, solver_options);
@@ -59,7 +59,7 @@ int main() {
         );
     }
 
-    std::cout << "NOVA 3D tetrahedral P1 diffusion\n"
+    std::cout << "TOXAL 3D tetrahedral P1 diffusion\n"
               << "Nodes: " << problem.mesh.nodes.size() << '\n'
               << "Tetrahedra: " << problem.mesh.elements.size() << '\n'
               << "CG iterations: " << result.linear_solver.iterations << '\n'

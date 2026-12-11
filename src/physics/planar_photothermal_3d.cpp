@@ -1,4 +1,4 @@
-#include "nova/physics/planar_photothermal_3d.hpp"
+#include "toxal/physics/planar_photothermal_3d.hpp"
 #include "planar_optical_power_gate.hpp"
 
 #include <algorithm>
@@ -7,7 +7,7 @@
 #include <string>
 #include <utility>
 
-namespace nova::physics {
+namespace toxal::physics {
 
 namespace {
 PlanarPhotothermal3DResult solve_planar_at_permittivity(
@@ -149,4 +149,4 @@ PlanarThermoOptic3DResult solve_planar_thermo_optic_3d(
     return out;
 }
 
-} // namespace nova::physics
+} // namespace toxal::physics

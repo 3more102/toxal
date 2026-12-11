@@ -22,12 +22,12 @@ The first-family lowest-order basis on each affine tetrahedron is w_ij = s_ij (l
 
 Run the full existing suite with:
 ```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DNOVA_BUILD_TESTS=ON
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DTOXAL_BUILD_TESTS=ON
 cmake --build build --config Release --parallel
 ctest --test-dir build -C Release --output-on-failure
 ```
 
-For manufactured errors, run ctest with -V -R nova_unit_tests.
+For manufactured errors, run ctest with -V -R toxal_unit_tests.
 
 ## Limits
 

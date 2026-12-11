@@ -1,9 +1,9 @@
-#include "nova/fem/h1_space_3d.hpp"
+#include "toxal/fem/h1_space_3d.hpp"
 
 #include <cmath>
 #include <stdexcept>
 
-namespace nova::fem {
+namespace toxal::fem {
 
 H1DofManager3D::H1DofManager3D(const TetrahedralMesh3D& mesh)
     : dof_count_(mesh.nodes.size()) {
@@ -49,4 +49,4 @@ std::vector<double> interpolate_p1_vertices_3d(
     return values;
 }
 
-} // namespace nova::fem
+} // namespace toxal::fem

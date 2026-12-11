@@ -1,4 +1,4 @@
-#include "nova/fem/mesh3d.hpp"
+#include "toxal/fem/mesh3d.hpp"
 #include "mesh3d_validation.hpp"
 
 #include <algorithm>
@@ -9,7 +9,7 @@
 #include <stdexcept>
 #include <utility>
 
-namespace nova::fem {
+namespace toxal::fem {
 namespace {
 
 struct Vector3 {
@@ -577,4 +577,4 @@ StructuredBoxMesh3D make_box_mesh_3d(
     return result;
 }
 
-} // namespace nova::fem
+} // namespace toxal::fem

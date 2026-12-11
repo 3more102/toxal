@@ -1,9 +1,9 @@
 #pragma once
 
-#include "nova/fem/transient_heat_3d.hpp"
+#include "toxal/fem/transient_heat_3d.hpp"
 #include "../linalg/shared_matrix_cg_cache.hpp"
 #include "element_jacobian_sequence.hpp"
-#include "nova/linalg/csr_matrix.hpp"
+#include "toxal/linalg/csr_matrix.hpp"
 
 #include <array>
 #include <cstddef>
@@ -14,7 +14,7 @@
 #include <utility>
 #include <vector>
 
-namespace nova::fem::detail {
+namespace toxal::fem::detail {
 
 struct PreparedTransientHeat3D {
     const TetrahedralMesh3D* mesh{};
@@ -203,4 +203,4 @@ struct TransientHeatPreparationTimings3D {
     TransientHeat3DStepCache& cache
 );
 
-} // namespace nova::fem::detail
+} // namespace toxal::fem::detail

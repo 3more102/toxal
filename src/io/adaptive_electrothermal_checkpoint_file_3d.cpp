@@ -1,4 +1,4 @@
-#include "nova/io/adaptive_electrothermal_checkpoint_file_3d.hpp"
+#include "toxal/io/adaptive_electrothermal_checkpoint_file_3d.hpp"
 
 #include "atomic_file.hpp"
 
@@ -6,7 +6,7 @@
 #include <sstream>
 #include <stdexcept>
 
-namespace nova::io {
+namespace toxal::io {
 namespace {
 namespace fs = std::filesystem;
 
@@ -60,4 +60,4 @@ load_adaptive_electrothermal_checkpoint_file_3d(
         file, expected_mesh, expected_model_id, expected_options);
 }
 
-} // namespace nova::io
+} // namespace toxal::io

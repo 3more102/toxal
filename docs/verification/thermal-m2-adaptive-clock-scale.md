@@ -39,10 +39,10 @@ passed. Windows and vendor results are unmeasured.
 
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build --target nova_core
+cmake --build build --target toxal_core
 c++ -O3 -DNDEBUG -std=c++20 -Iinclude \
   verification/experiments/verify_adaptive_clock_grid_scale_3d.cpp \
-  build/libnova_core.a -o clock-scale
+  build/libtoxal_core.a -o clock-scale
 python3 verification/experiments/run_adaptive_clock_grid_scale.py \
   ./clock-scale NEW_RESULTS_DIR --cpu 8 --cap-mib 1024
 ```

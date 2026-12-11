@@ -16,7 +16,7 @@ esac
 mkdir "$2"
 cd "$2"
 "${CXX:-c++}" -std=c++20 -Wall -Wextra -Wpedantic -O3 -DNDEBUG -I"$build/include" \
-    "$here/verify_main_dynamic_capacity_3d.cpp" "$build/build/libnova_core.a" -o soak
+    "$here/verify_main_dynamic_capacity_3d.cpp" "$build/build/libtoxal_core.a" -o soak
 run() (
     if [[ -n "${TOXAL_RESTART_VA_CAP_MIB:-}" ]]; then
         [[ "$TOXAL_RESTART_VA_CAP_MIB" =~ ^[1-9][0-9]{1,5}$ ]]

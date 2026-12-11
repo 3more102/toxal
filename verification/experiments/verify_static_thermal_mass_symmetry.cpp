@@ -1,4 +1,4 @@
-#include "nova/fem/adaptive_heat_3d.hpp"
+#include "toxal/fem/adaptive_heat_3d.hpp"
 #include "../../src/fem/transient_heat_3d_internal.hpp"
 
 #include <algorithm>
@@ -9,7 +9,7 @@
 #include <string_view>
 
 namespace {
-using namespace nova::fem;
+using namespace toxal::fem;
 constexpr double t0 = 0.25;
 void require(bool ok, const char* why) {
     if (!ok) throw std::runtime_error(why);
@@ -54,14 +54,14 @@ TransientHeat3DProblem scene() {
 }
 
 void verify_cancellation_step(const TransientHeat3DProblem& problem,
-                              const nova::fem::detail::PreparedTransientHeat3D& prepared) {
+                              const toxal::fem::detail::PreparedTransientHeat3D& prepared) {
     constexpr std::size_t i=21,j=22;
     TransientHeat3DOptions opt;
     opt.start_time=t0;
     opt.time_step=0.00027163046648683183;
     opt.steps=1;
     opt.scheme=TransientHeat3DScheme::CrankNicolson;
-    opt.solver_options={4000,1e-12,1e-13,nova::linalg::PreconditionerType::IncompleteCholesky0};
+    opt.solver_options={4000,1e-12,1e-13,toxal::linalg::PreconditionerType::IncompleteCholesky0};
     const auto& mass=prepared.mass;
     const auto& stiffness=prepared.stiffness;
     const double lhs_i=mass.at(i,j)+0.5*opt.time_step*stiffness.at(i,j);
@@ -73,8 +73,8 @@ void verify_cancellation_step(const TransientHeat3DProblem& problem,
     require(!prepared.constrained[i] && !prepared.constrained[j] &&
             prepared.robin.at(i,j)==0 && prepared.robin.at(j,i)==0,
             "Target pair has constrained nodes or a nonzero static Robin term.");
-    nova::fem::detail::TransientHeat3DStepCache cache;
-    const auto r=nova::fem::detail::solve_prepared_transient_heat_3d(
+    toxal::fem::detail::TransientHeat3DStepCache cache;
+    const auto r=toxal::fem::detail::solve_prepared_transient_heat_3d(
         prepared,opt,prepared.initial_state,cache);
     const auto* robin=cache.time_dependent_robin.next_matrix();
     require(cache.operators && robin,"Missing checked operators.");
@@ -83,7 +83,7 @@ void verify_cancellation_step(const TransientHeat3DProblem& problem,
             A.at(i,j)==A.at(j,i) && A.at(i,j)==lhs_i,
             "The repaired pair did not match its uncontaminated scalar reconstruction.");
     auto jacobi=opt;
-    jacobi.solver_options.preconditioner=nova::linalg::PreconditionerType::Jacobi;
+    jacobi.solver_options.preconditioner=toxal::linalg::PreconditionerType::Jacobi;
     const auto jref=solve_transient_heat_3d(problem,jacobi);
     double delta=0;
     for (std::size_t k=0;k<r.temperature.size();++k)
@@ -99,7 +99,7 @@ int main(int argc, char** argv) {
     try {
         const bool report_only = argc == 2 && std::string_view(argv[1]) == "--matrix";
         const auto p = scene();
-        const auto prepared = nova::fem::detail::prepare_transient_heat_3d(p, t0);
+        const auto prepared = toxal::fem::detail::prepare_transient_heat_3d(p, t0);
         if (argc==2 && std::string_view(argv[1])=="--cancellation-step") {
             verify_cancellation_step(p,prepared);
             return 0;
@@ -127,10 +127,10 @@ int main(int argc, char** argv) {
         opt.absolute_tolerance = 1e-6;
         opt.relative_tolerance = 1e-7;
         opt.solver_options = {4000, 1e-12, 1e-13,
-            nova::linalg::PreconditionerType::IncompleteCholesky0};
+            toxal::linalg::PreconditionerType::IncompleteCholesky0};
         const auto ic0 = solve_adaptive_heat_3d(p, opt);
         require(unequal == 0, "Static capacity matrix is not exactly symmetric.");
-        opt.solver_options.preconditioner = nova::linalg::PreconditionerType::Jacobi;
+        opt.solver_options.preconditioner = toxal::linalg::PreconditionerType::Jacobi;
         const auto jacobi = solve_adaptive_heat_3d(p, opt);
         require(ic0.final_time == opt.end_time && jacobi.final_time == opt.end_time &&
                 ic0.rejected_steps > 0 && ic0.accepted_steps == jacobi.accepted_steps &&

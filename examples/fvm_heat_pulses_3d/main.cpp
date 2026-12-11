@@ -1,4 +1,4 @@
-#include "nova/fvm/transient_heat_3d.hpp"
+#include "toxal/fvm/transient_heat_3d.hpp"
 
 #include <exception>
 #include <iomanip>
@@ -8,7 +8,7 @@
 #include <string_view>
 
 namespace {
-using namespace nova::fvm;
+using namespace toxal::fvm;
 
 constexpr std::size_t nx=8, ny=4, nz=4;
 constexpr double length=.08, width=.04, height=.04, ambient=300.;
@@ -38,7 +38,7 @@ int main(int argc,char** argv) {
     const std::string_view output=argc>2?argv[2]:"ledger";
     if (argc>3 || (mode!="fixed" && mode!="adaptive") ||
         (output!="ledger" && output!="profile")) {
-        std::cerr<<"Usage: nova_fvm_heat_pulses_3d [fixed|adaptive] [ledger|profile]\n";
+        std::cerr<<"Usage: toxal_fvm_heat_pulses_3d [fixed|adaptive] [ledger|profile]\n";
         return 2;
     }
 
@@ -62,8 +62,8 @@ int main(int argc,char** argv) {
         p.scheme=HeatTimeScheme::CrankNicolson;
         p.energy_limit_J=1e-8;
 
-        const nova::linalg::SolverOptions cg{
-            1000,1e-12,1e-16,nova::linalg::PreconditionerType::IncompleteCholesky0};
+        const toxal::linalg::SolverOptions cg{
+            1000,1e-12,1e-16,toxal::linalg::PreconditionerType::IncompleteCholesky0};
         std::cout.imbue(std::locale::classic());
         std::cout<<std::setprecision(std::numeric_limits<double>::max_digits10);
         if (mode=="adaptive") {

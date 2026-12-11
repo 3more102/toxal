@@ -1,6 +1,6 @@
-#include "nova/fvm/transient_heat_2d.hpp"
+#include "toxal/fvm/transient_heat_2d.hpp"
 
-#include "nova/linalg/conjugate_gradient.hpp"
+#include "toxal/linalg/conjugate_gradient.hpp"
 #include "cartesian_heat_multigrid.hpp"
 #include "cartesian_heat_faces.hpp"
 #include "../linalg/ordered_csr_builder.hpp"
@@ -14,7 +14,7 @@
 #include <stdexcept>
 #include <utility>
 
-namespace nova::fvm {
+namespace toxal::fvm {
 namespace {
 
 using detail::BoundaryFace;
@@ -308,4 +308,4 @@ TransientHeat2DResult solve_transient_heat_2d(const TransientHeat2DProblem& p,
     return out;
 }
 
-} // namespace nova::fvm
+} // namespace toxal::fvm

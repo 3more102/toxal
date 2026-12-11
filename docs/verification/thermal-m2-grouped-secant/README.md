@@ -64,10 +64,10 @@ From a Release build with verification targets:
 
 ```sh
 ulimit -v 786432
-taskset -c 8 build/nova_thermal_tabulated_intervals 4096 --compare-grouped
-taskset -c 8 build/nova_thermal_tabulated_intervals 4096 --benchmark-sequential
-taskset -c 8 build/nova_thermal_tabulated_intervals 4096 --benchmark-grouped
-taskset -c 8 build/nova_thermal_tabulated_storage 16 --dense-compare-grouped-capacity
+taskset -c 8 build/toxal_thermal_tabulated_intervals 4096 --compare-grouped
+taskset -c 8 build/toxal_thermal_tabulated_intervals 4096 --benchmark-sequential
+taskset -c 8 build/toxal_thermal_tabulated_intervals 4096 --benchmark-grouped
+taskset -c 8 build/toxal_thermal_tabulated_storage 16 --dense-compare-grouped-capacity
 ```
 
 For process-level timing, run `16 --dense-sampled-capacity` and

@@ -1,4 +1,4 @@
-#include "nova/physics/photothermal_3d.hpp"
+#include "toxal/physics/photothermal_3d.hpp"
 
 #include <cmath>
 #include <limits>
@@ -6,7 +6,7 @@
 #include <sstream>
 #include <stdexcept>
 
-namespace nova::physics {
+namespace toxal::physics {
 namespace {
 double checked_double(long double value) {
     if (!std::isfinite(value) ||
@@ -80,4 +80,4 @@ Photothermal3DResult solve_one_way_photothermal_3d(
     return result;
 }
 
-} // namespace nova::physics
+} // namespace toxal::physics

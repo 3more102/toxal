@@ -1,4 +1,4 @@
-#include "nova/io/vtk_legacy_3d.hpp"
+#include "toxal/io/vtk_legacy_3d.hpp"
 
 #include <cmath>
 #include <ios>
@@ -7,7 +7,7 @@
 #include <ostream>
 #include <stdexcept>
 
-namespace nova::io {
+namespace toxal::io {
 namespace {
 
 [[nodiscard]] bool valid_field_name(const std::string& name) noexcept {
@@ -76,7 +76,7 @@ void write_legacy_vtk_scalar_3d(
 
     StreamFormatGuard guard(output);
     output << "# vtk DataFile Version 3.0\n"
-           << "NOVA P1 tetrahedral scalar result\n"
+           << "TOXAL P1 tetrahedral scalar result\n"
            << "ASCII\n"
            << "DATASET UNSTRUCTURED_GRID\n"
            << "POINTS " << mesh.nodes.size() << " double\n";
@@ -145,4 +145,4 @@ void write_legacy_vtk_conduction_3d(
     if (!output) throw std::runtime_error("Failed to write VTK thermal cell data.");
 }
 
-} // namespace nova::io
+} // namespace toxal::io

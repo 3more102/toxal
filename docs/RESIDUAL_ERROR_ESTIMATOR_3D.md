@@ -1,6 +1,6 @@
 # 3D P1 diffusion residual indicator (experimental)
 
-NOVA provides an elementwise residual indicator for the stationary scalar
+TOXAL provides an elementwise residual indicator for the stationary scalar
 problem
 
 \[
@@ -37,10 +37,10 @@ diagnostic, for which the P1 normal flux jump is constant over each face.
 
 ## C++ API
 
-Include `nova/fem/residual_error_estimator_3d.hpp` and call:
+Include `toxal/fem/residual_error_estimator_3d.hpp` and call:
 
 ```cpp
-const auto indicators = nova::fem::estimate_diffusion_residual_error_3d(
+const auto indicators = toxal::fem::estimate_diffusion_residual_error_3d(
     mesh,
     nodal_values,        // one P1 value per mesh vertex
     element_conductivity,// one positive scalar k per tetrahedron
@@ -49,14 +49,14 @@ const auto indicators = nova::fem::estimate_diffusion_residual_error_3d(
 ```
 
 Pass an optional fifth argument, a vector of
-`nova::fem::NeumannResidualFace3D`, to evaluate natural-boundary
+`toxal::fem::NeumannResidualFace3D`, to evaluate natural-boundary
 flux mismatch on **explicitly selected** exterior triangles:
 
 ```cpp
-std::vector<nova::fem::NeumannResidualFace3D> faces{
+std::vector<toxal::fem::NeumannResidualFace3D> faces{
     {face, [](double, double, double) { return 0.0; }} // insulated face
 };
-const auto result = nova::fem::estimate_diffusion_residual_error_3d(
+const auto result = toxal::fem::estimate_diffusion_residual_error_3d(
     mesh, nodal_values, element_conductivity, source, faces);
 ```
 
@@ -71,7 +71,7 @@ Provide a zero callback explicitly for every insulated face to be included.
 ## Robin boundary residuals
 
 The six-argument overload additionally accepts a vector of
-`nova::fem::RobinResidualFace3D` (face, transfer coefficient `h`,
+`toxal::fem::RobinResidualFace3D` (face, transfer coefficient `h`,
 ambient field `u_infinity`). For the P1 face trace `u_h`, the implemented
 Robin term is `h_F * ||q_h dot n - h(x)*(u_h(x)-u_infinity(x))||^2_L2(F)`.
 The trace is interpolated from the three face vertices at each quadrature

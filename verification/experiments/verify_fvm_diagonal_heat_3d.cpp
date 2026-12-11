@@ -1,4 +1,4 @@
-#include "nova/fvm/transient_heat_3d.hpp"
+#include "toxal/fvm/transient_heat_3d.hpp"
 
 #include <algorithm>
 #include <array>
@@ -11,7 +11,7 @@
 #include <string>
 
 int main(int argc,char** argv) {
-    using namespace nova::fvm;
+    using namespace toxal::fvm;
     if (argc!=2) throw std::invalid_argument("Usage: verify_fvm_diagonal_heat_3d N");
     const auto n=static_cast<std::size_t>(std::stoull(argv[1]));
     if (n<8 || n>128) throw std::invalid_argument("Require N in [8,128].");
@@ -42,7 +42,7 @@ int main(int argc,char** argv) {
     for (std::size_t i=0;i<n;++i) mode[i]=std::cos(pi*(static_cast<double>(i)+.5)/nd);
     for (std::size_t c=0;c<cells;++c)
         p.initial_temperature_K[c]=300+mode[c%n]*mode[c/n%n]*mode[c/(n*n)];
-    const nova::linalg::SolverOptions options{5000,2e-12,1e-17,nova::linalg::PreconditionerType::None};
+    const toxal::linalg::SolverOptions options{5000,2e-12,1e-17,toxal::linalg::PreconditionerType::None};
     const auto start=std::chrono::steady_clock::now();
     const auto r=solve_transient_heat_3d(p,options);
     const auto seconds=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();

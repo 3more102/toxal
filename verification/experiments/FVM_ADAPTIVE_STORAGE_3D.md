@@ -15,11 +15,11 @@ Transient data stays scoped to a single run and is not reused across calls.
 
 ## Manufactured reference
 
-Build the reference via `NOVA_BUILD_TESTS=ON` and run:
+Build the reference via `TOXAL_BUILD_TESTS=ON` and run:
 
 ```sh
-cmake --build build --target nova_fvm_adaptive_storage_3d_reference
-./build/nova_fvm_adaptive_storage_3d_reference 64
+cmake --build build --target toxal_fvm_adaptive_storage_3d_reference
+./build/toxal_fvm_adaptive_storage_3d_reference 64
 ```
 
 The unit cube is insulated, with stretched cell widths in all directions,

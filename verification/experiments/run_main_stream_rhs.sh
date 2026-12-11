@@ -16,7 +16,7 @@ for variant in before after; do
     for spec in "heat:verify_main_dynamic_capacity_3d" "mix:verify_main_mixed_film_scale_3d" \
         "adaptive:verify_main_shared_material_adaptive_3d"; do
         "${CXX:-c++}" -std=c++20 -O3 -DNDEBUG -I"$root/include" "$here/${spec#*:}.cpp" \
-            "$root/build/libnova_core.a" -o "${spec%:*}.$variant"
+            "$root/build/libtoxal_core.a" -o "${spec%:*}.$variant"
     done
 done
 # Keep large processes sequential. The reference is known to fit at 8000 MiB.
@@ -53,7 +53,7 @@ cmp fault.before.csv fault.after.csv
 cmp fault.before.ledger fault.after.ledger
 grep -Fx 'capacity_reject,786432,3145728,1' fault.after.csv
 "${CXX:-c++}" -std=c++20 -O3 -DNDEBUG -I"$after/include" \
-    "$here/verify_streamed_rhs_allocations.cpp" "$after/build/libnova_core.a" -o alloc
+    "$here/verify_streamed_rhs_allocations.cpp" "$after/build/libtoxal_core.a" -o alloc
 ./alloc full alloc.full.trace >alloc.full.csv
 ./alloc stream alloc.stream.trace >alloc.stream.csv
 cmp alloc.full.trace alloc.stream.trace

@@ -56,12 +56,12 @@ root with the static core archive in that build directory:
 ```sh
 g++ -std=c++20 -O3 -I include \
   docs/verification/thermal-m2-source-quadrature/source_load_probe.cpp \
-  build/libnova_core.a -o build/source_load_probe
+  build/libtoxal_core.a -o build/source_load_probe
 (ulimit -v 786432; taskset -c 8 ./build/source_load_probe)
 ```
 
 Select an available CPU in place of 8 on another host. The primary regression
-is also in the normal unit-test executable `nova_tests`.
+is also in the normal unit-test executable `toxal_tests`.
 
 The Release build passed all 651 unit tests and 103 CTest groups. Fresh
 matched builds of v134 and this change produced byte-identical scientific CSV

@@ -1,6 +1,6 @@
-#include "nova/fem/error_norms_3d.hpp"
-#include "nova/model/oriented_thermal_material_3d.hpp"
-#include "nova/model/tabulated_thermal_material_3d.hpp"
+#include "toxal/fem/error_norms_3d.hpp"
+#include "toxal/model/oriented_thermal_material_3d.hpp"
+#include "toxal/model/tabulated_thermal_material_3d.hpp"
 
 #include <algorithm>
 #include <array>
@@ -12,7 +12,7 @@
 #include <utility>
 
 namespace {
-using namespace nova::fem;
+using namespace toxal::fem;
 constexpr double dt = 0.05;
 constexpr auto steps = 4;
 constexpr double horizon = steps * dt;
@@ -56,10 +56,10 @@ Witness run(std::size_t points, bool rotate) {
     }
     std::istringstream table("TOXAL_THERMAL_MATERIAL_V1 K J/(m3*K) W/(m*K)\n"
                              "295 12 1 3.5 2 0 0 0\n305 12 3 10.5 6 0 0 0\n");
-    auto material = nova::model::read_tabulated_thermal_material_3d(table);
+    auto material = toxal::model::read_tabulated_thermal_material_3d(table);
     if (rotate) {
-        constexpr nova::model::MaterialAxes3D rotation{{{.8,-.6,0},{.6,.8,0},{0,0,1}}};
-        material = nova::model::orient_thermal_material_3d(std::move(material),rotation);
+        constexpr toxal::model::MaterialAxes3D rotation{{{.8,-.6,0},{.6,.8,0},{0,0,1}}};
+        material = toxal::model::orient_thermal_material_3d(std::move(material),rotation);
     }
     NonlinearHeatStep3DOptions options;
     options.time_step = dt;

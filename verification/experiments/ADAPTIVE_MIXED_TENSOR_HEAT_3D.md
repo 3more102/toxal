@@ -1,6 +1,6 @@
 # Adaptive nonlinear 3D heat: oriented mixed-boundary reference
-Run `ctest --test-dir <build> -R '^nova_adaptive_mixed_tensor_heat_3d$' -V` with
-`NOVA_BUILD_TESTS=ON`. This is a manufactured case, not a field measurement or
+Run `ctest --test-dir <build> -R '^toxal_adaptive_mixed_tensor_heat_3d$' -V` with
+`TOXAL_BUILD_TESTS=ON`. This is a manufactured case, not a field measurement or
 an endurance benchmark.
 
 Use the unit cube (48 tetrahedra, 27 nodes), with \(u=T-300=x+t^2\) from 0 to

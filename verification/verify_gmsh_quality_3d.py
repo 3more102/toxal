@@ -46,7 +46,7 @@ def check():
                     "--temperature", "fixed-temperature", "0")
     passed_solve = execute(cli, mesh, *thermal_args,
                            "--quality-report", "--min-mean-ratio", "0.8")
-    if passed_solve.returncode != 0 or "NOVA imported Gmsh" not in passed_solve.stdout:
+    if passed_solve.returncode != 0 or "TOXAL imported Gmsh" not in passed_solve.stdout:
         raise AssertionError(f"Valid quality-gated solve failed: {passed_solve.stderr}")
     # A threshold implies reporting, and explicit reporting must be accepted
     # regardless of the order in which the two equivalent options are supplied.

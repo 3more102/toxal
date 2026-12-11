@@ -1,5 +1,5 @@
 #include "test_framework.hpp"
-#include "nova/fvm/transient_heat_2d.hpp"
+#include "toxal/fvm/transient_heat_2d.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -9,9 +9,9 @@
 #include <stdexcept>
 
 namespace {
-using namespace nova::fvm;
-using nova::linalg::PreconditionerType;
-const nova::linalg::SolverOptions controls{1000,1e-13,1e-16,PreconditionerType::IncompleteCholesky0};
+using namespace toxal::fvm;
+using toxal::linalg::PreconditionerType;
+const toxal::linalg::SolverOptions controls{1000,1e-13,1e-16,PreconditionerType::IncompleteCholesky0};
 TransientHeat2DProblem box(std::size_t nx,std::size_t ny) {
     TransientHeat2DProblem p;
     p.spatial.nx=nx; p.spatial.ny=ny;
@@ -24,7 +24,7 @@ TransientHeat2DProblem box(std::size_t nx,std::size_t ny) {
 }
 } // namespace
 
-NOVA_TEST(fvm_transient_insulated_storage_with_heterogeneous_capacity) {
+TOXAL_TEST(fvm_transient_insulated_storage_with_heterogeneous_capacity) {
     auto p=box(8,5);
     const auto n=p.spatial.nx*p.spatial.ny;
     p.spatial.source_W_m3.resize(n);
@@ -39,19 +39,19 @@ NOVA_TEST(fvm_transient_insulated_storage_with_heterogeneous_capacity) {
     for (const auto method : {HeatTimeScheme::BackwardEuler,HeatTimeScheme::CrankNicolson}) {
         p.scheme=method;
         const auto r=solve_transient_heat_2d(p,controls);
-        NOVA_REQUIRE(r.state==HeatRunState::Complete);
-        NOVA_REQUIRE(r.accepted.size()==p.steps && r.factor_builds==1);
-        for (auto t:r.temperature_K) NOVA_REQUIRE_NEAR(t,302.8,2e-11);
+        TOXAL_REQUIRE(r.state==HeatRunState::Complete);
+        TOXAL_REQUIRE(r.accepted.size()==p.steps && r.factor_builds==1);
+        for (auto t:r.temperature_K) TOXAL_REQUIRE_NEAR(t,302.8,2e-11);
         for (const auto& row:r.accepted) {
-            NOVA_REQUIRE_NEAR(row.source_J,7*p.dt_s*total_capacity,3e-15);
-            NOVA_REQUIRE_NEAR(row.stored_J,row.source_J,8e-12);
-            NOVA_REQUIRE_NEAR(row.outward_J,0,0);
-            NOVA_REQUIRE(row.max_cell_balance_defect_J<1e-11);
+            TOXAL_REQUIRE_NEAR(row.source_J,7*p.dt_s*total_capacity,3e-15);
+            TOXAL_REQUIRE_NEAR(row.stored_J,row.source_J,8e-12);
+            TOXAL_REQUIRE_NEAR(row.outward_J,0,0);
+            TOXAL_REQUIRE(row.max_cell_balance_defect_J<1e-11);
         }
     }
 }
 
-NOVA_TEST(fvm_transient_exact_discrete_neumann_mode_has_expected_time_convergence) {
+TOXAL_TEST(fvm_transient_exact_discrete_neumann_mode_has_expected_time_convergence) {
     constexpr double pi=std::numbers::pi_v<double>;
     auto p=box(16,4);
     const auto nx=p.spatial.nx,ny=p.spatial.ny;
@@ -73,8 +73,8 @@ NOVA_TEST(fvm_transient_exact_discrete_neumann_mode_has_expected_time_convergenc
         for (const std::size_t steps : {10u,20u,40u}) {
             p.steps=steps; p.dt_s=end/static_cast<double>(steps);
             const auto r=solve_transient_heat_2d(p,controls);
-            NOVA_REQUIRE(r.state==HeatRunState::Complete && r.accepted.size()==steps);
-            NOVA_REQUIRE(r.factor_builds==1);
+            TOXAL_REQUIRE(r.state==HeatRunState::Complete && r.accepted.size()==steps);
+            TOXAL_REQUIRE(r.factor_builds==1);
             double error=0, balance=0;
             for (std::size_t i=0;i<exact.size();++i)
                 error=std::max(error,std::abs(r.temperature_K[i]-exact[i]));
@@ -82,8 +82,8 @@ NOVA_TEST(fvm_transient_exact_discrete_neumann_mode_has_expected_time_convergenc
                 balance=std::max(balance,std::abs(row.signed_balance_defect_J));
             if (previous>0) {
                 const auto ratio=previous/error;
-                if (method==HeatTimeScheme::BackwardEuler) NOVA_REQUIRE(ratio>1.8 && ratio<2.15);
-                else NOVA_REQUIRE(ratio>3.8 && ratio<4.2);
+                if (method==HeatTimeScheme::BackwardEuler) TOXAL_REQUIRE(ratio>1.8 && ratio<2.15);
+                else TOXAL_REQUIRE(ratio>3.8 && ratio<4.2);
             }
             previous=error;
             std::cout<<std::setprecision(12)<<"FVM_TIME method="<<static_cast<int>(method)
@@ -92,26 +92,26 @@ NOVA_TEST(fvm_transient_exact_discrete_neumann_mode_has_expected_time_convergenc
     }
 }
 
-NOVA_TEST(fvm_transient_endpoint_film_energy_and_atomic_step_rejection) {
+TOXAL_TEST(fvm_transient_endpoint_film_energy_and_atomic_step_rejection) {
     auto p=box(1,1);
     p.spatial.boundary[1]={HeatBoundaryKind::Convection,[](double,double){return 290.;},2};
     p.scheme=HeatTimeScheme::CrankNicolson;
     p.steps=1;
     // k=1, depth=1, half-width=.5, h=2: G=1 W/K, mass=1 J/K.
     const auto r=solve_transient_heat_2d(p,controls);
-    NOVA_REQUIRE(r.state==HeatRunState::Complete);
+    TOXAL_REQUIRE(r.state==HeatRunState::Complete);
     const auto expected=290+(1-.05)/(1+.05)*10;
-    NOVA_REQUIRE_NEAR(r.temperature_K.front(),expected,1e-12);
-    NOVA_REQUIRE_NEAR(r.accepted[0].outward_J,0.1*(10+expected-290)/2,1e-13);
-    NOVA_REQUIRE_NEAR(r.accepted[0].outward_J,-r.accepted[0].stored_J,1e-13);
+    TOXAL_REQUIRE_NEAR(r.temperature_K.front(),expected,1e-12);
+    TOXAL_REQUIRE_NEAR(r.accepted[0].outward_J,0.1*(10+expected-290)/2,1e-13);
+    TOXAL_REQUIRE_NEAR(r.accepted[0].outward_J,-r.accepted[0].stored_J,1e-13);
 
     p=box(1,1);
     p.spatial.source_W_m3={1};
     p.steps=1; p.energy_limit_J=1e-18;
     const auto rejected=solve_transient_heat_2d(p,controls);
-    NOVA_REQUIRE(rejected.state==HeatRunState::EnergyLimit);
-    NOVA_REQUIRE(rejected.accepted.empty() && rejected.rejected_energy.has_value());
-    NOVA_REQUIRE(rejected.temperature_K==p.initial_temperature_K);
+    TOXAL_REQUIRE(rejected.state==HeatRunState::EnergyLimit);
+    TOXAL_REQUIRE(rejected.accepted.empty() && rejected.rejected_energy.has_value());
+    TOXAL_REQUIRE(rejected.temperature_K==p.initial_temperature_K);
 
     p=box(6,6);
     p.spatial.boundary[0]={HeatBoundaryKind::Temperature,[](double,double){return 310.0;},0};
@@ -119,17 +119,17 @@ NOVA_TEST(fvm_transient_endpoint_film_energy_and_atomic_step_rejection) {
     capped.max_iterations=1;
     capped.preconditioner=PreconditionerType::None;
     const auto unfinished=solve_transient_heat_2d(p,capped);
-    NOVA_REQUIRE(unfinished.state==HeatRunState::LinearNonconvergence);
-    NOVA_REQUIRE(unfinished.accepted.empty() && !unfinished.rejected_energy.has_value());
-    NOVA_REQUIRE(unfinished.temperature_K==p.initial_temperature_K);
+    TOXAL_REQUIRE(unfinished.state==HeatRunState::LinearNonconvergence);
+    TOXAL_REQUIRE(unfinished.accepted.empty() && !unfinished.rejected_energy.has_value());
+    TOXAL_REQUIRE(unfinished.temperature_K==p.initial_temperature_K);
 
     p.volumetric_capacity_J_m3_K[0]=0;
     bool threw=false;
     try { (void)solve_transient_heat_2d(p); } catch (const std::invalid_argument&) { threw=true; }
-    NOVA_REQUIRE(threw);
+    TOXAL_REQUIRE(threw);
 }
 
-NOVA_TEST(fvm_transient_multigrid_reuses_hierarchy_and_rejects_incomplete_increment) {
+TOXAL_TEST(fvm_transient_multigrid_reuses_hierarchy_and_rejects_incomplete_increment) {
     auto p=box(29,13);
     p.spatial.geometric_multigrid=true;
     p.scheme=HeatTimeScheme::CrankNicolson;
@@ -143,19 +143,19 @@ NOVA_TEST(fvm_transient_multigrid_reuses_hierarchy_and_rejects_incomplete_increm
     mg.preconditioner=PreconditionerType::None;
     p.energy_limit_J=1e-10;
     const auto r=solve_transient_heat_2d(p,mg);
-    NOVA_REQUIRE(r.state==HeatRunState::Complete && r.accepted.size()==p.steps);
-    NOVA_REQUIRE(r.factor_builds==0 && r.multigrid_hierarchy_builds==1);
+    TOXAL_REQUIRE(r.state==HeatRunState::Complete && r.accepted.size()==p.steps);
+    TOXAL_REQUIRE(r.factor_builds==0 && r.multigrid_hierarchy_builds==1);
     const auto a=2*p.dt_s*static_cast<double>(nx*nx)*
         std::pow(std::sin(std::numbers::pi_v<double>/(2*static_cast<double>(nx))),2);
     const auto expected_amplitude=std::pow((1-a)/(1+a),static_cast<double>(p.steps));
     for (std::size_t i=0;i<r.temperature_K.size();++i)
-        NOVA_REQUIRE_NEAR(r.temperature_K[i],300+expected_amplitude*mode(i),1e-11);
+        TOXAL_REQUIRE_NEAR(r.temperature_K[i],300+expected_amplitude*mode(i),1e-11);
     for (const auto& e:r.accepted) {
-        NOVA_REQUIRE_NEAR(e.signed_balance_defect_J,0,1e-13);
-        NOVA_REQUIRE(e.max_cell_balance_defect_J<1e-13);
+        TOXAL_REQUIRE_NEAR(e.signed_balance_defect_J,0,1e-13);
+        TOXAL_REQUIRE(e.max_cell_balance_defect_J<1e-13);
     }
     mg.max_iterations=1;
     const auto failed=solve_transient_heat_2d(p,mg);
-    NOVA_REQUIRE(failed.state==HeatRunState::LinearNonconvergence);
-    NOVA_REQUIRE(failed.accepted.empty() && failed.temperature_K==p.initial_temperature_K);
+    TOXAL_REQUIRE(failed.state==HeatRunState::LinearNonconvergence);
+    TOXAL_REQUIRE(failed.accepted.empty() && failed.temperature_K==p.initial_temperature_K);
 }

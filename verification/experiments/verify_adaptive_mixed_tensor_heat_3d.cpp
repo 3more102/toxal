@@ -1,5 +1,5 @@
-#include "nova/fem/adaptive_nonlinear_heat_3d.hpp"
-#include "nova/model/oriented_thermal_material_3d.hpp"
+#include "toxal/fem/adaptive_nonlinear_heat_3d.hpp"
+#include "toxal/model/oriented_thermal_material_3d.hpp"
 
 #include <algorithm>
 #include <array>
@@ -12,7 +12,7 @@
 #include <vector>
 
 namespace {
-using namespace nova::fem;
+using namespace toxal::fem;
 constexpr double horizon = 0.4;
 constexpr double transfer = 4.0;
 
@@ -59,8 +59,8 @@ NonlinearHeatMaterial3D material(bool rotated) {
         },
         [](double a,double b) { return 12.0 + ((a-300.0)+(b-300.0))/2.0; }};
     if (!rotated) return local;
-    constexpr nova::model::MaterialAxes3D axes{{{.8,-.6,0},{.6,.8,0},{0,0,1}}};
-    return nova::model::orient_thermal_material_3d(std::move(local), axes);
+    constexpr toxal::model::MaterialAxes3D axes{{{.8,-.6,0},{.6,.8,0},{0,0,1}}};
+    return toxal::model::orient_thermal_material_3d(std::move(local), axes);
 }
 
 // Integrate H(T)=12u+u²/2, u=T-300, independently of solver diagnostics.

@@ -1,7 +1,7 @@
 #include "test_framework.hpp"
 
-#include "nova/fem/diffusion_2d.hpp"
-#include "nova/fem/mesh2d.hpp"
+#include "toxal/fem/diffusion_2d.hpp"
+#include "toxal/fem/mesh2d.hpp"
 
 #include <cmath>
 #include <stdexcept>
@@ -9,8 +9,8 @@
 
 namespace {
 
-nova::fem::ScalarDiffusion2DProblem make_harmonic_problem() {
-    nova::fem::ScalarDiffusion2DProblem problem;
+toxal::fem::ScalarDiffusion2DProblem make_harmonic_problem() {
+    toxal::fem::ScalarDiffusion2DProblem problem;
     problem.mesh.nodes = {
         {0.0, 0.0},
         {1.0, 0.0},
@@ -44,11 +44,11 @@ double manufactured_source(const double x, const double y) {
 }
 
 double solve_manufactured_problem(const std::size_t subdivisions) {
-    auto generated = nova::fem::make_rectangle_mesh_2d(
+    auto generated = toxal::fem::make_rectangle_mesh_2d(
         0.0, 1.0, 0.0, 1.0, subdivisions, subdivisions
     );
 
-    nova::fem::ScalarDiffusion2DProblem problem;
+    toxal::fem::ScalarDiffusion2DProblem problem;
     problem.mesh = std::move(generated.mesh);
     problem.diffusivity = [](const double, const double) { return 1.0; };
     problem.source = manufactured_source;
@@ -61,8 +61,8 @@ double solve_manufactured_problem(const std::size_t subdivisions) {
         });
     }
 
-    const auto result = nova::fem::solve_scalar_diffusion_2d(problem);
-    NOVA_REQUIRE(result.linear_solver.converged);
+    const auto result = toxal::fem::solve_scalar_diffusion_2d(problem);
+    TOXAL_REQUIRE(result.linear_solver.converged);
 
     double maximum_nodal_error = 0.0;
     for (std::size_t node = 0; node < problem.mesh.nodes.size(); ++node) {
@@ -78,21 +78,21 @@ double solve_manufactured_problem(const std::size_t subdivisions) {
 
 } // namespace
 
-NOVA_TEST(diffusion_2d_reproduces_linear_harmonic_field) {
+TOXAL_TEST(diffusion_2d_reproduces_linear_harmonic_field) {
     const auto problem = make_harmonic_problem();
-    const auto result = nova::fem::solve_scalar_diffusion_2d(problem);
+    const auto result = toxal::fem::solve_scalar_diffusion_2d(problem);
 
-    NOVA_REQUIRE(result.linear_solver.converged);
-    NOVA_REQUIRE(result.values.size() == problem.mesh.nodes.size());
+    TOXAL_REQUIRE(result.linear_solver.converged);
+    TOXAL_REQUIRE(result.values.size() == problem.mesh.nodes.size());
 
     for (std::size_t node = 0; node < problem.mesh.nodes.size(); ++node) {
         const auto& point = problem.mesh.nodes[node];
         const double exact = 1.0 + 2.0 * point.x - 3.0 * point.y;
-        NOVA_REQUIRE_NEAR(result.values[node], exact, 1.0e-10);
+        TOXAL_REQUIRE_NEAR(result.values[node], exact, 1.0e-10);
     }
 }
 
-NOVA_TEST(diffusion_2d_supports_variable_diffusivity_and_source) {
+TOXAL_TEST(diffusion_2d_supports_variable_diffusivity_and_source) {
     auto problem = make_harmonic_problem();
     problem.diffusivity = [](const double x, const double y) {
         return 1.0 + x + y;
@@ -105,90 +105,90 @@ NOVA_TEST(diffusion_2d_supports_variable_diffusivity_and_source) {
         {3, 0.0}
     };
 
-    const auto result = nova::fem::solve_scalar_diffusion_2d(problem);
+    const auto result = toxal::fem::solve_scalar_diffusion_2d(problem);
 
-    NOVA_REQUIRE(result.linear_solver.converged);
-    NOVA_REQUIRE_NEAR(result.values[4], 0.5, 1.0e-10);
+    TOXAL_REQUIRE(result.linear_solver.converged);
+    TOXAL_REQUIRE_NEAR(result.values[4], 0.5, 1.0e-10);
 }
 
-NOVA_TEST(diffusion_2d_rejects_non_positive_diffusivity) {
+TOXAL_TEST(diffusion_2d_rejects_non_positive_diffusivity) {
     auto problem = make_harmonic_problem();
     problem.diffusivity = [](const double, const double) { return 0.0; };
 
     bool threw = false;
     try {
-        static_cast<void>(nova::fem::solve_scalar_diffusion_2d(problem));
+        static_cast<void>(toxal::fem::solve_scalar_diffusion_2d(problem));
     } catch (const std::invalid_argument&) {
         threw = true;
     }
-    NOVA_REQUIRE(threw);
+    TOXAL_REQUIRE(threw);
 }
 
-NOVA_TEST(diffusion_2d_accepts_reversed_triangle_orientation) {
+TOXAL_TEST(diffusion_2d_accepts_reversed_triangle_orientation) {
     auto problem = make_harmonic_problem();
     problem.mesh.elements[0] = {4, 1, 0};
 
-    const auto result = nova::fem::solve_scalar_diffusion_2d(problem);
-    NOVA_REQUIRE(result.linear_solver.converged);
-    NOVA_REQUIRE_NEAR(result.values[4], 0.5, 1.0e-10);
+    const auto result = toxal::fem::solve_scalar_diffusion_2d(problem);
+    TOXAL_REQUIRE(result.linear_solver.converged);
+    TOXAL_REQUIRE_NEAR(result.values[4], 0.5, 1.0e-10);
 }
 
-NOVA_TEST(diffusion_2d_rejects_degenerate_triangle) {
+TOXAL_TEST(diffusion_2d_rejects_degenerate_triangle) {
     auto problem = make_harmonic_problem();
     problem.mesh.nodes[4] = {0.5, 0.0};
 
     bool threw = false;
     try {
-        static_cast<void>(nova::fem::solve_scalar_diffusion_2d(problem));
+        static_cast<void>(toxal::fem::solve_scalar_diffusion_2d(problem));
     } catch (const std::invalid_argument&) {
         threw = true;
     }
-    NOVA_REQUIRE(threw);
+    TOXAL_REQUIRE(threw);
 }
 
-NOVA_TEST(diffusion_2d_rejects_duplicate_dirichlet_constraint) {
+TOXAL_TEST(diffusion_2d_rejects_duplicate_dirichlet_constraint) {
     auto problem = make_harmonic_problem();
     problem.dirichlet_constraints.push_back({0, 1.0});
 
     bool threw = false;
     try {
-        static_cast<void>(nova::fem::solve_scalar_diffusion_2d(problem));
+        static_cast<void>(toxal::fem::solve_scalar_diffusion_2d(problem));
     } catch (const std::invalid_argument&) {
         threw = true;
     }
-    NOVA_REQUIRE(threw);
+    TOXAL_REQUIRE(threw);
 }
 
-NOVA_TEST(rectangle_mesh_generator_creates_expected_topology) {
-    const auto generated = nova::fem::make_rectangle_mesh_2d(
+TOXAL_TEST(rectangle_mesh_generator_creates_expected_topology) {
+    const auto generated = toxal::fem::make_rectangle_mesh_2d(
         -1.0, 2.0, 0.0, 1.0, 4, 3
     );
 
-    NOVA_REQUIRE(generated.mesh.nodes.size() == 20);
-    NOVA_REQUIRE(generated.mesh.elements.size() == 24);
-    NOVA_REQUIRE(generated.boundary_nodes.size() == 14);
-    NOVA_REQUIRE(generated.boundary_edges.size() == 14);
+    TOXAL_REQUIRE(generated.mesh.nodes.size() == 20);
+    TOXAL_REQUIRE(generated.mesh.elements.size() == 24);
+    TOXAL_REQUIRE(generated.boundary_nodes.size() == 14);
+    TOXAL_REQUIRE(generated.boundary_edges.size() == 14);
     generated.mesh.validate();
 }
 
-NOVA_TEST(rectangle_mesh_generator_rejects_zero_subdivisions) {
+TOXAL_TEST(rectangle_mesh_generator_rejects_zero_subdivisions) {
     bool threw = false;
     try {
-        static_cast<void>(nova::fem::make_rectangle_mesh_2d(
+        static_cast<void>(toxal::fem::make_rectangle_mesh_2d(
             0.0, 1.0, 0.0, 1.0, 0, 4
         ));
     } catch (const std::invalid_argument&) {
         threw = true;
     }
-    NOVA_REQUIRE(threw);
+    TOXAL_REQUIRE(threw);
 }
 
-NOVA_TEST(diffusion_2d_solves_mixed_dirichlet_neumann_problem) {
-    auto generated = nova::fem::make_rectangle_mesh_2d(
+TOXAL_TEST(diffusion_2d_solves_mixed_dirichlet_neumann_problem) {
+    auto generated = toxal::fem::make_rectangle_mesh_2d(
         0.0, 1.0, 0.0, 1.0, 4, 4
     );
 
-    nova::fem::ScalarDiffusion2DProblem problem;
+    toxal::fem::ScalarDiffusion2DProblem problem;
     problem.mesh = std::move(generated.mesh);
     problem.diffusivity = [](const double, const double) { return 1.0; };
     problem.source = [](const double, const double) { return 0.0; };
@@ -214,11 +214,11 @@ NOVA_TEST(diffusion_2d_solves_mixed_dirichlet_neumann_problem) {
         });
     }
 
-    const auto result = nova::fem::solve_scalar_diffusion_2d(problem);
-    NOVA_REQUIRE(result.linear_solver.converged);
+    const auto result = toxal::fem::solve_scalar_diffusion_2d(problem);
+    TOXAL_REQUIRE(result.linear_solver.converged);
 
     for (std::size_t node = 0; node < problem.mesh.nodes.size(); ++node) {
-        NOVA_REQUIRE_NEAR(
+        TOXAL_REQUIRE_NEAR(
             result.values[node],
             problem.mesh.nodes[node].x,
             1.0e-9
@@ -226,12 +226,12 @@ NOVA_TEST(diffusion_2d_solves_mixed_dirichlet_neumann_problem) {
     }
 }
 
-NOVA_TEST(diffusion_2d_solves_mixed_dirichlet_robin_problem) {
-    auto generated = nova::fem::make_rectangle_mesh_2d(
+TOXAL_TEST(diffusion_2d_solves_mixed_dirichlet_robin_problem) {
+    auto generated = toxal::fem::make_rectangle_mesh_2d(
         0.0, 1.0, 0.0, 1.0, 4, 4
     );
 
-    nova::fem::ScalarDiffusion2DProblem problem;
+    toxal::fem::ScalarDiffusion2DProblem problem;
     problem.mesh = std::move(generated.mesh);
     problem.diffusivity = [](const double, const double) { return 1.0; };
     problem.source = [](const double, const double) { return 0.0; };
@@ -265,11 +265,11 @@ NOVA_TEST(diffusion_2d_solves_mixed_dirichlet_robin_problem) {
         }
     }
 
-    const auto result = nova::fem::solve_scalar_diffusion_2d(problem);
-    NOVA_REQUIRE(result.linear_solver.converged);
+    const auto result = toxal::fem::solve_scalar_diffusion_2d(problem);
+    TOXAL_REQUIRE(result.linear_solver.converged);
 
     for (std::size_t node = 0; node < problem.mesh.nodes.size(); ++node) {
-        NOVA_REQUIRE_NEAR(
+        TOXAL_REQUIRE_NEAR(
             result.values[node],
             problem.mesh.nodes[node].x,
             1.0e-9
@@ -277,7 +277,7 @@ NOVA_TEST(diffusion_2d_solves_mixed_dirichlet_robin_problem) {
     }
 }
 
-NOVA_TEST(diffusion_2d_rejects_neumann_condition_on_interior_edge) {
+TOXAL_TEST(diffusion_2d_rejects_neumann_condition_on_interior_edge) {
     auto problem = make_harmonic_problem();
     problem.neumann_conditions.push_back({
         {0, 4},
@@ -286,14 +286,14 @@ NOVA_TEST(diffusion_2d_rejects_neumann_condition_on_interior_edge) {
 
     bool threw = false;
     try {
-        static_cast<void>(nova::fem::solve_scalar_diffusion_2d(problem));
+        static_cast<void>(toxal::fem::solve_scalar_diffusion_2d(problem));
     } catch (const std::invalid_argument&) {
         threw = true;
     }
-    NOVA_REQUIRE(threw);
+    TOXAL_REQUIRE(threw);
 }
 
-NOVA_TEST(diffusion_2d_rejects_robin_condition_on_interior_edge) {
+TOXAL_TEST(diffusion_2d_rejects_robin_condition_on_interior_edge) {
     auto problem = make_harmonic_problem();
     problem.robin_conditions.push_back({
         {0, 4},
@@ -303,14 +303,14 @@ NOVA_TEST(diffusion_2d_rejects_robin_condition_on_interior_edge) {
 
     bool threw = false;
     try {
-        static_cast<void>(nova::fem::solve_scalar_diffusion_2d(problem));
+        static_cast<void>(toxal::fem::solve_scalar_diffusion_2d(problem));
     } catch (const std::invalid_argument&) {
         threw = true;
     }
-    NOVA_REQUIRE(threw);
+    TOXAL_REQUIRE(threw);
 }
 
-NOVA_TEST(diffusion_2d_rejects_negative_robin_coefficient) {
+TOXAL_TEST(diffusion_2d_rejects_negative_robin_coefficient) {
     auto problem = make_harmonic_problem();
     problem.robin_conditions.push_back({
         {0, 1},
@@ -320,20 +320,20 @@ NOVA_TEST(diffusion_2d_rejects_negative_robin_coefficient) {
 
     bool threw = false;
     try {
-        static_cast<void>(nova::fem::solve_scalar_diffusion_2d(problem));
+        static_cast<void>(toxal::fem::solve_scalar_diffusion_2d(problem));
     } catch (const std::invalid_argument&) {
         threw = true;
     }
-    NOVA_REQUIRE(threw);
+    TOXAL_REQUIRE(threw);
 }
 
-NOVA_TEST(diffusion_2d_shows_second_order_nodal_convergence) {
+TOXAL_TEST(diffusion_2d_shows_second_order_nodal_convergence) {
     const double coarse_error = solve_manufactured_problem(4);
     const double medium_error = solve_manufactured_problem(8);
     const double fine_error = solve_manufactured_problem(16);
 
-    NOVA_REQUIRE(coarse_error > medium_error);
-    NOVA_REQUIRE(medium_error > fine_error);
-    NOVA_REQUIRE(coarse_error / medium_error > 3.5);
-    NOVA_REQUIRE(medium_error / fine_error > 3.5);
+    TOXAL_REQUIRE(coarse_error > medium_error);
+    TOXAL_REQUIRE(medium_error > fine_error);
+    TOXAL_REQUIRE(coarse_error / medium_error > 3.5);
+    TOXAL_REQUIRE(medium_error / fine_error > 3.5);
 }

@@ -1,4 +1,4 @@
-#include "nova/fem/adaptive_heat_3d.hpp"
+#include "toxal/fem/adaptive_heat_3d.hpp"
 
 #include <algorithm>
 #include <bit>
@@ -21,7 +21,7 @@ void require(bool ok, const char* what) {
 }
 
 int main(int argc, char** argv) {
-    using namespace nova::fem;
+    using namespace toxal::fem;
     try {
         require(argc == 4, "usage: PROBE subdivisions cn|be ordinary|rounded|one-tick");
         const std::string_view size(argv[1]), scheme(argv[2]), grid(argv[3]);

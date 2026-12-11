@@ -150,7 +150,7 @@ def verify_energy_csv(exe, mesh, args, target):
 
 def main():
     exe, mesh = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
-    with tempfile.TemporaryDirectory(prefix="nova-gmsh-transient-") as temp:
+    with tempfile.TemporaryDirectory(prefix="toxal-gmsh-transient-") as temp:
         directory = Path(temp)
         args = ("--material", 11, 1, "--material", 22, 3,
                 "--capacity", 11, 2, "--capacity", 22, 2,

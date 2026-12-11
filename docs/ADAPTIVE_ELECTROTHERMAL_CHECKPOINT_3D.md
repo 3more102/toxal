@@ -1,7 +1,7 @@
 # Versioned adaptive electrothermal restart and cumulative progress (experimental)
 
 The single-stream C++20 checkpoint API in
-`nova/io/adaptive_electrothermal_checkpoint_3d.hpp` stores an **accepted**
+`toxal/io/adaptive_electrothermal_checkpoint_3d.hpp` stores an **accepted**
 3D electrothermal step boundary as one text record. This replaces the
 earlier, application-managed pair of a thermal checkpoint and a separately
 stored proposed controller timestep.
@@ -21,7 +21,7 @@ The record includes:
   electrical and thermal linear-solver numerical settings.
 
 The embedded thermal state is the existing
-[`NOVA_THERMAL_CHECKPOINT_3D`](THERMAL_CHECKPOINT_3D.md)
+[`TOXAL_THERMAL_CHECKPOINT_3D`](THERMAL_CHECKPOINT_3D.md)
 version 1 format. Both layers use lossless finite-double serialization,
 mesh checking, strict field names, version rejection and trailing-data
 rejection. A failure to validate the input leaves the output stream
@@ -30,20 +30,20 @@ untouched; a failed physical stream write can still leave a partial file.
 ## Public API example
 
 ```cpp
-#include "nova/io/adaptive_electrothermal_checkpoint_3d.hpp"
-#include "nova/physics/adaptive_transient_electrothermal_3d.hpp"
+#include "toxal/io/adaptive_electrothermal_checkpoint_3d.hpp"
+#include "toxal/physics/adaptive_transient_electrothermal_3d.hpp"
 #include <fstream>
 
 // Reconstruct the same mesh and physics model in both processes.
-// The model ID is provided by the caller, not computed by NOVA.
+// The model ID is provided by the caller, not computed by TOXAL.
 constexpr auto model_id = "my-electrothermal-study-v1";
-nova::physics::AdaptiveTransientElectrothermal3DOptions options;
+toxal::physics::AdaptiveTransientElectrothermal3DOptions options;
 options.end_time = 1.0;
 
 // In the callback used for accepted adaptive steps only:
 options.on_accepted_step = [&](const auto& step, const auto& field) {
     std::ofstream output("checkpoint.tmp", std::ios::trunc);
-    nova::io::write_adaptive_electrothermal_checkpoint_3d(
+    toxal::io::write_adaptive_electrothermal_checkpoint_3d(
         output, problem.electrical.mesh, model_id, options,
         {step.time, field, step.next_time_step, step.progress});
     output.close();
@@ -54,7 +54,7 @@ options.on_accepted_step = [&](const auto& step, const auto& field) {
 
 // For a restart, reconstruct the *original* model and controller options:
 std::ifstream input("checkpoint.dat");
-const auto state = nova::io::read_adaptive_electrothermal_checkpoint_3d(
+const auto state = toxal::io::read_adaptive_electrothermal_checkpoint_3d(
     input, problem.electrical.mesh, model_id, options);
 problem.thermal.initial_temperature = state.temperature;
 options.coupling.thermal_time.start_time = state.time;
@@ -64,7 +64,7 @@ if (!state.progress_complete) {
 }
 options.previous_progress = state.progress;
 const auto resumed =
-    nova::physics::solve_adaptive_transient_electrothermal_3d(
+    toxal::physics::solve_adaptive_transient_electrothermal_3d(
         problem, options);
 ```
 
@@ -83,7 +83,7 @@ window, and the proposed timestep must stay within the configured bounds.
 ## Format version 2
 
 ```text
-NOVA_ADAPTIVE_ELECTROTHERMAL_CHECKPOINT_3D
+TOXAL_ADAPTIVE_ELECTROTHERMAL_CHECKPOINT_3D
 version 2
 model_id <opaque-identifier>
 end_time <double>
@@ -120,7 +120,7 @@ progress_dirichlet_energy <double>
 progress_balance_residual <double>
 progress_heat_content <double>
 thermal_state
-NOVA_THERMAL_CHECKPOINT_3D 1
+TOXAL_THERMAL_CHECKPOINT_3D 1
 ... validated mesh / time / P1 field ...
 end
 ```
@@ -175,18 +175,18 @@ certification or a demonstration of COMSOL/ANSYS equivalence.
 
 The original stream APIs above remain unchanged. To avoid truncating the last
 usable checkpoint when an ordinary write fails, the separate public header
-`nova/io/adaptive_electrothermal_checkpoint_file_3d.hpp` exposes:
+`toxal/io/adaptive_electrothermal_checkpoint_file_3d.hpp` exposes:
 
 ```cpp
-#include "nova/io/adaptive_electrothermal_checkpoint_file_3d.hpp"
+#include "toxal/io/adaptive_electrothermal_checkpoint_file_3d.hpp"
 
-nova::io::save_adaptive_electrothermal_checkpoint_file_3d(
+toxal::io::save_adaptive_electrothermal_checkpoint_file_3d(
     "checkpoint.dat", mesh, model_id, options,
     {step.time, accepted_temperature, step.next_time_step, step.progress});
 
 // Recreate the original model/options before reading:
 const auto state =
-    nova::io::load_adaptive_electrothermal_checkpoint_file_3d(
+    toxal::io::load_adaptive_electrothermal_checkpoint_file_3d(
         "checkpoint.dat", mesh, model_id, options);
 ```
 
@@ -207,7 +207,7 @@ loss. In particular, the helper does not perform file or directory `fsync`,
 and neither cross-process locking nor multiple-writer coordination is
 provided. Use one writer per destination, and keep external backups for
 critical studies. A process crash can leave an orphan staging directory
-(`.nova-electrothermal-*`) which must not be mistaken for a committed
+(`.toxal-electrothermal-*`) which must not be mistaken for a committed
 checkpoint.
 
 The load function is a strict disk-to-object wrapper around the versioned

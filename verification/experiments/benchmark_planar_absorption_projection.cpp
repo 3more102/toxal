@@ -1,4 +1,4 @@
-#include "nova/physics/planar_absorption_heat_3d.hpp"
+#include "toxal/physics/planar_absorption_heat_3d.hpp"
 
 #include <array>
 #include <chrono>
@@ -10,9 +10,9 @@
 #include <vector>
 
 int main() {
-    using namespace nova::physics;
+    using namespace toxal::physics;
     constexpr std::size_t n = 32;
-    auto mesh = nova::fem::make_box_mesh_3d(0,2,0,3,0,1,n,n,n).mesh;
+    auto mesh = toxal::fem::make_box_mesh_3d(0,2,0,3,0,1,n,n,n).mesh;
     std::vector<double> aligned(n+1), offset(n+1), loss(n, 0.5/n);
     for (std::size_t i = 0; i <= n; ++i) {
         aligned[i] = static_cast<double>(i)/n;

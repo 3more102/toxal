@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 if [[ $# != 4 ]]; then
-    echo "Usage: $0 CHECKOUT BASELINE_NOVA_CORE CANDIDATE_NOVA_CORE NEW_OUTPUT_DIR" >&2
+    echo "Usage: $0 CHECKOUT BASELINE_TOXAL_CORE CANDIDATE_TOXAL_CORE NEW_OUTPUT_DIR" >&2
     exit 2
 fi
 ck=$(realpath -e "$1"); baseline=$(realpath -e "$2"); candidate=$(realpath -e "$3")
@@ -10,8 +10,8 @@ ex=$ck/verification/experiments
 cpu=$(taskset -pc $$ | sed -E 's/.*: ([0-9]+).*/\1/')
 [[ "$cpu" =~ ^[0-9]+$ ]]
 for variant in baseline candidate; do
-    c++ -O3 -DNDEBUG -std=c++20 -DNOVA_WITNESS_STREAM_STEP_LEDGER \
-        -DNOVA_WITNESS_PHASE_TIMINGS -DNOVA_WITNESS_EARLY_RELEASE_IC0 \
+    c++ -O3 -DNDEBUG -std=c++20 -DTOXAL_WITNESS_STREAM_STEP_LEDGER \
+        -DTOXAL_WITNESS_PHASE_TIMINGS -DTOXAL_WITNESS_EARLY_RELEASE_IC0 \
         -I"$ck/include" "$ex/verify_main_dynamic_capacity_3d.cpp" "${!variant}" -o "$variant"
 done
 export TOXAL_EARLY_RELEASE_IC0=1 LC_ALL=C

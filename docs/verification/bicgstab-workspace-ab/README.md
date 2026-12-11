@@ -57,7 +57,7 @@ for variant in baseline candidate; do
   if [ "$variant" = baseline ]; then lib="$BASELINE"; else lib="$CANDIDATE"; fi
   c++ -O3 -DNDEBUG -std=c++20 -Iinclude \
     verification/experiments/verify_bicgstab_workspace.cpp \
-    "$lib/libnova_core.a" -o "$variant"
+    "$lib/libtoxal_core.a" -o "$variant"
 done
 python3 verification/experiments/compare_bicgstab_workspace.py \
   ./baseline ./candidate ab-output --side 384 --repeats 20 --pairs 8

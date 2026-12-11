@@ -18,9 +18,9 @@ cd "$3"
 for version in previous candidate; do
     src=${!version}
     "${CXX:-c++}" -Wall -Wextra -Wpedantic -O3 -DNDEBUG -std=c++20 -I"$src/include" \
-        "$here/verify_main_dynamic_capacity_3d.cpp" "$src/build/libnova_core.a" -o "ultra.$version"
+        "$here/verify_main_dynamic_capacity_3d.cpp" "$src/build/libtoxal_core.a" -o "ultra.$version"
     "${CXX:-c++}" -O3 -DNDEBUG -std=c++20 -I"$src/include" \
-        "$here/verify_main_mixed_film_scale_3d.cpp" "$src/build/libnova_core.a" -o "mixed.$version"
+        "$here/verify_main_mixed_film_scale_3d.cpp" "$src/build/libtoxal_core.a" -o "mixed.$version"
 done
 # Each large process exits before starting the next.
 for version in previous candidate; do
@@ -67,7 +67,7 @@ if [[ "${TOXAL_CHECK_ADAPTIVE:-0}" == 1 ]]; then
     for variant in previous candidate; do
         src=${!variant}
         "${CXX:-c++}" -std=c++20 -O3 -DNDEBUG -Wall -Wextra -Wpedantic -I"$src/include" \
-            "$here/verify_main_shared_material_adaptive_3d.cpp" "$src/build/libnova_core.a" -o "adaptive.$variant"
+            "$here/verify_main_shared_material_adaptive_3d.cpp" "$src/build/libtoxal_core.a" -o "adaptive.$variant"
         "./adaptive.$variant" "adaptive.$variant.trace" >"adaptive.$variant.csv"
     done
     cmp adaptive.previous.trace adaptive.candidate.trace

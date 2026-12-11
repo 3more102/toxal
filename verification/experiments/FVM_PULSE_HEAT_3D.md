@@ -31,7 +31,7 @@ factorization or exact-duration cache.
 ```sh
 c++ -std=c++20 -O3 -DNDEBUG -Iinclude \
     verification/experiments/verify_fvm_pulse_heat_3d.cpp \
-    build/libnova_core.a -o verify-pulse
+    build/libtoxal_core.a -o verify-pulse
 for n in 32 64 96; do ./verify-pulse "$n"; done
 ```
 

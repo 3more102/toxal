@@ -1,5 +1,5 @@
-#include "nova/fem/tetrahedron_h1.hpp"
-#include "nova/fem/transient_heat_3d.hpp"
+#include "toxal/fem/tetrahedron_h1.hpp"
+#include "toxal/fem/transient_heat_3d.hpp"
 
 #include <algorithm>
 #include <charconv>
@@ -10,7 +10,7 @@
 #include <string_view>
 
 int main(int argc,char** argv) try {
-    using namespace nova::fem;
+    using namespace toxal::fem;
     unsigned n{};
     if (argc!=3) throw std::invalid_argument("Usage: cut_source_probe N degree2|degree3|clip");
     const std::string_view size=argv[1], mode=argv[2];

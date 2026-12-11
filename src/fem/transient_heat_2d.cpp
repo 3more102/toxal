@@ -1,6 +1,6 @@
-#include "nova/fem/transient_heat_2d.hpp"
+#include "toxal/fem/transient_heat_2d.hpp"
 
-#include "nova/fem/triangle_p1.hpp"
+#include "toxal/fem/triangle_p1.hpp"
 #include "transient_heat_2d_internal.hpp"
 
 #include <algorithm>
@@ -15,7 +15,7 @@
 #include <utility>
 #include <vector>
 
-namespace nova::fem {
+namespace toxal::fem {
 namespace {
 
 using Edge = std::pair<std::size_t, std::size_t>;
@@ -714,4 +714,4 @@ TransientHeat2DResult solve_transient_heat_2d(
     );
 }
 
-} // namespace nova::fem
+} // namespace toxal::fem

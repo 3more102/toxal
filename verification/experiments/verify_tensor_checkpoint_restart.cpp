@@ -1,8 +1,8 @@
 #include "space_time_tensor_fixture.hpp"
-#if defined(NOVA_RESTART_CUBIC_CAPACITY)
+#if defined(TOXAL_RESTART_CUBIC_CAPACITY)
 #include "dynamic_capacity_quadrature_fixture.hpp"
 #endif
-#include "nova/io/thermal_checkpoint_3d.hpp"
+#include "toxal/io/thermal_checkpoint_3d.hpp"
 
 #include <array>
 #include <bit>
@@ -37,7 +37,7 @@ FieldCheck verify_field(const TetrahedralMesh3D& mesh, const std::vector<double>
     for (std::size_t j=0; j<field.size(); ++j) {
         const auto& node=mesh.nodes[j];
         check(std::isfinite(field[j]),"nonfinite checkpoint field");
-#if defined(NOVA_RESTART_CUBIC_CAPACITY)
+#if defined(TOXAL_RESTART_CUBIC_CAPACITY)
         const double expected=thermal_capacity_witness::temperature(node.x,t);
 #else
         const double expected=temperature(node.x,node.y,node.z,t);
@@ -61,7 +61,7 @@ int main(int argc,char** argv) {
         check(mode=="full" || mode=="resume" || mode=="failure","invalid restart mode");
         const std::filesystem::path file(argv[3]);
         const auto n=static_cast<unsigned>(std::atoi(argv[1]));
-#if defined(NOVA_RESTART_CUBIC_CAPACITY)
+#if defined(TOXAL_RESTART_CUBIC_CAPACITY)
         // Compile this recipe into a distinct executable so the existing
         // executable identity sidecar also binds the quadrature selection.
         auto problem=thermal_capacity_witness::make_problem(n,true,true);
@@ -78,13 +78,13 @@ int main(int argc,char** argv) {
         options.steps=end;
         options.retain_step_solutions=false;
         options.solver_options.relative_tolerance=1e-13;
-        options.solver_options.preconditioner=nova::linalg::PreconditionerType::IncompleteCholesky0;
+        options.solver_options.preconditioner=toxal::linalg::PreconditionerType::IncompleteCholesky0;
         std::size_t offset=0;
         if (mode=="full") {
             check(!std::filesystem::exists(file),"checkpoint test will not replace an existing file");
         } else {
             const auto started=std::chrono::steady_clock::now();
-            auto restored=nova::io::load_verified_transient_heat_checkpoint_file_3d(file,mesh);
+            auto restored=toxal::io::load_verified_transient_heat_checkpoint_file_3d(file,mesh);
             read_time+=std::chrono::steady_clock::now()-started;
             check(restored.time==static_cast<double>(split)*step,"wrong restart time");
             options.start_time=restored.time;
@@ -114,7 +114,7 @@ int main(int argc,char** argv) {
             const auto t=static_cast<double>(index)*step;
             check(ledger.time==t,"wrong ledger time");
             const auto observed=verify_field(mesh,field,t);
-#if defined(NOVA_RESTART_CUBIC_CAPACITY)
+#if defined(TOXAL_RESTART_CUBIC_CAPACITY)
             const double expected_storage=thermal_capacity_witness::stored_energy(t);
             const double expected_source=expected_storage-thermal_capacity_witness::stored_energy(t-step);
             const double expected_step_storage=expected_source;
@@ -140,7 +140,7 @@ int main(int argc,char** argv) {
             }
             if (mode=="full" && index==split) {
                 const auto started=std::chrono::steady_clock::now();
-                nova::io::save_checksummed_transient_heat_checkpoint_file_3d(file,mesh,t,field);
+                toxal::io::save_checksummed_transient_heat_checkpoint_file_3d(file,mesh,t,field);
                 write_time+=std::chrono::steady_clock::now()-started;
             }
             field_bytes.write(reinterpret_cast<const char*>(field.data()),

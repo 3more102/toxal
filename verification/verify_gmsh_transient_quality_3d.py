@@ -51,12 +51,12 @@ def verify(cli, mesh):
                     ("--min-mean-ratio", "0.8", "--quality-report"),
                     ("--min-mean-ratio", "0.8")):
         passed = run(cli, mesh, *thermal, *options)
-        if passed.returncode or "NOVA Gmsh transient 3D heat study" not in passed.stdout:
+        if passed.returncode or "TOXAL Gmsh transient 3D heat study" not in passed.stdout:
             raise AssertionError(f"Valid quality-gated thermal solve failed: {passed.stderr}")
         if "Minimum mean ratio" not in passed.stdout:
             raise AssertionError("Quality-gated solve omitted the quality report")
 
-    with tempfile.TemporaryDirectory(prefix="nova-gmsh-quality-") as folder:
+    with tempfile.TemporaryDirectory(prefix="toxal-gmsh-quality-") as folder:
         # Both output modes must reject a bad mesh before publishing anything.
         for option, destination in (
             ("--vtk", Path(folder) / "should_not_exist.vtk"),

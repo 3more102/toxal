@@ -1,11 +1,11 @@
-#include "nova/physics/linear_elasticity_3d.hpp"
+#include "toxal/physics/linear_elasticity_3d.hpp"
 
 #include <cmath>
 #include <set>
 
 int main() {
-    using namespace nova::fem;
-    using namespace nova::physics;
+    using namespace toxal::fem;
+    using namespace toxal::physics;
     const auto box = make_box_mesh_3d(0,1,0,1,0,1,2U,2U,2U);
     LinearElasticity3DProblem problem;
     problem.mesh = box.mesh;

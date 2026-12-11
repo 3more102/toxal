@@ -1,6 +1,6 @@
-#include "nova/fem/residual_error_estimator_3d.hpp"
+#include "toxal/fem/residual_error_estimator_3d.hpp"
 
-#include "nova/fem/tetrahedron_h1.hpp"
+#include "toxal/fem/tetrahedron_h1.hpp"
 
 #include <algorithm>
 #include <array>
@@ -10,7 +10,7 @@
 #include <stdexcept>
 #include <utility>
 
-namespace nova::fem {
+namespace toxal::fem {
 namespace {
 
 struct GaussPoint1D {
@@ -589,4 +589,4 @@ DiffusionResidualIndicators3D estimate_diffusion_residual_error_3d(
         std::span<const NeumannResidualFace3D>{});
 }
 
-} // namespace nova::fem
+} // namespace toxal::fem

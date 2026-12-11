@@ -6,10 +6,10 @@ and a time-varying Robin condition on the opposite x-plane.
 The 128 × 128 × 306 box gives 30,081,024 tetrahedra and 5,108,787 scalar
 nodal unknowns. The left plane prescribes 39,603, leaving 5,069,184 free.
 
-After building a Linux Release static `nova_core`, run:
+After building a Linux Release static `toxal_core`, run:
 
 ```sh
-TOXAL_SCALE_CORE_ARCHIVE="$PWD/build/libnova_core.a" \
+TOXAL_SCALE_CORE_ARCHIVE="$PWD/build/libtoxal_core.a" \
 TOXAL_SCALE_EARLY_RELEASE=1 TOXAL_SCALE_VA_CAP_MIB=7800 \
 TOXAL_SCALE_CAPACITY=dynamic TOXAL_SCALE_STEPS=4 \
   bash verification/experiments/run_thermal_scale30_probe.sh "$PWD" /tmp/new-scale30

@@ -1,9 +1,9 @@
 #include "test_framework.hpp"
-#include "nova/fem/energy_balance_3d.hpp"
-#include "nova/fem/transient_heat_3d.hpp"
-#include "nova/physics/optical_helmholtz_power_audit.hpp"
-#include "nova/physics/photothermal_1d.hpp"
-#include "nova/physics/planar_absorption_heat_3d.hpp"
+#include "toxal/fem/energy_balance_3d.hpp"
+#include "toxal/fem/transient_heat_3d.hpp"
+#include "toxal/physics/optical_helmholtz_power_audit.hpp"
+#include "toxal/physics/photothermal_1d.hpp"
+#include "toxal/physics/planar_absorption_heat_3d.hpp"
 
 #include <algorithm>
 #include <array>
@@ -12,31 +12,31 @@
 #include <stdexcept>
 
 namespace {
-using namespace nova;
+using namespace toxal;
 using physics::project_planar_absorption_heat_3d;
 }
 
-NOVA_TEST(planar_absorption_nonuniform_slabs_preserve_each_power) {
+TOXAL_TEST(planar_absorption_nonuniform_slabs_preserve_each_power) {
     auto mesh = fem::make_box_mesh_3d(0,2,0,3,0,1,1,1,2).mesh;
     for (auto& node : mesh.nodes)
         if (node.z == 0.5) node.z = 0.25;
     const std::array planes{0.0,0.25,1.0};
     const std::array loss{0.125,0.625};
     const auto r = project_planar_absorption_heat_3d(mesh, planes, loss, 4.0, 6.0);
-    NOVA_REQUIRE_NEAR(r.incident_W,24.0,0.0);
-    NOVA_REQUIRE_NEAR(r.slab_power_W[0],3.0,0.0);
-    NOVA_REQUIRE_NEAR(r.slab_power_W[1],15.0,0.0);
-    NOVA_REQUIRE_NEAR(r.absorbed_W,18.0,0.0);
+    TOXAL_REQUIRE_NEAR(r.incident_W,24.0,0.0);
+    TOXAL_REQUIRE_NEAR(r.slab_power_W[0],3.0,0.0);
+    TOXAL_REQUIRE_NEAR(r.slab_power_W[1],15.0,0.0);
+    TOXAL_REQUIRE_NEAR(r.absorbed_W,18.0,0.0);
     for (std::size_t i = 0; i < mesh.elements.size(); ++i) {
         const bool lower = std::all_of(mesh.elements[i].begin(), mesh.elements[i].end(),
             [&](const auto n) { return mesh.nodes[n].z <= planes[1]; });
-        NOVA_REQUIRE_NEAR(r.cell_density_W_m3[i],lower ? 2.0 : 10.0/3.0,1e-13);
+        TOXAL_REQUIRE_NEAR(r.cell_density_W_m3[i],lower ? 2.0 : 10.0/3.0,1e-13);
     }
     const auto dark = project_planar_absorption_heat_3d(mesh, planes, loss, 0.0, 6.0);
-    NOVA_REQUIRE(dark.cell_density_W_m3 == std::vector<double>(mesh.elements.size(),0.0));
+    TOXAL_REQUIRE(dark.cell_density_W_m3 == std::vector<double>(mesh.elements.size(),0.0));
 }
 
-NOVA_TEST(planar_absorption_rejects_wrong_aperture_crossing_and_gain) {
+TOXAL_TEST(planar_absorption_rejects_wrong_aperture_crossing_and_gain) {
     const auto mesh = fem::make_box_mesh_3d(0,2,0,3,0,1,1,1,2).mesh;
     const std::array planes{0.0,0.5,1.0}, crossing{0.0,0.6,1.0};
     const auto rejects = [&](const auto& z, const auto& loss, double area) {
@@ -44,14 +44,14 @@ NOVA_TEST(planar_absorption_rejects_wrong_aperture_crossing_and_gain) {
         catch (const std::invalid_argument&) { return true; }
         return false;
     };
-    NOVA_REQUIRE(rejects(planes,std::array{0.125,0.625},4.5));
-    NOVA_REQUIRE(rejects(crossing,std::array{0.125,0.625},6.0));
-    NOVA_REQUIRE(rejects(planes,std::array{-0.125,0.625},6.0));
-    NOVA_REQUIRE(rejects(planes,std::array{0.75,0.625},6.0));
-    NOVA_REQUIRE(rejects(std::array{0.0,0.5,0.5,1.0},std::array{0.1,0.1,0.1},6.0));
+    TOXAL_REQUIRE(rejects(planes,std::array{0.125,0.625},4.5));
+    TOXAL_REQUIRE(rejects(crossing,std::array{0.125,0.625},6.0));
+    TOXAL_REQUIRE(rejects(planes,std::array{-0.125,0.625},6.0));
+    TOXAL_REQUIRE(rejects(planes,std::array{0.75,0.625},6.0));
+    TOXAL_REQUIRE(rejects(std::array{0.0,0.5,0.5,1.0},std::array{0.1,0.1,0.1},6.0));
 }
 
-NOVA_TEST(planar_helmholtz_absorption_drives_3d_heat_and_matches_independent_references) {
+TOXAL_TEST(planar_helmholtz_absorption_drives_3d_heat_and_matches_independent_references) {
     constexpr std::size_t nz = 64;
     constexpr double length = 0x1p-20;
     constexpr double area = length*length;
@@ -111,20 +111,20 @@ NOVA_TEST(planar_helmholtz_absorption_drives_3d_heat_and_matches_independent_ref
               << " outward_W=" << balance.constraint_outward_heat
               << " peak_K=" << peak << " max_thermal_difference_K=" << max_error
               << " optical_interface_jump=" << power.max_interface_jump << '\n';
-    NOVA_REQUIRE(result.linear_solver.converged);
-    NOVA_REQUIRE(power.max_interface_jump < 1e-9);
-    NOVA_REQUIRE(std::abs(power.entrance_residual) < 1e-9);
-    NOVA_REQUIRE(std::abs(power.exit_residual) < 1e-9);
-    NOVA_REQUIRE_NEAR(load.absorbed_W,stack_absorbed_W,0.003*stack_absorbed_W);
-    NOVA_REQUIRE_NEAR(balance.generated_heat,load.absorbed_W,1e-14);
-    NOVA_REQUIRE_NEAR(balance.constraint_outward_heat,load.absorbed_W,1e-13);
-    NOVA_REQUIRE_NEAR(peak,*std::max_element(reference.temperature_K.begin(),reference.temperature_K.end()),0.03);
-    NOVA_REQUIRE(max_error < 0.03);
+    TOXAL_REQUIRE(result.linear_solver.converged);
+    TOXAL_REQUIRE(power.max_interface_jump < 1e-9);
+    TOXAL_REQUIRE(std::abs(power.entrance_residual) < 1e-9);
+    TOXAL_REQUIRE(std::abs(power.exit_residual) < 1e-9);
+    TOXAL_REQUIRE_NEAR(load.absorbed_W,stack_absorbed_W,0.003*stack_absorbed_W);
+    TOXAL_REQUIRE_NEAR(balance.generated_heat,load.absorbed_W,1e-14);
+    TOXAL_REQUIRE_NEAR(balance.constraint_outward_heat,load.absorbed_W,1e-13);
+    TOXAL_REQUIRE_NEAR(peak,*std::max_element(reference.temperature_K.begin(),reference.temperature_K.end()),0.03);
+    TOXAL_REQUIRE(max_error < 0.03);
     for (std::size_t i = 0; i < nz/2; ++i)
-        NOVA_REQUIRE_NEAR(load.slab_power_W[i],0.0,0.0);
+        TOXAL_REQUIRE_NEAR(load.slab_power_W[i],0.0,0.0);
 }
 
-NOVA_TEST(planar_absorption_pulse_conserves_insulated_3d_temperature_mean) {
+TOXAL_TEST(planar_absorption_pulse_conserves_insulated_3d_temperature_mean) {
     constexpr double length = 0x1p-20;
     constexpr double area = length*length, volume = area*length;
     constexpr double T0 = 300.0, capacity = 1.6e6, flux = 5e8;
@@ -172,22 +172,22 @@ NOVA_TEST(planar_absorption_pulse_conserves_insulated_3d_temperature_mean) {
               << " analytical_mean_K=" << exact_mean << " end_pulse_mean_K=" << mean(pulse.temperature)
               << " dark_mean_K=" << mean(dark.temperature) << " end_pulse_peak_K=" << peak_on
               << " dark_peak_K=" << peak_off << '\n';
-    NOVA_REQUIRE(pulse.diagnostics.size() == on_steps);
-    NOVA_REQUIRE(dark.diagnostics.size() == off_steps);
+    TOXAL_REQUIRE(pulse.diagnostics.size() == on_steps);
+    TOXAL_REQUIRE(dark.diagnostics.size() == off_steps);
     for (const auto& step : pulse.diagnostics) {
-        NOVA_REQUIRE_NEAR(step.source_energy,prescribed_W*dt,1e-23);
-        NOVA_REQUIRE_NEAR(step.balance_residual,0.0,5e-21);
+        TOXAL_REQUIRE_NEAR(step.source_energy,prescribed_W*dt,1e-23);
+        TOXAL_REQUIRE_NEAR(step.balance_residual,0.0,5e-21);
     }
     for (const auto& step : dark.diagnostics) {
-        NOVA_REQUIRE_NEAR(step.source_energy,0.0,0.0);
-        NOVA_REQUIRE_NEAR(step.balance_residual,0.0,5e-21);
+        TOXAL_REQUIRE_NEAR(step.source_energy,0.0,0.0);
+        TOXAL_REQUIRE_NEAR(step.balance_residual,0.0,5e-21);
     }
-    NOVA_REQUIRE_NEAR(mean(pulse.temperature),exact_mean,2e-8);
-    NOVA_REQUIRE_NEAR(mean(dark.temperature),exact_mean,2e-8);
-    NOVA_REQUIRE(peak_on > peak_off && peak_off > exact_mean);
+    TOXAL_REQUIRE_NEAR(mean(pulse.temperature),exact_mean,2e-8);
+    TOXAL_REQUIRE_NEAR(mean(dark.temperature),exact_mean,2e-8);
+    TOXAL_REQUIRE(peak_on > peak_off && peak_off > exact_mean);
 }
 
-NOVA_TEST(nonmatching_planar_heat_matches_analytic_element_overlap) {
+TOXAL_TEST(nonmatching_planar_heat_matches_analytic_element_overlap) {
     using physics::project_nonmatching_planar_absorption_heat_3d;
     const auto mesh = fem::make_box_mesh_3d(0,2,0,3,0,1,1,1,1).mesh;
     const std::array planes{0.0,0.125,0.625,1.0};
@@ -213,38 +213,38 @@ NOVA_TEST(nonmatching_planar_heat_matches_analytic_element_overlap) {
         double expected = 0;
         for (std::size_t j = 0; j < densities.size(); ++j)
             expected += densities[j]*(below(top, planes[j+1])-below(top, planes[j]));
-        NOVA_REQUIRE_NEAR(load.cell_density_W_m3[i], expected, 1e-14);
+        TOXAL_REQUIRE_NEAR(load.cell_density_W_m3[i], expected, 1e-14);
         // Each of the six tetrahedra has volume 1 m^3.
         integrated += load.cell_density_W_m3[i];
     }
-    NOVA_REQUIRE(counts[1] > 0 && counts[2] > 0 && counts[3] > 0);
-    NOVA_REQUIRE_NEAR(integrated,18.0,1e-14);
-    NOVA_REQUIRE_NEAR(load.absorbed_W,18.0,1e-14);
+    TOXAL_REQUIRE(counts[1] > 0 && counts[2] > 0 && counts[3] > 0);
+    TOXAL_REQUIRE_NEAR(integrated,18.0,1e-14);
+    TOXAL_REQUIRE_NEAR(load.absorbed_W,18.0,1e-14);
 }
 
-NOVA_TEST(nonmatching_planar_heat_respects_aligned_path_and_geometry_guards) {
+TOXAL_TEST(nonmatching_planar_heat_respects_aligned_path_and_geometry_guards) {
     using physics::project_nonmatching_planar_absorption_heat_3d;
     const auto mesh = fem::make_box_mesh_3d(0,2,0,3,0,1,1,1,2).mesh;
     const std::array z{0.0,0.5,1.0};
     const std::array f{0.125,0.625};
     const auto strict = project_planar_absorption_heat_3d(mesh,z,f,4.0,6.0);
     const auto projected = project_nonmatching_planar_absorption_heat_3d(mesh,z,f,4.0,6.0);
-    NOVA_REQUIRE(strict.cell_density_W_m3 == projected.cell_density_W_m3);
+    TOXAL_REQUIRE(strict.cell_density_W_m3 == projected.cell_density_W_m3);
     const auto zero = project_nonmatching_planar_absorption_heat_3d(
         mesh,std::array{0.0,0.25,1.0},f,0.0,6.0);
-    NOVA_REQUIRE(zero.cell_density_W_m3 == std::vector<double>(mesh.elements.size(),0.0));
+    TOXAL_REQUIRE(zero.cell_density_W_m3 == std::vector<double>(mesh.elements.size(),0.0));
     const auto rejects = [&](const auto& planes, double area) {
         try { (void)project_nonmatching_planar_absorption_heat_3d(mesh,planes,f,1.0,area); }
         catch (const std::invalid_argument&) { return true; }
         return false;
     };
-    NOVA_REQUIRE(rejects(std::array{0.0,0.25,1.0}, 5.0));
-    NOVA_REQUIRE(rejects(std::array{0.0,0.25,0.99}, 6.0));
-    NOVA_REQUIRE(rejects(std::array{-0.25,0.5,1.0}, 6.0));
-    NOVA_REQUIRE(rejects(std::array{0.0,0.0,1.0}, 6.0));
+    TOXAL_REQUIRE(rejects(std::array{0.0,0.25,1.0}, 5.0));
+    TOXAL_REQUIRE(rejects(std::array{0.0,0.25,0.99}, 6.0));
+    TOXAL_REQUIRE(rejects(std::array{-0.25,0.5,1.0}, 6.0));
+    TOXAL_REQUIRE(rejects(std::array{0.0,0.0,1.0}, 6.0));
 }
 
-NOVA_TEST(nonmatching_planar_heat_closes_steady_power_and_converges_to_reference) {
+TOXAL_TEST(nonmatching_planar_heat_closes_steady_power_and_converges_to_reference) {
     using physics::project_nonmatching_planar_absorption_heat_3d;
     constexpr double flux = 8.0, area = 6.0, k = 2.0;
     const std::array z{0.0,0.375,0.8125,1.0};
@@ -283,10 +283,10 @@ NOVA_TEST(nonmatching_planar_heat_closes_steady_power_and_converges_to_reference
         linalg::SolverOptions options{4000,1e-13,1e-14,
             linalg::PreconditionerType::IncompleteCholesky0};
         const auto solved = fem::solve_scalar_diffusion_3d(thermal,options);
-        NOVA_REQUIRE(solved.linear_solver.converged);
+        TOXAL_REQUIRE(solved.linear_solver.converged);
         const auto balance = fem::evaluate_diffusion_energy_balance_3d(thermal,solved.values);
-        NOVA_REQUIRE_NEAR(balance.generated_heat,reference_power,5e-11);
-        NOVA_REQUIRE_NEAR(balance.constraint_outward_heat,reference_power,5e-9);
+        TOXAL_REQUIRE_NEAR(balance.generated_heat,reference_power,5e-11);
+        TOXAL_REQUIRE_NEAR(balance.constraint_outward_heat,reference_power,5e-9);
         double error = 0.0;
         for (std::size_t i = 0; i < box.mesh.nodes.size(); ++i) {
             const double zz = box.mesh.nodes[i].z;
@@ -297,13 +297,13 @@ NOVA_TEST(nonmatching_planar_heat_closes_steady_power_and_converges_to_reference
                   << " generated_W=" << balance.generated_heat
                   << " removed_W=" << balance.constraint_outward_heat
                   << " max_temperature_error_K=" << error << '\n';
-        if (previous > 0) NOVA_REQUIRE(error < 0.75 * previous);
+        if (previous > 0) TOXAL_REQUIRE(error < 0.75 * previous);
         previous = error;
     }
-    NOVA_REQUIRE(previous < 5e-3);
+    TOXAL_REQUIRE(previous < 5e-3);
 }
 
-NOVA_TEST(nonmatching_planar_heat_preserves_individual_slab_power_on_skewed_mesh) {
+TOXAL_TEST(nonmatching_planar_heat_preserves_individual_slab_power_on_skewed_mesh) {
     using physics::project_nonmatching_planar_absorption_heat_3d;
     auto mesh = fem::make_box_mesh_3d(0,1,0,1,0,1,3,3,3).mesh;
     for (auto& node : mesh.nodes) {
@@ -331,14 +331,14 @@ NOVA_TEST(nonmatching_planar_heat_preserves_individual_slab_power_on_skewed_mesh
         const auto mapped = project_nonmatching_planar_absorption_heat_3d(mesh,z,loss,4.0,1.0);
         long double integral = 0;
         for (std::size_t i = 0; i < mesh.elements.size(); ++i) {
-            NOVA_REQUIRE(mapped.cell_density_W_m3[i] >= 0);
+            TOXAL_REQUIRE(mapped.cell_density_W_m3[i] >= 0);
             integral += volume(mesh.elements[i])*mapped.cell_density_W_m3[i];
         }
-        NOVA_REQUIRE_NEAR(integral,1.0,1e-12);
+        TOXAL_REQUIRE_NEAR(integral,1.0,1e-12);
     }
 }
 
-NOVA_TEST(planar_p1_projection_matches_independent_nodal_shape_integrals) {
+TOXAL_TEST(planar_p1_projection_matches_independent_nodal_shape_integrals) {
     const auto mesh = fem::make_box_mesh_3d(0,1,0,1,0,1,1,1,1).mesh;
     constexpr double lo = 0.125, hi = 0.625, slab_power = 2.0;
     const auto projected = physics::project_planar_absorption_p1_heat_3d(
@@ -348,7 +348,7 @@ NOVA_TEST(planar_p1_projection_matches_independent_nodal_shape_integrals) {
     for (const auto& tet : mesh.elements) {
         unsigned top = 0;
         for (const auto node : tet) top += mesh.nodes[node].z == 1.0;
-        NOVA_REQUIRE(top >= 1 && top <= 3);
+        TOXAL_REQUIRE(top >= 1 && top <= 3);
         for (const double z : {mid-half/std::sqrt(3.0),mid+half/std::sqrt(3.0)}) {
             // Slice density of z is Beta(top,4-top). Conditional barycentric
             // means distribute z over the upper vertices, and 1-z over lower.
@@ -360,16 +360,16 @@ NOVA_TEST(planar_p1_projection_matches_independent_nodal_shape_integrals) {
             }
         }
     }
-    NOVA_REQUIRE(projected.nodal_load_W.size() == expected.size());
+    TOXAL_REQUIRE(projected.nodal_load_W.size() == expected.size());
     double moment_z = 0.0;
     for (std::size_t i = 0; i < expected.size(); ++i) {
-        NOVA_REQUIRE_NEAR(projected.nodal_load_W[i],expected[i],1e-14);
+        TOXAL_REQUIRE_NEAR(projected.nodal_load_W[i],expected[i],1e-14);
         moment_z += mesh.nodes[i].z*projected.nodal_load_W[i];
     }
-    NOVA_REQUIRE_NEAR(moment_z,slab_power*mid,1e-14);
+    TOXAL_REQUIRE_NEAR(moment_z,slab_power*mid,1e-14);
 }
 
-NOVA_TEST(planar_p1_projection_preserves_xyz_moments_on_skewed_mesh) {
+TOXAL_TEST(planar_p1_projection_preserves_xyz_moments_on_skewed_mesh) {
     auto mesh = fem::make_box_mesh_3d(0,1,0,1,0,1,3,3,3).mesh;
     for (auto& node : mesh.nodes) {
         if (node.z > 0.0 && node.z < 1.0)
@@ -384,15 +384,15 @@ NOVA_TEST(planar_p1_projection_preserves_xyz_moments_on_skewed_mesh) {
         for (std::size_t i = 0; i < mesh.nodes.size(); ++i) {
             const auto node = mesh.nodes[i];
             const double w = result.nodal_load_W[i];
-            NOVA_REQUIRE(w >= 0.0);
+            TOXAL_REQUIRE(w >= 0.0);
             integral[0] += w;
             integral[1] += w*node.x;
             integral[2] += w*node.y;
             integral[3] += w*node.z;
         }
-        NOVA_REQUIRE_NEAR(integral[0],1.0,1e-12);
-        NOVA_REQUIRE_NEAR(integral[1],0.5,1e-12);
-        NOVA_REQUIRE_NEAR(integral[2],0.5,1e-12);
-        NOVA_REQUIRE_NEAR(integral[3],(planes[slab]+planes[slab+1])/2,1e-12);
+        TOXAL_REQUIRE_NEAR(integral[0],1.0,1e-12);
+        TOXAL_REQUIRE_NEAR(integral[1],0.5,1e-12);
+        TOXAL_REQUIRE_NEAR(integral[2],0.5,1e-12);
+        TOXAL_REQUIRE_NEAR(integral[3],(planes[slab]+planes[slab+1])/2,1e-12);
     }
 }

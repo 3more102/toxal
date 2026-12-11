@@ -12,7 +12,7 @@ cd "$3"
 for variant in before after; do
     root=${!variant}
     "${CXX:-c++}" -std=c++20 -O3 -DNDEBUG -I"$root/include" -I"$root/src/linalg" \
-        "$here/verify_csr_builder_reserve.cpp" "$root/build/libnova_core.a" -o "reserve.$variant"
+        "$here/verify_csr_builder_reserve.cpp" "$root/build/libtoxal_core.a" -o "reserve.$variant"
     "./reserve.$variant" >"$variant.csv"
 done
 python3 - <<'PY'
@@ -31,7 +31,7 @@ if [[ "${TOXAL_BUILDER_CHECK_STRETCH:-0}" == 1 ]]; then
     for variant in before after; do
         root=${!variant}
         "${CXX:-c++}" -std=c++20 -O3 -DNDEBUG -I"$root/include" \
-            "$here/verify_main_dynamic_capacity_3d.cpp" "$root/build/libnova_core.a" -o "stretch.$variant"
+            "$here/verify_main_dynamic_capacity_3d.cpp" "$root/build/libtoxal_core.a" -o "stretch.$variant"
     done
     (ulimit -v $((8000*1024)); ./stretch.after 100000000 moving stretch stretch.after.trace) \
         >stretch.after.csv

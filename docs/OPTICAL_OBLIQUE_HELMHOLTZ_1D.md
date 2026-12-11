@@ -16,7 +16,7 @@ The critical-exit regression uses n_i=1.5, theta=0.7, n_t=n_i*sin(theta), and a 
 
 ## Verification
 
-The nova_optical_oblique_helmholtz_1d_tests CTest target compares both polarizations with analytical scattering for a lossy asymmetric three-layer stack, total internal reflection, Brewster incidence and normal incidence. It checks complex amplitudes, power fractions, passive cell loss, second-order refinement and invalid input.
+The toxal_optical_oblique_helmholtz_1d_tests CTest target compares both polarizations with analytical scattering for a lossy asymmetric three-layer stack, total internal reflection, Brewster incidence and normal incidence. It checks complex amplitudes, power fractions, passive cell loss, second-order refinement and invalid input.
 
 An independent Python/SciPy banded FEM calculation compared with homogeneous-layer exact state propagation yielded the following transmission amplitude errors for the lossy stack:
 

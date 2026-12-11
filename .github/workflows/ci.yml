@@ -1,8 +1,8 @@
-name: NOVA CI
+name: TOXAL CI
 
 on:
   push:
-    branches: [main, "feature/**", "fix/**"]
+    branches: [main, "feature/**", "fix/**", "review/thermal-checkpoints"]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -29,15 +29,15 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
       - name: Configure
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DNOVA_BUILD_TESTS=ON -DNOVA_BUILD_EXAMPLES=ON
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DTOXAL_BUILD_TESTS=ON -DTOXAL_BUILD_EXAMPLES=ON
       - name: Build
         run: cmake --build build --config Release --parallel
       - name: Test
         run: ctest --test-dir build -C Release --output-on-failure
-      - name: Install experimental NOVA SDK
-        run: cmake --install build --config Release --prefix "${{ runner.temp }}/nova-sdk"
+      - name: Install experimental TOXAL SDK
+        run: cmake --install build --config Release --prefix "${{ runner.temp }}/toxal-sdk"
       - name: Configure installed SDK consumer
-        run: cmake -S tests/package_consumer -B build-package-consumer -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="${{ runner.temp }}/nova-sdk"
+        run: cmake -S tests/package_consumer -B build-package-consumer -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="${{ runner.temp }}/toxal-sdk"
       - name: Build installed SDK consumer
         run: cmake --build build-package-consumer --config Release --parallel
       - name: Test installed SDK consumer
@@ -56,13 +56,13 @@ jobs:
       - name: Exercise desktop authoring, solve, cancellation and field probes
         env:
           QT_QPA_PLATFORM: offscreen
-        run: python desktop/tests/test_desktop.py "${{ runner.temp }}/nova-sdk/bin"
+        run: python desktop/tests/test_desktop.py "${{ runner.temp }}/toxal-sdk/bin"
 
       - name: Check installed heated cube against SciPy nodal and independent cell-FV references
         if: runner.os == 'Linux'
         run: |
           python -m pip install "scipy==1.17.0"
-          python verification/verify_thermal_project.py cube "${{ runner.temp }}/nova-sdk/bin/nova-run" "${{ runner.temp }}/nova-sdk/share/nova/projects/internally_heated_cube.nova" --scipy
+          python verification/verify_thermal_project.py cube "${{ runner.temp }}/toxal-sdk/bin/toxal-run" "${{ runner.temp }}/toxal-sdk/share/toxal/projects/internally_heated_cube.toxal" --scipy
 
   relocated-shared-sdk:
     name: Relocated shared SDK (${{ matrix.os }})
@@ -76,8 +76,8 @@ jobs:
       - name: Configure shared runner with nondefault installation directories
         run: >-
           cmake -S . -B build-shared -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON
-          -DNOVA_BUILD_TESTS=OFF -DNOVA_BUILD_EXAMPLES=OFF
-          -DCMAKE_INSTALL_BINDIR=tools/nova -DCMAKE_INSTALL_LIBDIR=lib/nova
+          -DTOXAL_BUILD_TESTS=OFF -DTOXAL_BUILD_EXAMPLES=OFF
+          -DCMAKE_INSTALL_BINDIR=tools/toxal -DCMAKE_INSTALL_LIBDIR=lib/toxal
       - name: Build shared runner
         run: cmake --build build-shared --config Release --parallel
       - name: Relocate installation and run consumer and physical wall checks

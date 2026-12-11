@@ -1,12 +1,12 @@
-#include "nova/fem/error_norms_2d.hpp"
+#include "toxal/fem/error_norms_2d.hpp"
 
-#include "nova/fem/triangle_p1.hpp"
+#include "toxal/fem/triangle_p1.hpp"
 
 #include <array>
 #include <cmath>
 #include <stdexcept>
 
-namespace nova::fem {
+namespace toxal::fem {
 namespace {
 
 struct GaussPoint1D {
@@ -140,4 +140,4 @@ ErrorNorms2D compute_error_norms_2d(
     return {l2, h1_seminorm, std::sqrt(h1_squared)};
 }
 
-} // namespace nova::fem
+} // namespace toxal::fem

@@ -1,8 +1,8 @@
 #pragma once
 
-#include "nova/fem/conductivity_3d.hpp"
-#include "nova/fem/simplex_quadrature.hpp"
-#include "nova/fem/tetrahedron_h1.hpp"
+#include "toxal/fem/conductivity_3d.hpp"
+#include "toxal/fem/simplex_quadrature.hpp"
+#include "toxal/fem/tetrahedron_h1.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -10,9 +10,9 @@
 #include <set>
 #include <stdexcept>
 
-namespace nova::fem { struct ScalarDiffusion3DProblem; }
+namespace toxal::fem { struct ScalarDiffusion3DProblem; }
 
-namespace nova::fem::detail {
+namespace toxal::fem::detail {
 
 class ExteriorFaceAssignments3D {
 public:
@@ -124,4 +124,4 @@ template<class VolumeTerm>
     return stiffness;
 }
 
-} // namespace nova::fem::detail
+} // namespace toxal::fem::detail

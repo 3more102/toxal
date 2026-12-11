@@ -1,4 +1,4 @@
-#include "nova/fem/energy_balance_3d.hpp"
+#include "toxal/fem/energy_balance_3d.hpp"
 
 #include "p1_integration_3d.hpp"
 
@@ -11,7 +11,7 @@
 #include <stdexcept>
 #include <vector>
 
-namespace nova::fem {
+namespace toxal::fem {
 namespace {
 
 void prescribe(std::vector<std::optional<double>>& prescribed,
@@ -256,4 +256,4 @@ DiffusionEnergyBalance3D evaluate_diffusion_energy_balance_3d_with_assembled_loa
     };
 }
 
-} // namespace nova::fem
+} // namespace toxal::fem

@@ -1,4 +1,4 @@
-#include "nova/io/thermal_checkpoint_3d.hpp"
+#include "toxal/io/thermal_checkpoint_3d.hpp"
 
 #include <chrono>
 #include <filesystem>
@@ -9,7 +9,7 @@
 #include <string_view>
 
 int main(int argc, char** argv) {
-    using namespace nova::io;
+    using namespace toxal::io;
     namespace fs = std::filesystem;
     try {
         if (argc != 4) throw std::invalid_argument("usage: MODE PATH WIDTH");
@@ -17,7 +17,7 @@ int main(int argc, char** argv) {
         const fs::path path(argv[2]);
         const auto width = std::stoul(argv[3]);
         if (width < 3U || width > 128U) throw std::invalid_argument("invalid fixture width");
-        const auto box = nova::fem::make_box_mesh_3d(0, 1, 0, 0.5, 0, 0.25, width, width, width);
+        const auto box = toxal::fem::make_box_mesh_3d(0, 1, 0, 0.5, 0, 0.25, width, width, width);
         std::vector<double> field;
         field.reserve(box.mesh.nodes.size());
         for (const auto& node : box.mesh.nodes) {

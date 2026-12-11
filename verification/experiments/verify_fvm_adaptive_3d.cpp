@@ -1,4 +1,4 @@
-#include "nova/fvm/transient_heat_3d.hpp"
+#include "toxal/fvm/transient_heat_3d.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -12,7 +12,7 @@
 #include <utility>
 
 int main(int argc,char** argv) {
-    using namespace nova::fvm;
+    using namespace toxal::fvm;
     const bool reuse=argc==4 && std::string(argv[3])=="--reuse";
     if (argc!=3 && !reuse)
         throw std::invalid_argument("Usage: verify_fvm_adaptive_3d N tolerance_K|fixed:substeps [--reuse]");
@@ -52,7 +52,7 @@ int main(int argc,char** argv) {
     p.local_error_limit_K=fixed?0.:std::stod(control);
     p.reuse_step_operators=reuse;
     if (fixed && reuse) throw std::invalid_argument("--reuse selects adaptive caching only.");
-    const nova::linalg::SolverOptions opt{3000,2e-12,1e-17,nova::linalg::PreconditionerType::None};
+    const toxal::linalg::SolverOptions opt{3000,2e-12,1e-17,toxal::linalg::PreconditionerType::None};
 
     const auto t0=std::chrono::steady_clock::now();
     std::vector<double> temperature;

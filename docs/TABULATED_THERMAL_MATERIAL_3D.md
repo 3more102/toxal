@@ -1,8 +1,8 @@
 # Temperature-dependent thermal material tables
 
 The C++ SDK reads a small SI table via
-`nova::model::read_tabulated_thermal_material_3d(std::istream&)`
-from `nova/model/tabulated_thermal_material_3d.hpp`. It returns an
+`toxal::model::read_tabulated_thermal_material_3d(std::istream&)`
+from `toxal/model/tabulated_thermal_material_3d.hpp`. It returns an
 owning `NonlinearHeatMaterial3D` for the existing production Picard
 step or its adaptive step-doubling trial. It does not change the
 temperature-independent project-file schema or add a GUI workflow.
@@ -43,11 +43,11 @@ the production nonlinear solve on a 48-tetrahedron mesh. Rotation of
 material axes, property databases, and commercial comparison are not
 included here.
 
-For a small end-to-end run, build with `NOVA_BUILD_EXAMPLES=ON` and
+For a small end-to-end run, build with `TOXAL_BUILD_EXAMPLES=ON` and
 invoke:
 
 ```bash
-./build/nova_tabulated_thermal_material_3d examples/tabulated_thermal_material_3d/synthetic.table 300 3600 1
+./build/toxal_tabulated_thermal_material_3d examples/tabulated_thermal_material_3d/synthetic.table 300 3600 1
 ```
 
 The last three inputs are the initial temperature in kelvins, uniform

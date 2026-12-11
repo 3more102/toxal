@@ -1,6 +1,6 @@
 # DC terminal power audit
 
-`nova::physics::audit_dc_terminal_power_3d` compares the solved
+`toxal::physics::audit_dc_terminal_power_3d` compares the solved
 volume integral of Joule heating against power delivered at voltage
 terminals using a separate surface-flux integration. The caller
 passes the electrical problem with the conductivity values actually

@@ -2,7 +2,7 @@
 
 ## Scope
 
-NOVA provides a P1 triangular finite-element eigenmode reference for a slab waveguide propagating along the global x-axis, with a transverse y-z cross-section. The generic coordinates of `TriangleMesh2D` parameterize that cross-section. Materials are isotropic, lossless, and piecewise-constant, with positive real relative permittivity and permeability. It solves the two scalar reductions:
+TOXAL provides a P1 triangular finite-element eigenmode reference for a slab waveguide propagating along the global x-axis, with a transverse y-z cross-section. The generic coordinates of `TriangleMesh2D` parameterize that cross-section. Materials are isotropic, lossless, and piecewise-constant, with positive real relative permittivity and permeability. It solves the two scalar reductions:
 
 - `TE_Ez`: the out-of-plane electric field component (E_z).
 - `TM_Hz`: the out-of-plane magnetic field component (H_z).
@@ -53,4 +53,4 @@ cmake --build build --parallel
 ctest --test-dir build --output-on-failure
 ```
 
-The `nova_waveguide_modes_2d` example runs both scalar polarizations on the same slab cross-section.
+The `toxal_waveguide_modes_2d` example runs both scalar polarizations on the same slab cross-section.

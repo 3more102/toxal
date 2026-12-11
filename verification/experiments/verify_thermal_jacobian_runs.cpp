@@ -1,5 +1,5 @@
-#include "nova/fem/mesh3d.hpp"
-#include "nova/fem/tetrahedron_h1.hpp"
+#include "toxal/fem/mesh3d.hpp"
+#include "toxal/fem/tetrahedron_h1.hpp"
 #include "../../src/fem/element_jacobian_sequence.hpp"
 
 #include <cmath>
@@ -7,7 +7,7 @@
 #include <stdexcept>
 
 int main() {
-    using namespace nova::fem;
+    using namespace toxal::fem;
     try {
         for (auto nz:{128U,208U}) {
             auto box=make_box_mesh_3d(0,1,0,.5,0,.25,128,128,nz);

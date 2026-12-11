@@ -1,5 +1,5 @@
-#include "nova/physics/optical_helmholtz_power_audit.hpp"
-#include "nova/physics/photothermal_1d.hpp"
+#include "toxal/physics/optical_helmholtz_power_audit.hpp"
+#include "toxal/physics/photothermal_1d.hpp"
 
 #include <algorithm>
 #include <charconv>
@@ -12,7 +12,7 @@
 #include <vector>
 
 int main(int argc, char** argv) {
-    using namespace nova::optics;
+    using namespace toxal::optics;
     double irradiance = 1.0e6; // W/m^2, normal to the illuminated film.
     if (argc == 2) {
         const std::string_view value = argv[1];
@@ -23,7 +23,7 @@ int main(int argc, char** argv) {
             return 2;
         }
     } else if (argc > 2) {
-        std::cerr << "Usage: nova_planar_photothermal [incident_W_m2]\n";
+        std::cerr << "Usage: toxal_planar_photothermal [incident_W_m2]\n";
         return 2;
     }
 

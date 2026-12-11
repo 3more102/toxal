@@ -8,25 +8,25 @@
   "configurePresets": [
     {
       "name": "default",
-      "displayName": "NOVA default build",
+      "displayName": "TOXAL default build",
       "description": "Release build with tests and examples enabled",
       "generator": "Ninja",
       "binaryDir": "build",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
-        "NOVA_BUILD_TESTS": "ON",
-        "NOVA_BUILD_EXAMPLES": "ON"
+        "TOXAL_BUILD_TESTS": "ON",
+        "TOXAL_BUILD_EXAMPLES": "ON"
       }
     },
     {
       "name": "debug",
-      "displayName": "NOVA debug build",
+      "displayName": "TOXAL debug build",
       "generator": "Ninja",
       "binaryDir": "build-debug",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
-        "NOVA_BUILD_TESTS": "ON",
-        "NOVA_BUILD_EXAMPLES": "ON"
+        "TOXAL_BUILD_TESTS": "ON",
+        "TOXAL_BUILD_EXAMPLES": "ON"
       }
     }
   ],

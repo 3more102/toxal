@@ -51,7 +51,7 @@ cloud- or network-mounted storage unless its availability and performance
 are independently established.
 
 ```bash
-TOXAL_SCALE_CORE_ARCHIVE="$PWD/build/libnova_core.a" \
+TOXAL_SCALE_CORE_ARCHIVE="$PWD/build/libtoxal_core.a" \
 TOXAL_SCALE_EARLY_RELEASE=1 TOXAL_SCALE_VA_CAP_MIB=7800 \
 TOXAL_SCALE_CAPACITY=dynamic TOXAL_SCALE_STEPS=4 TOXAL_SCALE_RECOVERY=1 \
 TOXAL_SCALE_CHECKPOINT_STORE=/path/to/disk/new-checkpoint-dir \

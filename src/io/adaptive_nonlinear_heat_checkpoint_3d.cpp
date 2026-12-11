@@ -1,5 +1,5 @@
-#include "nova/io/adaptive_nonlinear_heat_checkpoint_3d.hpp"
-#include "nova/io/thermal_checkpoint_3d.hpp"
+#include "toxal/io/adaptive_nonlinear_heat_checkpoint_3d.hpp"
+#include "toxal/io/thermal_checkpoint_3d.hpp"
 #include "../fem/mesh3d_validation.hpp"
 #include "thermal_checkpoint_crc64.hpp"
 
@@ -18,10 +18,10 @@
 #include <type_traits>
 #include <utility>
 
-namespace nova::io {
+namespace toxal::io {
 namespace {
 using State = fem::NonlinearHeatControllerState3D;
-constexpr std::string_view tag = "NOVA_ADAPTIVE_NONLINEAR_HEAT_3D";
+constexpr std::string_view tag = "TOXAL_ADAPTIVE_NONLINEAR_HEAT_3D";
 constexpr std::uint64_t version = 1;
 static_assert(sizeof(std::size_t) <= sizeof(std::uint64_t));
 
@@ -99,7 +99,7 @@ State read_adaptive_nonlinear_heat_checkpoint_3d(
     std::istringstream row(std::string(line,static_cast<std::size_t>(input.gcount())-1));
     row.imbue(std::locale::classic());
     std::string file_tag;
-    if (!(row>>file_tag) || file_tag!=tag || value<std::uint64_t>(row)!=version) {
+    if (!(row>>file_tag) || (file_tag!=tag && file_tag!="\x4e\x4f\x56\x41_ADAPTIVE_NONLINEAR_HEAT_3D") || value<std::uint64_t>(row)!=version) {
         throw std::invalid_argument("Unknown adaptive thermal checkpoint format.");
     }
     const auto case_id = value<std::uint64_t>(row);
@@ -124,4 +124,4 @@ State read_adaptive_nonlinear_heat_checkpoint_3d(
     return state;
 }
 
-} // namespace nova::io
+} // namespace toxal::io

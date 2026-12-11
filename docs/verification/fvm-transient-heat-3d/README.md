@@ -1,6 +1,6 @@
 # Transient 3D Cartesian finite-volume heat
 
-`nova::fvm::solve_transient_heat_3d` advances cell-centered temperatures
+`toxal::fvm::solve_transient_heat_3d` advances cell-centered temperatures
 on the [orthogonal steady heat geometry](../fvm-steady-heat-3d/README.md),
 with stationary sources, conductivity and face boundary conditions,
 and positive, possibly heterogeneous volumetric heat capacity. The
@@ -61,8 +61,8 @@ Use a Release build on Linux:
 ```sh
 c++ -O3 -DNDEBUG -std=c++20 -Iinclude \
   verification/experiments/verify_fvm_transient_3d_scale.cpp \
-  /path/to/build/libnova_core.a -o /tmp/nova-fvm-transient-3d
-(ulimit -v 1048576; taskset -c 8 /tmp/nova-fvm-transient-3d 64)
+  /path/to/build/libtoxal_core.a -o /tmp/toxal-fvm-transient-3d
+(ulimit -v 1048576; taskset -c 8 /tmp/toxal-fvm-transient-3d 64)
 ```
 
 The scale case is eight Crank–Nicolson steps and uses the independently
@@ -90,7 +90,7 @@ were 2.72e-16 J and 1.31e-17 J. This is a single reference run at
 this size, not an endurance or commercial-solver comparison.
 
 ```sh
-(ulimit -v 1048576; taskset -c 8 /tmp/nova-fvm-transient-3d 128)
+(ulimit -v 1048576; taskset -c 8 /tmp/toxal-fvm-transient-3d 128)
 ```
 
 Linux Release passed 586 unit cases and all 18 CTest groups. Nineteen

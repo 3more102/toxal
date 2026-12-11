@@ -3,14 +3,14 @@ requires = ["setuptools>=65"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "nova-thermal-desktop"
+name = "toxal-thermal-desktop"
 version = "0.1.0"
 description = "Toxal Thermal desktop editor for stationary thermal projects"
 requires-python = ">=3.10"
 dependencies = ["PySide6-Essentials>=6.8,<7"]
 
 [project.gui-scripts]
-nova-desktop = "nova_desktop.app:main"
+toxal-desktop = "toxal_desktop.app:main"
 
 [tool.setuptools]
-packages = ["nova_desktop"]
+packages = ["toxal_desktop"]

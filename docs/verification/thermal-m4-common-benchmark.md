@@ -18,8 +18,8 @@ establish performance on complex industrial simulations.
 Run on Linux Release:
 
     python3 verification/experiments/run_thermal_m4_baseline.py \
-        build/nova-run examples/projects/convecting_wall.nova OUTPUT \
-        --mesh-runner build/nova_gmsh_diffusion_3d --shared-only --sizes 8 16 32 48 \
+        build/toxal-run examples/projects/convecting_wall.toxal OUTPUT \
+        --mesh-runner build/toxal_gmsh_diffusion_3d --shared-only --sizes 8 16 32 48 \
         --repeats 5 --memory-limit-mib 1200
 
 OUTPUT must not exist. The run emits Gmsh 2.2 ASCII linear tetrahedra with
@@ -122,8 +122,8 @@ with the same compiler. Use the reference executable from the
 phase-timing baseline and the candidate Gmsh executable:
 
     python3 verification/experiments/compare_thermal_m4_importers.py \
-        BASELINE_BUILD/nova_gmsh_diffusion_3d \
-        CANDIDATE_BUILD/nova_gmsh_diffusion_3d OUTPUT --size 48
+        BASELINE_BUILD/toxal_gmsh_diffusion_3d \
+        CANDIDATE_BUILD/toxal_gmsh_diffusion_3d OUTPUT --size 48
 
 The harness generates a single input, caps both processes to the same
 address space and alternates their order to reduce drift bias. Before
@@ -170,7 +170,7 @@ The ledger's every positive-time heat sample is checked against the
 series.
 
     python3 verification/experiments/run_thermal_m4_transient.py \
-        build/nova_gmsh_transient_heat_3d OUTPUT --sizes 8 16 32 \
+        build/toxal_gmsh_transient_heat_3d OUTPUT --sizes 8 16 32 \
         --repeats 5 --cap-mib 1200
 
 The timed interval includes import, problem binding and the complete
@@ -243,7 +243,7 @@ the current solver's actual VTK and energy output. The control's
 boundary tags follow the input fixture; this is not a converter for
 another product's exported boundaries. Native samples can be repeated as:
 
-    python3 verification/experiments/test_thermal_m4_result.py         build/nova_gmsh_transient_heat_3d --packet OUTPUT --size 32
+    python3 verification/experiments/test_thermal_m4_result.py         build/toxal_gmsh_transient_heat_3d --packet OUTPUT --size 32
 
 The CTest group runs one actual local solve and checks acceptance of
 renumbering/reordering and rejection of missing or nonfinite nodes,

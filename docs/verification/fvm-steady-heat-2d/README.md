@@ -1,6 +1,6 @@
 # Steady Cartesian heat conduction with finite volumes
 
-The C++ API `nova::fvm::solve_steady_heat_2d` uses one cell-centered
+The C++ API `toxal::fvm::solve_steady_heat_2d` uses one cell-centered
 unknown per orthogonal rectangular control volume. The rectangle is
 extruded with a constant depth to define physical face areas and volumes.
 Material conductivity is a positive scalar per cell; optional signed
@@ -72,9 +72,9 @@ Build the Linux Release static core and run the witness:
 ```bash
 c++ -O3 -DNDEBUG -std=c++20 -Iinclude \
   verification/experiments/verify_fvm_heat_scale.cpp \
-  /path/to/build/libnova_core.a -o /tmp/nova-fvm-heat
+  /path/to/build/libtoxal_core.a -o /tmp/toxal-fvm-heat
 for trial in 1 2 3; do
-  for n in 64 128 256 384; do taskset -c 0 /tmp/nova-fvm-heat "$n"; done
+  for n in 64 128 256 384; do taskset -c 0 /tmp/toxal-fvm-heat "$n"; done
 done
 ```
 

@@ -1,16 +1,16 @@
 #include "test_framework.hpp"
 
-#include "nova/fem/h1_space_3d.hpp"
-#include "nova/fem/tetrahedron_h1.hpp"
+#include "toxal/fem/h1_space_3d.hpp"
+#include "toxal/fem/tetrahedron_h1.hpp"
 
 #include <array>
 #include <cmath>
 #include <limits>
 #include <stdexcept>
 
-NOVA_TEST(tetrahedron_p1_basis_has_partition_of_unity_and_zero_gradient_sum) {
+TOXAL_TEST(tetrahedron_p1_basis_has_partition_of_unity_and_zero_gradient_sum) {
     const auto basis =
-        nova::fem::evaluate_tetrahedron_p1_basis_3d(0.2, 0.3, 0.1);
+        toxal::fem::evaluate_tetrahedron_p1_basis_3d(0.2, 0.3, 0.1);
     double value_sum = 0.0;
     std::array<double, 3> gradient_sum{};
     for (std::size_t i = 0; i < 4U; ++i) {
@@ -19,26 +19,26 @@ NOVA_TEST(tetrahedron_p1_basis_has_partition_of_unity_and_zero_gradient_sum) {
             gradient_sum[d] += basis.reference_gradients[i][d];
         }
     }
-    NOVA_REQUIRE_NEAR(value_sum, 1.0, 1.0e-14);
+    TOXAL_REQUIRE_NEAR(value_sum, 1.0, 1.0e-14);
     for (const double component : gradient_sum) {
-        NOVA_REQUIRE_NEAR(component, 0.0, 1.0e-14);
+        TOXAL_REQUIRE_NEAR(component, 0.0, 1.0e-14);
     }
 }
 
-NOVA_TEST(h1_p1_3d_interpolates_affine_fields_and_recovers_physical_gradient) {
-    const auto box = nova::fem::make_box_mesh_3d(
+TOXAL_TEST(h1_p1_3d_interpolates_affine_fields_and_recovers_physical_gradient) {
+    const auto box = toxal::fem::make_box_mesh_3d(
         -1.0, 2.0, 0.0, 2.0, -0.5, 1.5, 2U, 2U, 2U
     );
-    const nova::fem::H1FunctionSpace3D space(box.mesh);
+    const toxal::fem::H1FunctionSpace3D space(box.mesh);
     const auto field = [](const double x, const double y, const double z) {
         return 1.5 + 2.0 * x - 3.0 * y + 4.0 * z;
     };
     const auto values = space.interpolate(field);
-    NOVA_REQUIRE(values.size() == space.dimension());
+    TOXAL_REQUIRE(values.size() == space.dimension());
 
     for (std::size_t element = 0; element < box.mesh.elements.size(); ++element) {
         const auto physical =
-            nova::fem::evaluate_tetrahedron_p1_physical_gradients_3d(
+            toxal::fem::evaluate_tetrahedron_p1_physical_gradients_3d(
                 box.mesh, element
             );
         std::array<double, 3> gradient{};
@@ -49,23 +49,23 @@ NOVA_TEST(h1_p1_3d_interpolates_affine_fields_and_recovers_physical_gradient) {
                     physical.gradients[local][d];
             }
         }
-        NOVA_REQUIRE_NEAR(gradient[0], 2.0, 2.0e-12);
-        NOVA_REQUIRE_NEAR(gradient[1], -3.0, 2.0e-12);
-        NOVA_REQUIRE_NEAR(gradient[2], 4.0, 2.0e-12);
+        TOXAL_REQUIRE_NEAR(gradient[0], 2.0, 2.0e-12);
+        TOXAL_REQUIRE_NEAR(gradient[1], -3.0, 2.0e-12);
+        TOXAL_REQUIRE_NEAR(gradient[2], 4.0, 2.0e-12);
     }
 }
 
-NOVA_TEST(h1_p1_3d_handles_reversed_tetrahedron_orientation) {
-    auto box = nova::fem::make_box_mesh_3d(
+TOXAL_TEST(h1_p1_3d_handles_reversed_tetrahedron_orientation) {
+    auto box = toxal::fem::make_box_mesh_3d(
         0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1U, 1U, 1U
     );
     std::swap(box.mesh.elements[0][1], box.mesh.elements[0][3]);
-    const nova::fem::H1FunctionSpace3D space(box.mesh);
+    const toxal::fem::H1FunctionSpace3D space(box.mesh);
     const auto values = space.interpolate(
         [](double x, double y, double z) { return x + 2.0 * y - z; }
     );
     const auto physical =
-        nova::fem::evaluate_tetrahedron_p1_physical_gradients_3d(
+        toxal::fem::evaluate_tetrahedron_p1_physical_gradients_3d(
             box.mesh, 0U
         );
     std::array<double, 3> gradient{};
@@ -75,16 +75,16 @@ NOVA_TEST(h1_p1_3d_handles_reversed_tetrahedron_orientation) {
             gradient[d] += values[dofs[local]] * physical.gradients[local][d];
         }
     }
-    NOVA_REQUIRE_NEAR(gradient[0], 1.0, 1.0e-12);
-    NOVA_REQUIRE_NEAR(gradient[1], 2.0, 1.0e-12);
-    NOVA_REQUIRE_NEAR(gradient[2], -1.0, 1.0e-12);
+    TOXAL_REQUIRE_NEAR(gradient[0], 1.0, 1.0e-12);
+    TOXAL_REQUIRE_NEAR(gradient[1], 2.0, 1.0e-12);
+    TOXAL_REQUIRE_NEAR(gradient[2], -1.0, 1.0e-12);
 }
 
-NOVA_TEST(h1_p1_3d_interpolation_rejects_missing_or_nonfinite_field) {
-    const auto box = nova::fem::make_box_mesh_3d(
+TOXAL_TEST(h1_p1_3d_interpolation_rejects_missing_or_nonfinite_field) {
+    const auto box = toxal::fem::make_box_mesh_3d(
         0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1U, 1U, 1U
     );
-    const nova::fem::H1FunctionSpace3D space(box.mesh);
+    const toxal::fem::H1FunctionSpace3D space(box.mesh);
 
     bool rejected_empty = false;
     try {
@@ -92,7 +92,7 @@ NOVA_TEST(h1_p1_3d_interpolation_rejects_missing_or_nonfinite_field) {
     } catch (const std::invalid_argument&) {
         rejected_empty = true;
     }
-    NOVA_REQUIRE(rejected_empty);
+    TOXAL_REQUIRE(rejected_empty);
 
     bool rejected_nonfinite = false;
     try {
@@ -104,5 +104,5 @@ NOVA_TEST(h1_p1_3d_interpolation_rejects_missing_or_nonfinite_field) {
     } catch (const std::invalid_argument&) {
         rejected_nonfinite = true;
     }
-    NOVA_REQUIRE(rejected_nonfinite);
+    TOXAL_REQUIRE(rejected_nonfinite);
 }

@@ -1,4 +1,4 @@
-#include "nova/fem/adaptive_heat_3d.hpp"
+#include "toxal/fem/adaptive_heat_3d.hpp"
 
 #include <algorithm>
 #include <array>
@@ -15,7 +15,7 @@
 #endif
 
 namespace {
-using namespace nova::fem;
+using namespace toxal::fem;
 constexpr double horizon = 1.;
 struct Frame { double time{}, min{}, max{}; };
 double source(double t) { return 3.*t*t; }
@@ -28,7 +28,7 @@ void check(bool ok,const char* message) {
 }
 
 double run(unsigned n,unsigned fixed_steps,bool cn,bool profile,
-           nova::linalg::PreconditionerType preconditioner,bool release_cache,bool release_both) {
+           toxal::linalg::PreconditionerType preconditioner,bool release_cache,bool release_both) {
     auto box = make_box_mesh_3d(0.,1.,0.,1.,0.,1.,n,n,n);
     TransientHeat3DProblem problem;
     problem.diffusion.mesh = std::move(box.mesh);
@@ -148,7 +148,7 @@ int main(int argc,char** argv) {
         check(!release_cache || std::string_view(argv[3])=="release" || release_both,"unknown cache policy");
         const std::string_view pc = profile ? argv[2] : "none";
         check(pc=="none" || pc=="ic0","unknown preconditioner");
-        using nova::linalg::PreconditionerType;
+        using toxal::linalg::PreconditionerType;
         const auto preconditioner = pc=="ic0" ? PreconditionerType::IncompleteCholesky0 :
                                                   PreconditionerType::None;
         const std::string_view mode=argv[1];

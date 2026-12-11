@@ -1,7 +1,7 @@
-#include "nova/fem/transient_heat_3d.hpp"
+#include "toxal/fem/transient_heat_3d.hpp"
 #include "linux_process_peak.hpp"
 #include "checkpoint_sink_probe.hpp"
-#include "nova/io/thermal_checkpoint_3d.hpp"
+#include "toxal/io/thermal_checkpoint_3d.hpp"
 
 #include <algorithm>
 #include <bit>
@@ -17,7 +17,7 @@
 #include <sys/resource.h>
 
 int main(int argc,char** argv) {
-    using namespace nova::fem;
+    using namespace toxal::fem;
     const auto require=[](bool ok,const char* what){if (!ok) throw std::runtime_error(what);};
     try {
         require(argc>=3 && argc<=5,
@@ -73,7 +73,7 @@ int main(int argc,char** argv) {
             std::ifstream input(argv[4],std::ios::binary);
             require(static_cast<bool>(input),"Cannot open checkpoint");
             const auto read_start=std::chrono::steady_clock::now();
-            auto loaded=nova::io::read_transient_heat_checkpoint_3d(input,mesh);
+            auto loaded=toxal::io::read_transient_heat_checkpoint_3d(input,mesh);
             const double read_seconds=std::chrono::duration<double>(
                 std::chrono::steady_clock::now()-read_start).count();
             input.close();
@@ -94,7 +94,7 @@ int main(int argc,char** argv) {
                 thermal_witness::CheckpointSinkProbe sink(*file.rdbuf());
                 std::ostream out(&sink);
                 const auto begin=std::chrono::steady_clock::now();
-                nova::io::write_transient_heat_checkpoint_3d(out,mesh,loaded.time,loaded.temperature);
+                toxal::io::write_transient_heat_checkpoint_3d(out,mesh,loaded.time,loaded.temperature);
                 file.close();
                 require(static_cast<bool>(file),"Checkpoint rewrite did not finish");
                 const double write_seconds=std::chrono::duration<double>(
@@ -139,7 +139,7 @@ int main(int argc,char** argv) {
         TransientHeat3DOptions o;
         o.scheme=TransientHeat3DScheme::CrankNicolson;
         o.start_time=resume ? start+step : start; o.time_step=step; o.steps=save || resume ? 1U : 2U;
-        o.solver_options={4000,1e-12,1e-13,nova::linalg::PreconditionerType::IncompleteCholesky0};
+        o.solver_options={4000,1e-12,1e-13,toxal::linalg::PreconditionerType::IncompleteCholesky0};
         o.retain_step_solutions=false;
         double field_error=0,storage_error=0,reaction_error=0,robin_error=0,source_error=0,balance=0;
         std::size_t frames=0,iterations=0;
@@ -221,7 +221,7 @@ int main(int argc,char** argv) {
             try {
                 std::ofstream output(staging,std::ios::binary);
                 require(static_cast<bool>(output),"Cannot open checkpoint staging file");
-                nova::io::write_transient_heat_checkpoint_3d(output,mesh,r.final_time,r.temperature);
+                toxal::io::write_transient_heat_checkpoint_3d(output,mesh,r.final_time,r.temperature);
                 output.close();
                 require(static_cast<bool>(output),"Cannot close checkpoint staging file");
                 std::filesystem::rename(staging,destination);

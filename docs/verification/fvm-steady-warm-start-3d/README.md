@@ -14,8 +14,8 @@ with relative tolerance zero. Warm starts do not cache operators,
 factorizations or multigrid hierarchies. Generating a prior field solely
 for warm starting may cost more than solving directly.
 
-With `NOVA_BUILD_TESTS=ON`, run
-`ctest --test-dir <build> -R nova_fvm_steady_warm_start_3d -V`.
+With `TOXAL_BUILD_TESTS=ON`, run
+`ctest --test-dir <build> -R toxal_fvm_steady_warm_start_3d -V`.
 The executable accepts an even mesh width and either `cold-first`
 or `warm-first`, so repeated pairs can alternate order. The reference
 is exact layer resistance for a 1 m cube with conductivities 0.5 and
@@ -51,7 +51,7 @@ for this specific experiment.
 ## Profile the individual solve phases
 
 Pass a `SteadyHeat3DTimings` record as the fourth API argument, or use
-`nova_fvm_steady_warm_start_3d 96 cold-first --profile`. It appends grid,
+`toxal_fvm_steady_warm_start_3d 96 cold-first --profile`. It appends grid,
 assembly, multigrid hierarchy construction, linear solve, and heat
 audit elapsed seconds, first for the cold solve and then for the seeded
 solve. These non-overlapping steady-clock intervals exclude teardown

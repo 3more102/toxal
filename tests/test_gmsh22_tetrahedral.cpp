@@ -1,8 +1,8 @@
 #include "test_framework.hpp"
 
-#include "nova/io/gmsh22_tetrahedral.hpp"
-#include "nova/io/gmsh_tetrahedral.hpp"
-#include "nova/fem/diffusion_3d.hpp"
+#include "toxal/io/gmsh22_tetrahedral.hpp"
+#include "toxal/io/gmsh_tetrahedral.hpp"
+#include "toxal/fem/diffusion_3d.hpp"
 
 #include <algorithm>
 #include <array>
@@ -41,9 +41,9 @@ $EndElements
 )msh";
 }
 
-[[nodiscard]] nova::io::GmshTetrahedralMesh3D parse(const std::string& content) {
+[[nodiscard]] toxal::io::GmshTetrahedralMesh3D parse(const std::string& content) {
     std::istringstream stream(content);
-    return nova::io::read_gmsh22_tetrahedra(stream);
+    return toxal::io::read_gmsh22_tetrahedra(stream);
 }
 
 void reject(const std::string& content) {
@@ -55,57 +55,57 @@ void reject(const std::string& content) {
     } catch (const std::out_of_range&) {
         rejected = true;
     }
-    NOVA_REQUIRE(rejected);
+    TOXAL_REQUIRE(rejected);
 }
 
 [[nodiscard]] std::string replaced(std::string source,
                                    const std::string& needle,
                                    const std::string& replacement) {
     const auto at = source.find(needle);
-    NOVA_REQUIRE(at != std::string::npos);
+    TOXAL_REQUIRE(at != std::string::npos);
     source.replace(at, needle.size(), replacement);
     return source;
 }
 
 } // namespace
 
-NOVA_TEST(gmsh22_import_remaps_sparse_node_ids_and_preserves_physical_tags) {
+TOXAL_TEST(gmsh22_import_remaps_sparse_node_ids_and_preserves_physical_tags) {
     const auto imported = parse(sample_mesh());
     imported.mesh.validate();
-    NOVA_REQUIRE(imported.mesh.nodes.size() == 4U);
-    NOVA_REQUIRE(imported.mesh.elements.size() == 1U);
-    NOVA_REQUIRE(imported.mesh.elements[0] == (nova::fem::Tetrahedron3D{1, 2, 3, 0}));
-    NOVA_REQUIRE(imported.volume_physical_tags == std::vector<int>{42});
-    NOVA_REQUIRE(imported.physical_names.size() == 2U);
-    NOVA_REQUIRE(imported.physical_names.at({2, 7}) == "wall");
-    NOVA_REQUIRE(imported.physical_names.at({3, 42}) == "solid");
-    NOVA_REQUIRE(imported.exterior_faces.size() == 4U);
-    NOVA_REQUIRE(imported.exterior_physical_tags.size() == 4U);
-    NOVA_REQUIRE(std::count(imported.exterior_physical_tags.begin(),
+    TOXAL_REQUIRE(imported.mesh.nodes.size() == 4U);
+    TOXAL_REQUIRE(imported.mesh.elements.size() == 1U);
+    TOXAL_REQUIRE(imported.mesh.elements[0] == (toxal::fem::Tetrahedron3D{1, 2, 3, 0}));
+    TOXAL_REQUIRE(imported.volume_physical_tags == std::vector<int>{42});
+    TOXAL_REQUIRE(imported.physical_names.size() == 2U);
+    TOXAL_REQUIRE(imported.physical_names.at({2, 7}) == "wall");
+    TOXAL_REQUIRE(imported.physical_names.at({3, 42}) == "solid");
+    TOXAL_REQUIRE(imported.exterior_faces.size() == 4U);
+    TOXAL_REQUIRE(imported.exterior_physical_tags.size() == 4U);
+    TOXAL_REQUIRE(std::count(imported.exterior_physical_tags.begin(),
                             imported.exterior_physical_tags.end(), 7) == 1);
-    NOVA_REQUIRE(std::count(imported.exterior_physical_tags.begin(),
+    TOXAL_REQUIRE(std::count(imported.exterior_physical_tags.begin(),
                             imported.exterior_physical_tags.end(), 0) == 3);
     for (std::size_t i = 0; i < imported.exterior_faces.size(); ++i) {
         const auto& face = imported.exterior_faces[i];
         const bool on_bottom = std::all_of(face.begin(), face.end(), [&](std::size_t node) {
             return imported.mesh.nodes[node].z == 0.0;
         });
-        NOVA_REQUIRE((imported.exterior_physical_tags[i] == 7) == on_bottom);
+        TOXAL_REQUIRE((imported.exterior_physical_tags[i] == 7) == on_bottom);
     }
 }
 
-NOVA_TEST(gmsh22_import_untagged_boundary_faces_support_diffusion_solver) {
+TOXAL_TEST(gmsh22_import_untagged_boundary_faces_support_diffusion_solver) {
     std::string content = replaced(
         sample_mesh(), "$Elements\n4\n", "$Elements\n3\n"
     );
     content = replaced(content, "101 2 2 7 1 10 30 50\n", "");
     const auto imported = parse(content);
-    NOVA_REQUIRE(std::all_of(
+    TOXAL_REQUIRE(std::all_of(
         imported.exterior_physical_tags.begin(),
         imported.exterior_physical_tags.end(), [](int tag) { return tag == 0; }
     ));
 
-    nova::fem::ScalarDiffusion3DProblem problem;
+    toxal::fem::ScalarDiffusion3DProblem problem;
     problem.mesh = imported.mesh;
     problem.diffusivity = [](double, double, double) { return 1.0; };
     problem.source = [](double, double, double) { return 0.0; };
@@ -115,15 +115,15 @@ NOVA_TEST(gmsh22_import_untagged_boundary_faces_support_diffusion_solver) {
             [](double x, double y, double z) { return x + 2.0 * y - 3.0 * z; }
         });
     }
-    const auto result = nova::fem::solve_scalar_diffusion_3d(problem);
-    NOVA_REQUIRE(result.linear_solver.converged);
+    const auto result = toxal::fem::solve_scalar_diffusion_3d(problem);
+    TOXAL_REQUIRE(result.linear_solver.converged);
     for (std::size_t i = 0; i < problem.mesh.nodes.size(); ++i) {
         const auto& p = problem.mesh.nodes[i];
-        NOVA_REQUIRE_NEAR(result.values[i], p.x + 2.0 * p.y - 3.0 * p.z, 1.0e-12);
+        TOXAL_REQUIRE_NEAR(result.values[i], p.x + 2.0 * p.y - 3.0 * p.z, 1.0e-12);
     }
 }
 
-NOVA_TEST(gmsh22_import_rejects_unsupported_versions_types_and_bad_sections) {
+TOXAL_TEST(gmsh22_import_rejects_unsupported_versions_types_and_bad_sections) {
     reject(replaced(sample_mesh(), "2.2 0 8", "4.1 0 8"));
     reject(replaced(sample_mesh(), "2.2 0 8", "2.2 1 8"));
     reject(replaced(sample_mesh(), "2.2 0 8", "2.2 0 4"));
@@ -134,7 +134,7 @@ NOVA_TEST(gmsh22_import_rejects_unsupported_versions_types_and_bad_sections) {
     reject(sample_mesh() + "surprise\n");
 }
 
-NOVA_TEST(gmsh22_import_rejects_corrupt_nodes_elements_and_faces) {
+TOXAL_TEST(gmsh22_import_rejects_corrupt_nodes_elements_and_faces) {
     reject(replaced(sample_mesh(), "50 0 1 0", "30 0 1 0")); // duplicate node ID
     reject(replaced(sample_mesh(), "200 4 2 42 1 10", "200 4 2 42 1 999"));
     reject(replaced(sample_mesh(), "200 4 2 42 1", "200 4 2 42 1 500"));
@@ -151,7 +151,7 @@ NOVA_TEST(gmsh22_import_rejects_corrupt_nodes_elements_and_faces) {
     reject(repeated);
 }
 
-NOVA_TEST(gmsh22_import_rejects_interior_surface_triangles) {
+TOXAL_TEST(gmsh22_import_rejects_interior_surface_triangles) {
     const std::string file = R"msh($MeshFormat
 2.2 0 8
 $EndMeshFormat
@@ -173,7 +173,7 @@ $EndElements
     reject(file);
 }
 
-NOVA_TEST(gmsh22_import_rejects_unused_3d_vertices) {
+TOXAL_TEST(gmsh22_import_rejects_unused_3d_vertices) {
     std::string file = replaced(
         sample_mesh(), "$Nodes\n4\n", "$Nodes\n5\n"
     );
@@ -181,20 +181,20 @@ NOVA_TEST(gmsh22_import_rejects_unused_3d_vertices) {
     reject(file);
 }
 
-NOVA_TEST(gmsh22_import_preserves_named_groups_with_spaces_and_escaped_quotes) {
+TOXAL_TEST(gmsh22_import_preserves_named_groups_with_spaces_and_escaped_quotes) {
     auto content = replaced(sample_mesh(), "2 7 \"wall\"", "2 7 \"hot exterior surface\"");
     content = replaced(content, "3 42 \"solid\"", "3 42 \"solid \\\"core\\\" material\"");
     const auto imported = parse(content);
-    NOVA_REQUIRE(imported.physical_names.at({2, 7}) == "hot exterior surface");
-    NOVA_REQUIRE(imported.physical_names.at({3, 42}) == "solid \"core\" material");
+    TOXAL_REQUIRE(imported.physical_names.at({2, 7}) == "hot exterior surface");
+    TOXAL_REQUIRE(imported.physical_names.at({3, 42}) == "solid \"core\" material");
 
     // Gmsh physical names are scoped by geometric dimension.
     const auto cross_dimension = replaced(
         sample_mesh(), "3 42 \"solid\"", "3 42 \"wall\"");
-    NOVA_REQUIRE(parse(cross_dimension).physical_names.size() == 2U);
+    TOXAL_REQUIRE(parse(cross_dimension).physical_names.size() == 2U);
 }
 
-NOVA_TEST(gmsh22_import_rejects_ambiguous_or_corrupt_physical_names) {
+TOXAL_TEST(gmsh22_import_rejects_ambiguous_or_corrupt_physical_names) {
     const auto with_extra_name = replaced(
         sample_mesh(), "$PhysicalNames\n2\n", "$PhysicalNames\n3\n");
     reject(replaced(with_extra_name, "$EndPhysicalNames",
@@ -209,7 +209,7 @@ NOVA_TEST(gmsh22_import_rejects_ambiguous_or_corrupt_physical_names) {
     reject(replaced(sample_mesh(), "2 7 \"wall\"", "2 nope \"wall\""));
 }
 
-NOVA_TEST(gmsh22_streams_ascii_rows_without_changing_coordinate_semantics) {
+TOXAL_TEST(gmsh22_streams_ascii_rows_without_changing_coordinate_semantics) {
     auto content = replaced(sample_mesh(), "90 0 0 1",
                             "90\t+0.0  \v-1e-999\f+1.");
     std::string crlf;
@@ -224,18 +224,18 @@ NOVA_TEST(gmsh22_streams_ascii_rows_without_changing_coordinate_semantics) {
         }
     } buffer(crlf);
     std::istream pipe(&buffer);
-    const auto wrapped = nova::io::read_gmsh_tetrahedra(pipe);
-    NOVA_REQUIRE(wrapped.mesh.nodes[0].x == 0.);
-    NOVA_REQUIRE(wrapped.mesh.nodes[0].y == 0. && std::signbit(wrapped.mesh.nodes[0].y));
-    NOVA_REQUIRE(wrapped.mesh.nodes[0].z == 1.);
-    NOVA_REQUIRE(wrapped.mesh.elements == original.mesh.elements);
-    NOVA_REQUIRE(wrapped.exterior_faces == original.exterior_faces);
-    NOVA_REQUIRE(wrapped.exterior_physical_tags == original.exterior_physical_tags);
-    NOVA_REQUIRE(wrapped.volume_physical_tags == original.volume_physical_tags);
-    NOVA_REQUIRE(wrapped.physical_names == original.physical_names);
+    const auto wrapped = toxal::io::read_gmsh_tetrahedra(pipe);
+    TOXAL_REQUIRE(wrapped.mesh.nodes[0].x == 0.);
+    TOXAL_REQUIRE(wrapped.mesh.nodes[0].y == 0. && std::signbit(wrapped.mesh.nodes[0].y));
+    TOXAL_REQUIRE(wrapped.mesh.nodes[0].z == 1.);
+    TOXAL_REQUIRE(wrapped.mesh.elements == original.mesh.elements);
+    TOXAL_REQUIRE(wrapped.exterior_faces == original.exterior_faces);
+    TOXAL_REQUIRE(wrapped.exterior_physical_tags == original.exterior_physical_tags);
+    TOXAL_REQUIRE(wrapped.volume_physical_tags == original.volume_physical_tags);
+    TOXAL_REQUIRE(wrapped.physical_names == original.physical_names);
 }
 
-NOVA_TEST(gmsh22_fast_rows_reject_partial_or_nonfinite_coordinate_tokens) {
+TOXAL_TEST(gmsh22_fast_rows_reject_partial_or_nonfinite_coordinate_tokens) {
     for (const auto* value : {"+-1", "++1", "0x1p0", "1e", "1.0oops",
                               "1e999", "-inf", "NaN", "0,5"}) {
         const auto content = replaced(sample_mesh(), "90 0 0 1",
@@ -244,11 +244,11 @@ NOVA_TEST(gmsh22_fast_rows_reject_partial_or_nonfinite_coordinate_tokens) {
         std::istringstream stream(content);
         bool failed = false;
         try {
-            static_cast<void>(nova::io::read_gmsh_tetrahedra(stream));
+            static_cast<void>(toxal::io::read_gmsh_tetrahedra(stream));
         } catch (const std::invalid_argument&) {
             failed = true;
         }
-        NOVA_REQUIRE(failed);
+        TOXAL_REQUIRE(failed);
     }
     reject(replaced(sample_mesh(), "90 0 0 1", "90 0 0 1 extra"));
     reject(replaced(sample_mesh(), "200 4 2 42 1", "200 4 9999999999999999 42 1"));

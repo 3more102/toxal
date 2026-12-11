@@ -75,18 +75,18 @@ the table and raw observations. No universal speedup, peak-memory reduction
 or end-to-end thermal acceleration is claimed from these samples.
 
 **Verification.** A fresh CMake/Ninja Release build (73 actions to link
-`nova_core`) passed all [27 focused production regression
+`toxal_core`) passed all [27 focused production regression
 cases](../../docs/verification/ic0-apply-ab/focused-tests.txt), including a
 tetrahedral diffusion solve, transient heat histories, both compact/native
 dispatch widths and overflow reporting. Built and ran directly with:
 
 ```sh
 cmake -S . -B build-ic0 -DCMAKE_BUILD_TYPE=Release -G Ninja \
-  -DNOVA_BUILD_TESTS=ON -DNOVA_BUILD_EXAMPLES=OFF
-cmake --build build-ic0 --target nova_core -j1
+  -DTOXAL_BUILD_TESTS=ON -DTOXAL_BUILD_EXAMPLES=OFF
+cmake --build build-ic0 --target toxal_core -j1
 c++ -std=c++20 -O3 -DNDEBUG -Iinclude tests/test_main.cpp \
   tests/test_incomplete_cholesky.cpp tests/test_conjugate_gradient.cpp \
-  build-ic0/libnova_core.a -o build-ic0/ic0-focused
+  build-ic0/libtoxal_core.a -o build-ic0/ic0-focused
 build-ic0/ic0-focused
 
 c++ -std=c++20 -O1 -g1 -fsanitize=address,undefined -fno-omit-frame-pointer \
@@ -124,6 +124,6 @@ original solver, before this optimization.
 The [complete C++ unit/regression executable](../../docs/verification/ic0-apply-ab/full-unit-suite.txt)
 also passed: **545 tests, zero failures**, 10.56 s under CTest in this Release
 build. The 27 focused tests are already included in the 545. Reproduction:
-`cmake --build build-ic0 --target nova_tests -j1`, then
-`ctest --test-dir build-ic0 -R '^nova_unit_tests$' --output-on-failure`.
+`cmake --build build-ic0 --target toxal_tests -j1`, then
+`ctest --test-dir build-ic0 -R '^toxal_unit_tests$' --output-on-failure`.
 This was not a run of every separate CLI/package integration target.

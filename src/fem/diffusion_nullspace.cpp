@@ -4,7 +4,7 @@
 #include <string>
 #include <utility>
 
-namespace nova::fem::detail {
+namespace toxal::fem::detail {
 namespace {
 
 class DisjointSet {
@@ -126,4 +126,4 @@ std::vector<double> DiffusionNullspace::physical_values(const std::vector<double
     return values;
 }
 
-} // namespace nova::fem::detail
+} // namespace toxal::fem::detail

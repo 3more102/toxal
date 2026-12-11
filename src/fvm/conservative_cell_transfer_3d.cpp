@@ -1,4 +1,4 @@
-#include "nova/fvm/conservative_cell_transfer_3d.hpp"
+#include "toxal/fvm/conservative_cell_transfer_3d.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -6,7 +6,7 @@
 #include <limits>
 #include <stdexcept>
 
-namespace nova::fvm {
+namespace toxal::fvm {
 namespace {
 struct Overlap {
     std::size_t source;
@@ -96,4 +96,4 @@ std::vector<double> transfer_cell_averages_3d(const CartesianCellFaces3D& source
             }
     return result;
 }
-} // namespace nova::fvm
+} // namespace toxal::fvm

@@ -1,6 +1,6 @@
 #include "test_framework.hpp"
 
-#include "nova/linalg/gmres.hpp"
+#include "toxal/linalg/gmres.hpp"
 
 #include <cmath>
 #include <limits>
@@ -11,33 +11,33 @@
 
 namespace {
 
-nova::linalg::CsrMatrix make_nonsymmetric_matrix() {
-    const std::vector<nova::linalg::Triplet> entries{
+toxal::linalg::CsrMatrix make_nonsymmetric_matrix() {
+    const std::vector<toxal::linalg::Triplet> entries{
         {0, 0, 4.0}, {0, 1, 1.0},
         {1, 0, -2.0}, {1, 1, 3.0}, {1, 2, 1.0},
         {2, 1, 1.0}, {2, 2, 2.0}
     };
-    return nova::linalg::CsrMatrix::from_triplets(3, 3, entries);
+    return toxal::linalg::CsrMatrix::from_triplets(3, 3, entries);
 }
 
 } // namespace
 
-NOVA_TEST(gmres_solves_nonsymmetric_system) {
+TOXAL_TEST(gmres_solves_nonsymmetric_system) {
     const auto matrix = make_nonsymmetric_matrix();
     const std::vector<double> rhs{6.0, 3.0, 0.0};
 
-    nova::linalg::GmresOptions options;
+    toxal::linalg::GmresOptions options;
     options.restart = 3;
     options.solver.relative_tolerance = 1.0e-12;
     options.solver.absolute_tolerance = 1.0e-14;
 
-    const auto result = nova::linalg::solve_gmres(matrix, rhs, options);
+    const auto result = toxal::linalg::solve_gmres(matrix, rhs, options);
 
-    NOVA_REQUIRE(result.converged);
-    NOVA_REQUIRE_NEAR(result.solution[0], 1.0, 1.0e-10);
-    NOVA_REQUIRE_NEAR(result.solution[1], 2.0, 1.0e-10);
-    NOVA_REQUIRE_NEAR(result.solution[2], -1.0, 1.0e-10);
-    NOVA_REQUIRE(result.residual_norm < 1.0e-10);
+    TOXAL_REQUIRE(result.converged);
+    TOXAL_REQUIRE_NEAR(result.solution[0], 1.0, 1.0e-10);
+    TOXAL_REQUIRE_NEAR(result.solution[1], 2.0, 1.0e-10);
+    TOXAL_REQUIRE_NEAR(result.solution[2], -1.0, 1.0e-10);
+    TOXAL_REQUIRE(result.residual_norm < 1.0e-10);
 
     const auto product = matrix.multiply(result.solution);
     const double true_residual = std::sqrt(
@@ -45,102 +45,102 @@ NOVA_TEST(gmres_solves_nonsymmetric_system) {
         (rhs[1] - product[1]) * (rhs[1] - product[1]) +
         (rhs[2] - product[2]) * (rhs[2] - product[2])
     );
-    NOVA_REQUIRE_NEAR(result.residual_norm, true_residual, 1.0e-14);
+    TOXAL_REQUIRE_NEAR(result.residual_norm, true_residual, 1.0e-14);
 }
 
-NOVA_TEST(gmres_restarts_krylov_subspace_and_converges) {
+TOXAL_TEST(gmres_restarts_krylov_subspace_and_converges) {
     const auto matrix = make_nonsymmetric_matrix();
     const std::vector<double> rhs{6.0, 3.0, 0.0};
 
-    nova::linalg::GmresOptions options;
+    toxal::linalg::GmresOptions options;
     options.restart = 2;
     options.solver.max_iterations = 50;
     options.solver.relative_tolerance = 1.0e-10;
     options.solver.absolute_tolerance = 1.0e-12;
 
-    const auto result = nova::linalg::solve_gmres(matrix, rhs, options);
+    const auto result = toxal::linalg::solve_gmres(matrix, rhs, options);
 
-    NOVA_REQUIRE(result.converged);
-    NOVA_REQUIRE(result.iterations > options.restart);
-    NOVA_REQUIRE_NEAR(result.solution[0], 1.0, 1.0e-8);
-    NOVA_REQUIRE_NEAR(result.solution[1], 2.0, 1.0e-8);
-    NOVA_REQUIRE_NEAR(result.solution[2], -1.0, 1.0e-8);
+    TOXAL_REQUIRE(result.converged);
+    TOXAL_REQUIRE(result.iterations > options.restart);
+    TOXAL_REQUIRE_NEAR(result.solution[0], 1.0, 1.0e-8);
+    TOXAL_REQUIRE_NEAR(result.solution[1], 2.0, 1.0e-8);
+    TOXAL_REQUIRE_NEAR(result.solution[2], -1.0, 1.0e-8);
 }
 
-NOVA_TEST(gmres_supports_jacobi_preconditioning) {
+TOXAL_TEST(gmres_supports_jacobi_preconditioning) {
     const auto matrix = make_nonsymmetric_matrix();
     const std::vector<double> rhs{6.0, 3.0, 0.0};
 
-    nova::linalg::GmresOptions options;
+    toxal::linalg::GmresOptions options;
     options.restart = 3;
     options.solver.relative_tolerance = 1.0e-12;
     options.solver.absolute_tolerance = 1.0e-14;
-    options.solver.preconditioner = nova::linalg::PreconditionerType::Jacobi;
+    options.solver.preconditioner = toxal::linalg::PreconditionerType::Jacobi;
 
-    const auto result = nova::linalg::solve_gmres(matrix, rhs, options);
+    const auto result = toxal::linalg::solve_gmres(matrix, rhs, options);
 
-    NOVA_REQUIRE(result.converged);
-    NOVA_REQUIRE_NEAR(result.solution[0], 1.0, 1.0e-10);
-    NOVA_REQUIRE_NEAR(result.solution[1], 2.0, 1.0e-10);
-    NOVA_REQUIRE_NEAR(result.solution[2], -1.0, 1.0e-10);
-    NOVA_REQUIRE(result.message.find("Jacobi") != std::string::npos);
+    TOXAL_REQUIRE(result.converged);
+    TOXAL_REQUIRE_NEAR(result.solution[0], 1.0, 1.0e-10);
+    TOXAL_REQUIRE_NEAR(result.solution[1], 2.0, 1.0e-10);
+    TOXAL_REQUIRE_NEAR(result.solution[2], -1.0, 1.0e-10);
+    TOXAL_REQUIRE(result.message.find("Jacobi") != std::string::npos);
 }
 
-NOVA_TEST(gmres_rejects_zero_jacobi_diagonal) {
-    const std::vector<nova::linalg::Triplet> entries{
+TOXAL_TEST(gmres_rejects_zero_jacobi_diagonal) {
+    const std::vector<toxal::linalg::Triplet> entries{
         {0, 1, 1.0},
         {1, 0, 1.0}
     };
-    const auto matrix = nova::linalg::CsrMatrix::from_triplets(2, 2, entries);
+    const auto matrix = toxal::linalg::CsrMatrix::from_triplets(2, 2, entries);
     const std::vector<double> rhs{1.0, 1.0};
 
-    nova::linalg::GmresOptions options;
-    options.solver.preconditioner = nova::linalg::PreconditionerType::Jacobi;
+    toxal::linalg::GmresOptions options;
+    options.solver.preconditioner = toxal::linalg::PreconditionerType::Jacobi;
 
     bool threw = false;
     try {
-        static_cast<void>(nova::linalg::solve_gmres(matrix, rhs, options));
+        static_cast<void>(toxal::linalg::solve_gmres(matrix, rhs, options));
     } catch (const std::invalid_argument&) {
         threw = true;
     }
-    NOVA_REQUIRE(threw);
+    TOXAL_REQUIRE(threw);
 }
 
-NOVA_TEST(gmres_rejects_zero_restart_length) {
+TOXAL_TEST(gmres_rejects_zero_restart_length) {
     const auto matrix = make_nonsymmetric_matrix();
     const std::vector<double> rhs{6.0, 3.0, 0.0};
 
-    nova::linalg::GmresOptions options;
+    toxal::linalg::GmresOptions options;
     options.restart = 0;
 
     bool threw = false;
     try {
-        static_cast<void>(nova::linalg::solve_gmres(matrix, rhs, options));
+        static_cast<void>(toxal::linalg::solve_gmres(matrix, rhs, options));
     } catch (const std::invalid_argument&) {
         threw = true;
     }
-    NOVA_REQUIRE(threw);
+    TOXAL_REQUIRE(threw);
 }
 
-NOVA_TEST(gmres_reports_iteration_limit_without_claiming_convergence) {
+TOXAL_TEST(gmres_reports_iteration_limit_without_claiming_convergence) {
     const auto matrix = make_nonsymmetric_matrix();
     const std::vector<double> rhs{6.0, 3.0, 0.0};
 
-    nova::linalg::GmresOptions options;
+    toxal::linalg::GmresOptions options;
     options.restart = 1;
     options.solver.max_iterations = 1;
     options.solver.relative_tolerance = 1.0e-14;
     options.solver.absolute_tolerance = 1.0e-16;
 
-    const auto result = nova::linalg::solve_gmres(matrix, rhs, options);
+    const auto result = toxal::linalg::solve_gmres(matrix, rhs, options);
 
-    NOVA_REQUIRE(!result.converged);
-    NOVA_REQUIRE(result.iterations == 1);
-    NOVA_REQUIRE(result.message.find("maximum") != std::string::npos);
+    TOXAL_REQUIRE(!result.converged);
+    TOXAL_REQUIRE(result.iterations == 1);
+    TOXAL_REQUIRE(result.message.find("maximum") != std::string::npos);
 }
 
-NOVA_TEST(gmres_preserves_solution_and_true_residual_across_binary_scales) {
-    using namespace nova::linalg;
+TOXAL_TEST(gmres_preserves_solution_and_true_residual_across_binary_scales) {
+    using namespace toxal::linalg;
     // Exact solution of the nonsymmetric stencil is amplitude * (1, 2, -1).
     // Change the excitation and the units of the entire equation independently.
     for (const auto& [matrix_exp, solution_exp] : {
@@ -160,35 +160,35 @@ NOVA_TEST(gmres_preserves_solution_and_true_residual_across_binary_scales) {
             options.solver.absolute_tolerance = 0;
             options.solver.preconditioner = pc;
             const auto r = solve_gmres(matrix, rhs, options, guess);
-            NOVA_REQUIRE(r.converged && r.iterations > options.restart);
+            TOXAL_REQUIRE(r.converged && r.iterations > options.restart);
             const double x = r.solution[0] / amplitude;
             const double y = r.solution[1] / amplitude;
             const double z = r.solution[2] / amplitude;
-            NOVA_REQUIRE_NEAR(x, 1, 4e-12);
-            NOVA_REQUIRE_NEAR(y, 2, 4e-12);
-            NOVA_REQUIRE_NEAR(z, -1, 4e-12);
+            TOXAL_REQUIRE_NEAR(x, 1, 4e-12);
+            TOXAL_REQUIRE_NEAR(y, 2, 4e-12);
+            TOXAL_REQUIRE_NEAR(z, -1, 4e-12);
             const double initial = std::hypot(4.0, 4.0);
             const double residual = std::hypot(6-(4*x+y), 3-(-2*x+3*y+z), y+2*z);
-            NOVA_REQUIRE_NEAR(r.initial_residual_norm / load, initial, 2e-15);
-            NOVA_REQUIRE_NEAR(r.residual_norm / load, residual, 3e-15);
-            NOVA_REQUIRE(residual <= options.solver.relative_tolerance * initial);
+            TOXAL_REQUIRE_NEAR(r.initial_residual_norm / load, initial, 2e-15);
+            TOXAL_REQUIRE_NEAR(r.residual_norm / load, residual, 3e-15);
+            TOXAL_REQUIRE(residual <= options.solver.relative_tolerance * initial);
         }
     }
 }
 
-NOVA_TEST(gmres_preserves_absolute_tolerance_and_true_norm_overflow) {
-    using namespace nova::linalg;
+TOXAL_TEST(gmres_preserves_absolute_tolerance_and_true_norm_overflow) {
+    using namespace toxal::linalg;
     const auto identity = CsrMatrix::from_triplets(2, 2, {{0,0,1}, {1,1,1}});
     const std::vector<double> tiny{3e-200, 4e-200};
     GmresOptions opts;
     opts.solver.relative_tolerance = 0;
     opts.solver.absolute_tolerance = 6e-200;
     const auto accepted = solve_gmres(identity, tiny, opts);
-    NOVA_REQUIRE(accepted.converged && accepted.iterations == 0);
-    NOVA_REQUIRE_NEAR(accepted.residual_norm / 1e-200, 5, 2e-15);
+    TOXAL_REQUIRE(accepted.converged && accepted.iterations == 0);
+    TOXAL_REQUIRE_NEAR(accepted.residual_norm / 1e-200, 5, 2e-15);
     opts.solver.absolute_tolerance = 4e-200;
     const auto solved = solve_gmres(identity, tiny, opts);
-    NOVA_REQUIRE(solved.converged && solved.iterations == 1);
+    TOXAL_REQUIRE(solved.converged && solved.iterations == 1);
     // Each component and its identity solution are exactly representable;
     // the physical norm rounds to one unit of the subnormal grid.
     const double unit = std::numeric_limits<double>::denorm_min();
@@ -196,8 +196,8 @@ NOVA_TEST(gmres_preserves_absolute_tolerance_and_true_norm_overflow) {
     opts.solver.relative_tolerance = 1e-8;
     const std::vector<double> subnormal{unit, unit};
     const auto exact = solve_gmres(identity, subnormal, opts);
-    NOVA_REQUIRE(exact.converged && exact.iterations == 1);
-    NOVA_REQUIRE(exact.solution == subnormal && exact.residual_norm == 0);
+    TOXAL_REQUIRE(exact.converged && exact.iterations == 1);
+    TOXAL_REQUIRE(exact.solution == subnormal && exact.residual_norm == 0);
 
     const double big = std::numeric_limits<double>::max();
     bool rejected = false;
@@ -206,11 +206,11 @@ NOVA_TEST(gmres_preserves_absolute_tolerance_and_true_norm_overflow) {
     } catch (const std::overflow_error&) {
         rejected = true;
     }
-    NOVA_REQUIRE(rejected);
+    TOXAL_REQUIRE(rejected);
 }
 
-NOVA_TEST(gmres_bounds_workspace_by_matrix_dimension) {
-    using namespace nova::linalg;
+TOXAL_TEST(gmres_bounds_workspace_by_matrix_dimension) {
+    using namespace toxal::linalg;
     const auto matrix = make_nonsymmetric_matrix();
     const std::vector<double> rhs{6.0, 3.0, 0.0};
     GmresOptions options;
@@ -219,37 +219,37 @@ NOVA_TEST(gmres_bounds_workspace_by_matrix_dimension) {
     options.solver.relative_tolerance = 1e-12;
     options.solver.absolute_tolerance = 0.0;
     const auto result = solve_gmres(matrix, rhs, options);
-    NOVA_REQUIRE(result.converged && result.iterations <= matrix.rows());
-    NOVA_REQUIRE_NEAR(result.solution[0], 1.0, 1e-12);
-    NOVA_REQUIRE_NEAR(result.solution[1], 2.0, 1e-12);
-    NOVA_REQUIRE_NEAR(result.solution[2], -1.0, 1e-12);
-    NOVA_REQUIRE(result.residual_norm < 1e-11);
+    TOXAL_REQUIRE(result.converged && result.iterations <= matrix.rows());
+    TOXAL_REQUIRE_NEAR(result.solution[0], 1.0, 1e-12);
+    TOXAL_REQUIRE_NEAR(result.solution[1], 2.0, 1e-12);
+    TOXAL_REQUIRE_NEAR(result.solution[2], -1.0, 1e-12);
+    TOXAL_REQUIRE(result.residual_norm < 1e-11);
 }
 
-NOVA_TEST(gmres_recycled_workspace_preserves_short_final_cycle_residual) {
-    using namespace nova::linalg;
+TOXAL_TEST(gmres_recycled_workspace_preserves_short_final_cycle_residual) {
+    using namespace toxal::linalg;
     const auto matrix=make_nonsymmetric_matrix();
     const std::vector<double> rhs{6.0,3.0,0.0};
     const std::vector<double> guess{0.5,-0.5,0.25};
     for (const auto pc : {PreconditionerType::None,PreconditionerType::Jacobi}) {
         GmresOptions opts{{3,1e-13,0.0,pc},2};
         const auto result=solve_gmres(matrix,rhs,opts,guess);
-        NOVA_REQUIRE(!result.converged && result.iterations==3);
+        TOXAL_REQUIRE(!result.converged && result.iterations==3);
         const auto& x=result.solution;
         const auto ref=std::hypot(6-(4*x[0]+x[1]),3-(-2*x[0]+3*x[1]+x[2]),x[1]+2*x[2]);
-        NOVA_REQUIRE_NEAR(result.residual_norm,ref,1e-14);
-        NOVA_REQUIRE(ref>1e-8);
+        TOXAL_REQUIRE_NEAR(result.residual_norm,ref,1e-14);
+        TOXAL_REQUIRE(ref>1e-8);
         opts.solver.max_iterations=50;
         const auto converged=solve_gmres(matrix,rhs,opts,guess);
-        NOVA_REQUIRE(converged.converged && converged.iterations>3);
-        NOVA_REQUIRE_NEAR(converged.solution[0],1.0,1e-11);
-        NOVA_REQUIRE_NEAR(converged.solution[1],2.0,1e-11);
-        NOVA_REQUIRE_NEAR(converged.solution[2],-1.0,1e-11);
+        TOXAL_REQUIRE(converged.converged && converged.iterations>3);
+        TOXAL_REQUIRE_NEAR(converged.solution[0],1.0,1e-11);
+        TOXAL_REQUIRE_NEAR(converged.solution[1],2.0,1e-11);
+        TOXAL_REQUIRE_NEAR(converged.solution[2],-1.0,1e-11);
     }
 }
 
-NOVA_TEST(gmres_stops_on_the_first_needed_direction_with_a_large_restart_limit) {
-    using namespace nova::linalg;
+TOXAL_TEST(gmres_stops_on_the_first_needed_direction_with_a_large_restart_limit) {
+    using namespace toxal::linalg;
     constexpr std::size_t n=256;
     std::vector<Triplet> entries;
     std::vector<double> rhs(n,0.);
@@ -263,15 +263,15 @@ NOVA_TEST(gmres_stops_on_the_first_needed_direction_with_a_large_restart_limit) 
     rhs[0]=2.;
     for (const auto pc : {PreconditionerType::None,PreconditionerType::Jacobi}) {
         const auto r=solve_gmres(matrix,rhs,GmresOptions{{300,1e-13,0.,pc},n});
-        NOVA_REQUIRE(r.converged && r.iterations==1);
-        NOVA_REQUIRE_NEAR(r.residual_norm,0.,0.);
-        NOVA_REQUIRE_NEAR(r.solution[0],1.,0.);
-        for (std::size_t i=1;i<n;++i) NOVA_REQUIRE_NEAR(r.solution[i],0.,0.);
+        TOXAL_REQUIRE(r.converged && r.iterations==1);
+        TOXAL_REQUIRE_NEAR(r.residual_norm,0.,0.);
+        TOXAL_REQUIRE_NEAR(r.solution[0],1.,0.);
+        for (std::size_t i=1;i<n;++i) TOXAL_REQUIRE_NEAR(r.solution[i],0.,0.);
     }
 }
 
-NOVA_TEST(gmres_does_not_report_stale_residual_after_unrepresentable_iterate) {
-    using namespace nova::linalg;
+TOXAL_TEST(gmres_does_not_report_stale_residual_after_unrepresentable_iterate) {
+    using namespace toxal::linalg;
     const auto matrix = CsrMatrix::from_triplets(1, 1, {{0, 0, 0.5}});
     GmresOptions options;
     options.restart = 1;
@@ -282,27 +282,27 @@ NOVA_TEST(gmres_does_not_report_stale_residual_after_unrepresentable_iterate) {
     // Right Jacobi makes the one-dimensional operator A M^-1 equal to 1.
     // The least-squares coefficient is finite, but M^-1 then doubles it.
     const auto failed = solve_gmres(matrix, std::vector<double>{1e308}, options);
-    NOVA_REQUIRE(!failed.converged && failed.iterations == 1);
-    NOVA_REQUIRE(failed.initial_residual_norm == 1e308);
-    NOVA_REQUIRE(!std::isfinite(failed.solution[0]));
-    NOVA_REQUIRE(failed.residual_norm == std::numeric_limits<double>::infinity());
-    NOVA_REQUIRE(failed.message.find("solution became non-finite") != std::string::npos);
+    TOXAL_REQUIRE(!failed.converged && failed.iterations == 1);
+    TOXAL_REQUIRE(failed.initial_residual_norm == 1e308);
+    TOXAL_REQUIRE(!std::isfinite(failed.solution[0]));
+    TOXAL_REQUIRE(failed.residual_norm == std::numeric_limits<double>::infinity());
+    TOXAL_REQUIRE(failed.message.find("solution became non-finite") != std::string::npos);
 
     const auto healthy = solve_gmres(matrix, std::vector<double>{4e307}, options);
-    NOVA_REQUIRE(healthy.converged && healthy.iterations == 1);
-    NOVA_REQUIRE(healthy.solution[0] == 8e307 && healthy.residual_norm == 0.);
+    TOXAL_REQUIRE(healthy.converged && healthy.iterations == 1);
+    TOXAL_REQUIRE(healthy.solution[0] == 8e307 && healthy.residual_norm == 0.);
 
     // Before any iterate is published, the no-Jacobi solve instead overflows
     // its least-squares coefficient. The old iterate and its norm are valid.
     options.solver.preconditioner = PreconditionerType::None;
     const auto before_update = solve_gmres(matrix, std::vector<double>{1e308}, options);
-    NOVA_REQUIRE(!before_update.converged && before_update.iterations == 1);
-    NOVA_REQUIRE(before_update.solution[0] == 0. && before_update.residual_norm == 1e308);
-    NOVA_REQUIRE(before_update.message.find("least-squares coefficient") != std::string::npos);
+    TOXAL_REQUIRE(!before_update.converged && before_update.iterations == 1);
+    TOXAL_REQUIRE(before_update.solution[0] == 0. && before_update.residual_norm == 1e308);
+    TOXAL_REQUIRE(before_update.message.find("least-squares coefficient") != std::string::npos);
 }
 
-NOVA_TEST(gmres_reports_overflow_in_true_residual_for_finite_iterate) {
-    using namespace nova::linalg;
+TOXAL_TEST(gmres_reports_overflow_in_true_residual_for_finite_iterate) {
+    using namespace toxal::linalg;
     // The rounded quotient is finite, but multiplying that quotient by the
     // scalar again rounds above DBL_MAX. The norm must not stay at DBL_MAX.
     const auto matrix = CsrMatrix::from_triplets(1, 1, {{0, 0, 1.0 + 1.0/512.0}});
@@ -311,10 +311,10 @@ NOVA_TEST(gmres_reports_overflow_in_true_residual_for_finite_iterate) {
         matrix, std::vector<double>{limit},
         GmresOptions{{10, 1e-12, 0., PreconditionerType::None}, 1}
     );
-    NOVA_REQUIRE(!r.converged && r.iterations == 1);
-    NOVA_REQUIRE(std::isfinite(r.solution[0]));
-    NOVA_REQUIRE(std::isinf(matrix.multiply(r.solution)[0]));
-    NOVA_REQUIRE(r.initial_residual_norm == limit);
-    NOVA_REQUIRE(r.residual_norm == std::numeric_limits<double>::infinity());
-    NOVA_REQUIRE(r.message.find("recomputed true residual became non-finite") != std::string::npos);
+    TOXAL_REQUIRE(!r.converged && r.iterations == 1);
+    TOXAL_REQUIRE(std::isfinite(r.solution[0]));
+    TOXAL_REQUIRE(std::isinf(matrix.multiply(r.solution)[0]));
+    TOXAL_REQUIRE(r.initial_residual_norm == limit);
+    TOXAL_REQUIRE(r.residual_norm == std::numeric_limits<double>::infinity());
+    TOXAL_REQUIRE(r.message.find("recomputed true residual became non-finite") != std::string::npos);
 }

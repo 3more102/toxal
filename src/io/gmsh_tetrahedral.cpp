@@ -1,4 +1,4 @@
-#include "nova/io/gmsh_tetrahedral.hpp"
+#include "toxal/io/gmsh_tetrahedral.hpp"
 #include "gmsh22_tetrahedral_internal.hpp"
 
 #include <algorithm>
@@ -16,7 +16,7 @@
 #include <utility>
 #include <vector>
 
-namespace nova::io {
+namespace toxal::io {
 namespace {
 
 [[nodiscard]] std::string token(std::istream& stream) {
@@ -115,7 +115,7 @@ void parse_entities(
             const auto num_physical = unsigned_number(data[offset++]);
             if (num_physical > 1U) {
                 throw std::invalid_argument(
-                    "Gmsh entity belongs to multiple physical groups; NOVA needs a single group."
+                    "Gmsh entity belongs to multiple physical groups; TOXAL needs a single group."
                 );
             }
             const std::size_t remaining = data.size() - offset;
@@ -347,4 +347,4 @@ GmshTetrahedralMesh3D read_gmsh_tetrahedra(std::istream& input) {
     throw std::invalid_argument("Only Gmsh MSH 2.2 and 4.1 ASCII are supported.");
 }
 
-} // namespace nova::io
+} // namespace toxal::io

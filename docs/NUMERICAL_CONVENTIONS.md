@@ -195,7 +195,7 @@ against each static library. Set the two paths to their CMake build directories.
 ```sh
 for build in "$baseline_build" "$candidate_build"; do
     c++ -std=c++20 -O3 -DNDEBUG -Iinclude verification/benchmark_krylov_scale.cpp \
-        "$build/libnova_core.a" -o "$build/benchmark_krylov_scale"
+        "$build/libtoxal_core.a" -o "$build/benchmark_krylov_scale"
     "$build/benchmark_krylov_scale"
 done
 ```
@@ -253,4 +253,4 @@ The nonlinear FEM benchmark is a verification example; it is not yet a general n
 
 ## Reproducibility
 
-Every benchmark must record the NOVA revision, compiler, build configuration, mesh, element order, material coefficients, units, boundary conditions, solver type, preconditioner, tolerances, GMRES restart length, nonlinear line-search parameters, norm definitions, and reference solution.
+Every benchmark must record the TOXAL revision, compiler, build configuration, mesh, element order, material coefficients, units, boundary conditions, solver type, preconditioner, tolerances, GMRES restart length, nonlinear line-search parameters, norm definitions, and reference solution.

@@ -5,7 +5,7 @@
 #include <span>
 #include <vector>
 
-namespace nova::linalg::detail {
+namespace toxal::linalg::detail {
 
 template<class Index>
 using Ic0ApplyFunction = void (*)(const std::vector<Index>&,
@@ -25,4 +25,4 @@ struct Ic0ApplyKernels {
 // selected, even on a capable host, for equivalence checks.
 [[nodiscard]] Ic0ApplyKernels choose_ic0_apply_kernels(bool allow_cpu_dispatch = true) noexcept;
 
-} // namespace nova::linalg::detail
+} // namespace toxal::linalg::detail

@@ -1,11 +1,11 @@
 #include "test_framework.hpp"
 
-#include "nova/fem/transient_heat_3d.hpp"
-#include "nova/fem/diffusion_3d.hpp"
-#include "nova/linalg/bicgstab.hpp"
-#include "nova/linalg/conjugate_gradient.hpp"
-#include "nova/linalg/gmres.hpp"
-#include "nova/linalg/incomplete_cholesky.hpp"
+#include "toxal/fem/transient_heat_3d.hpp"
+#include "toxal/fem/diffusion_3d.hpp"
+#include "toxal/linalg/bicgstab.hpp"
+#include "toxal/linalg/conjugate_gradient.hpp"
+#include "toxal/linalg/gmres.hpp"
+#include "toxal/linalg/incomplete_cholesky.hpp"
 #include "../src/linalg/compact_ic0_factor.hpp"
 
 #include <array>
@@ -18,7 +18,7 @@
 #include <vector>
 
 namespace {
-using namespace nova::linalg;
+using namespace toxal::linalg;
 
 template<class F>
 bool rejects(F&& action) {
@@ -38,12 +38,12 @@ SolverOptions ic_options() {
 }
 } // namespace
 
-NOVA_TEST(ic0_gives_the_known_incomplete_inverse_on_a_four_cycle) {
+TOXAL_TEST(ic0_gives_the_known_incomplete_inverse_on_a_four_cycle) {
     const auto matrix = CsrMatrix::from_triplets(4, 4, {
         {0,0,4}, {1,1,4}, {2,2,4}, {3,3,4}, {0,1,-1}, {1,0,-1},
         {1,2,-1}, {2,1,-1}, {2,3,-1}, {3,2,-1}, {0,3,-1}, {3,0,-1}});
     const IncompleteCholesky0 factor(matrix);
-    NOVA_REQUIRE(factor.dimension() == 4 && factor.stored_entries() == 8);
+    TOXAL_REQUIRE(factor.dimension() == 4 && factor.stored_entries() == 8);
     // LL^T matches A on its original pattern. L10 = L30 = -1/2,
     // giving (LL^T)13 = (LL^T)31 = 1/4, whereas A13 = A31 = 0.
     for (const auto& exact : std::array{std::array{1.,2.,-3.,4.}, std::array{0.,-4.,2.,1.}}) {
@@ -51,11 +51,11 @@ NOVA_TEST(ic0_gives_the_known_incomplete_inverse_on_a_four_cycle) {
         rhs[1] += exact[3]/4;
         rhs[3] += exact[1]/4;
         const auto result = factor.apply(rhs);
-        for (std::size_t i = 0; i < 4; ++i) NOVA_REQUIRE_NEAR(result[i], exact[i], 3e-15);
+        for (std::size_t i = 0; i < 4; ++i) TOXAL_REQUIRE_NEAR(result[i], exact[i], 3e-15);
     }
 }
 
-NOVA_TEST(ic0_solves_a_full_spd_pattern_in_one_cg_iteration_and_reports_true_residual) {
+TOXAL_TEST(ic0_solves_a_full_spd_pattern_in_one_cg_iteration_and_reports_true_residual) {
     // A = L L^T for an integer lower triangular L with nonzero row intersections.
     const auto matrix = CsrMatrix::from_triplets(4, 4, {
         {0,0,4}, {0,1,2}, {0,2,-2}, {0,3,4}, {1,0,2}, {1,1,5}, {1,2,1}, {1,3,4},
@@ -63,60 +63,60 @@ NOVA_TEST(ic0_solves_a_full_spd_pattern_in_one_cg_iteration_and_reports_true_res
     const std::array exact{1.,-2.,3.,0.25};
     const auto rhs = matrix.multiply(exact);
     const auto result = solve_conjugate_gradient(matrix, rhs, ic_options(), std::array{0.,1.,0.,0.});
-    NOVA_REQUIRE(result.converged && result.iterations == 1);
-    NOVA_REQUIRE(result.message.find("IC(0)") != std::string::npos);
+    TOXAL_REQUIRE(result.converged && result.iterations == 1);
+    TOXAL_REQUIRE(result.message.find("IC(0)") != std::string::npos);
     const auto product = matrix.multiply(result.solution);
     double true_norm = 0;
     for (std::size_t i = 0; i < exact.size(); ++i) {
-        NOVA_REQUIRE_NEAR(result.solution[i], exact[i], 4e-14);
+        TOXAL_REQUIRE_NEAR(result.solution[i], exact[i], 4e-14);
         true_norm = std::hypot(true_norm, rhs[i]-product[i]);
     }
-    NOVA_REQUIRE_NEAR(result.residual_norm, true_norm, 1e-26);
+    TOXAL_REQUIRE_NEAR(result.residual_norm, true_norm, 1e-26);
 }
 
-NOVA_TEST(ic0_accepts_well_conditioned_correlations_across_material_units) {
+TOXAL_TEST(ic0_accepts_well_conditioned_correlations_across_material_units) {
     for (double s : {1e-240, 1.0, 1e240}) {
         const auto matrix = CsrMatrix::from_triplets(2,2,{{0,0,4*s},{0,1,s},{1,0,s},{1,1,3*s}});
         const auto result = IncompleteCholesky0(matrix).apply(std::array{2*s,-5*s});
-        NOVA_REQUIRE_NEAR(result[0], 1, 2e-15);
-        NOVA_REQUIRE_NEAR(result[1], -2, 2e-15);
+        TOXAL_REQUIRE_NEAR(result[0], 1, 2e-15);
+        TOXAL_REQUIRE_NEAR(result[1], -2, 2e-15);
     }
     const auto diagonal = CsrMatrix::from_triplets(2,2,{{0,0,1e-240},{1,1,1e240}});
     const auto scaled = IncompleteCholesky0(diagonal).apply(std::array{1e-240,-2e240});
-    NOVA_REQUIRE_NEAR(scaled[0], 1, 2e-15);
-    NOVA_REQUIRE_NEAR(scaled[1], -2, 2e-15);
+    TOXAL_REQUIRE_NEAR(scaled[0], 1, 2e-15);
+    TOXAL_REQUIRE_NEAR(scaled[1], -2, 2e-15);
 }
 
-NOVA_TEST(ic0_rejects_asymmetry_unresolved_pivots_and_invalid_applications) {
-    NOVA_REQUIRE(rejects([] { (void)IncompleteCholesky0(CsrMatrix::from_triplets(2,3,{})); }));
-    NOVA_REQUIRE(rejects([] { (void)IncompleteCholesky0(CsrMatrix::from_triplets(2,2,{{0,0,1}})); }));
+TOXAL_TEST(ic0_rejects_asymmetry_unresolved_pivots_and_invalid_applications) {
+    TOXAL_REQUIRE(rejects([] { (void)IncompleteCholesky0(CsrMatrix::from_triplets(2,3,{})); }));
+    TOXAL_REQUIRE(rejects([] { (void)IncompleteCholesky0(CsrMatrix::from_triplets(2,2,{{0,0,1}})); }));
     for (const auto& entries : std::vector<std::vector<Triplet>>{
              {{0,0,2},{1,1,2},{0,1,0.5}}, {{0,0,2},{1,1,2},{1,0,0.5}},
              {{0,0,2},{1,1,2},{0,1,0.5},{1,0,0.6}},
              {{0,0,2},{1,1,2},{0,1,2},{1,0,2}}}) {
-        NOVA_REQUIRE(rejects([&] { (void)IncompleteCholesky0(CsrMatrix::from_triplets(2,2,entries)); }));
+        TOXAL_REQUIRE(rejects([&] { (void)IncompleteCholesky0(CsrMatrix::from_triplets(2,2,entries)); }));
     }
     const auto identity = CsrMatrix::from_triplets(1,1,{{0,0,1}});
     const IncompleteCholesky0 factor(identity);
-    NOVA_REQUIRE(rejects([&] { (void)factor.apply({}); }));
-    NOVA_REQUIRE(rejects([&] { (void)factor.apply(std::array{std::numeric_limits<double>::infinity()}); }));
+    TOXAL_REQUIRE(rejects([&] { (void)factor.apply({}); }));
+    TOXAL_REQUIRE(rejects([&] { (void)factor.apply(std::array{std::numeric_limits<double>::infinity()}); }));
     GmresOptions gmres;
     gmres.solver = ic_options();
-    NOVA_REQUIRE(rejects([&] { (void)solve_gmres(identity, std::array{1.}, gmres); }));
-    NOVA_REQUIRE(rejects([&] { (void)solve_bicgstab(identity, std::array{1.}, ic_options()); }));
+    TOXAL_REQUIRE(rejects([&] { (void)solve_gmres(identity, std::array{1.}, gmres); }));
+    TOXAL_REQUIRE(rejects([&] { (void)solve_bicgstab(identity, std::array{1.}, ic_options()); }));
 }
 
-NOVA_TEST(ic0_reports_breakdown_on_an_spd_matrix_whose_zero_fill_pivot_is_negative) {
+TOXAL_TEST(ic0_reports_breakdown_on_an_spd_matrix_whose_zero_fill_pivot_is_negative) {
     // Leading principal minors 4, 27, 99 and 54 are positive. Omission of
     // the fill at (3,1) nevertheless gives a negative final IC(0) pivot.
     const auto matrix = CsrMatrix::from_triplets(4,4,{
         {0,0,4}, {1,1,9}, {2,2,9}, {3,3,9}, {0,1,3}, {1,0,3},
         {1,2,-6}, {2,1,-6}, {2,3,-4}, {3,2,-4}, {0,3,-5}, {3,0,-5}});
-    NOVA_REQUIRE(rejects([&] { (void)solve_conjugate_gradient(matrix, std::array{1.,1.,1.,1.}, ic_options()); }));
+    TOXAL_REQUIRE(rejects([&] { (void)solve_conjugate_gradient(matrix, std::array{1.,1.,1.,1.}, ic_options()); }));
 }
 
-NOVA_TEST(ic0_accelerates_a_tetrahedral_diffusion_solution_at_the_same_tolerance) {
-    using namespace nova::fem;
+TOXAL_TEST(ic0_accelerates_a_tetrahedral_diffusion_solution_at_the_same_tolerance) {
+    using namespace toxal::fem;
     auto box = make_box_mesh_3d(0,1,0,1,0,1, 6,6,6);
     ScalarDiffusion3DProblem p;
     p.mesh = box.mesh;
@@ -128,18 +128,18 @@ NOVA_TEST(ic0_accelerates_a_tetrahedral_diffusion_solution_at_the_same_tolerance
     const auto ic = solve_scalar_diffusion_3d(p, options);
     options.preconditioner = PreconditionerType::Jacobi;
     const auto jacobi = solve_scalar_diffusion_3d(p, options);
-    NOVA_REQUIRE(ic.linear_solver.converged && jacobi.linear_solver.converged);
-    NOVA_REQUIRE(ic.linear_solver.iterations < jacobi.linear_solver.iterations);
-    NOVA_REQUIRE(ic.linear_solver.residual_norm <= options.relative_tolerance * ic.linear_solver.initial_residual_norm);
+    TOXAL_REQUIRE(ic.linear_solver.converged && jacobi.linear_solver.converged);
+    TOXAL_REQUIRE(ic.linear_solver.iterations < jacobi.linear_solver.iterations);
+    TOXAL_REQUIRE(ic.linear_solver.residual_norm <= options.relative_tolerance * ic.linear_solver.initial_residual_norm);
     for (std::size_t i = 0; i < p.mesh.nodes.size(); ++i) {
         const auto& n = p.mesh.nodes[i];
-        NOVA_REQUIRE_NEAR(ic.values[i], exact(n.x,n.y,n.z), 1e-10);
-        NOVA_REQUIRE_NEAR(ic.values[i], jacobi.values[i], 1e-10);
+        TOXAL_REQUIRE_NEAR(ic.values[i], exact(n.x,n.y,n.z), 1e-10);
+        TOXAL_REQUIRE_NEAR(ic.values[i], jacobi.values[i], 1e-10);
     }
 }
 
-NOVA_TEST(ic0_and_jacobi_agree_on_fixed_step_transient_heat_histories) {
-    using namespace nova::fem;
+TOXAL_TEST(ic0_and_jacobi_agree_on_fixed_step_transient_heat_histories) {
+    using namespace toxal::fem;
     const auto box = make_box_mesh_3d(0,1,0,1,0,1, 3,3,3);
 
     for (const auto scheme : {TransientHeat3DScheme::BackwardEuler,
@@ -172,30 +172,30 @@ NOVA_TEST(ic0_and_jacobi_agree_on_fixed_step_transient_heat_histories) {
         options.solver_options.preconditioner = PreconditionerType::Jacobi;
         const auto jacobi = solve_transient_heat_3d(p, options);
 
-        NOVA_REQUIRE(ic.linear_solvers.size() == options.steps);
-        NOVA_REQUIRE(ic.diagnostics.size() == options.steps);
-        NOVA_REQUIRE(ic.final_time == jacobi.final_time);
-        NOVA_REQUIRE_NEAR(ic.final_time, 0.6, 1e-12);
+        TOXAL_REQUIRE(ic.linear_solvers.size() == options.steps);
+        TOXAL_REQUIRE(ic.diagnostics.size() == options.steps);
+        TOXAL_REQUIRE(ic.final_time == jacobi.final_time);
+        TOXAL_REQUIRE_NEAR(ic.final_time, 0.6, 1e-12);
         for (std::size_t i = 0; i < ic.temperature.size(); ++i) {
-            NOVA_REQUIRE_NEAR(ic.temperature[i], jacobi.temperature[i], 2e-10);
+            TOXAL_REQUIRE_NEAR(ic.temperature[i], jacobi.temperature[i], 2e-10);
         }
         for (std::size_t step = 0; step < options.steps; ++step) {
             const auto& ic_solve = ic.linear_solvers[step];
-            NOVA_REQUIRE(ic_solve.converged);
-            NOVA_REQUIRE(ic_solve.message.find("IC(0)") != std::string::npos);
-            NOVA_REQUIRE(jacobi.linear_solvers[step].converged);
-            NOVA_REQUIRE_NEAR(ic.diagnostics[step].time,
+            TOXAL_REQUIRE(ic_solve.converged);
+            TOXAL_REQUIRE(ic_solve.message.find("IC(0)") != std::string::npos);
+            TOXAL_REQUIRE(jacobi.linear_solvers[step].converged);
+            TOXAL_REQUIRE_NEAR(ic.diagnostics[step].time,
                               jacobi.diagnostics[step].time, 1e-12);
-            NOVA_REQUIRE_NEAR(ic.diagnostics[step].heat_content,
+            TOXAL_REQUIRE_NEAR(ic.diagnostics[step].heat_content,
                               jacobi.diagnostics[step].heat_content, 2e-9);
-            NOVA_REQUIRE_NEAR(ic.diagnostics[step].balance_residual, 0.0, 2e-10);
-            NOVA_REQUIRE_NEAR(jacobi.diagnostics[step].balance_residual, 0.0, 2e-10);
+            TOXAL_REQUIRE_NEAR(ic.diagnostics[step].balance_residual, 0.0, 2e-10);
+            TOXAL_REQUIRE_NEAR(jacobi.diagnostics[step].balance_residual, 0.0, 2e-10);
         }
     }
 }
 
 
-NOVA_TEST(cached_cg_reuses_identical_matrices_and_rebuilds_changed_coefficients_or_patterns) {
+TOXAL_TEST(cached_cg_reuses_identical_matrices_and_rebuilds_changed_coefficients_or_patterns) {
     const auto matrix = CsrMatrix::from_triplets(3, 3, {
         {0,0,4}, {1,1,5}, {2,2,6},
         {0,1,-1}, {1,0,-1}, {1,2,-1}, {2,1,-1}});
@@ -212,63 +212,63 @@ NOVA_TEST(cached_cg_reuses_identical_matrices_and_rebuilds_changed_coefficients_
     CachedConjugateGradient cache;
 
     const auto first = cache.solve(matrix, matrix.multiply(solution_one), options);
-    NOVA_REQUIRE(first.converged && cache.factor_builds() == 1);
+    TOXAL_REQUIRE(first.converged && cache.factor_builds() == 1);
     const auto second = cache.solve(matrix, matrix.multiply(solution_two), options);
-    NOVA_REQUIRE(second.converged && cache.factor_builds() == 1);
+    TOXAL_REQUIRE(second.converged && cache.factor_builds() == 1);
     const auto reordered_matrix = CsrMatrix::from_triplets(3, 3, {
         {2,1,-1}, {1,2,-1}, {1,0,-1}, {0,1,-1},
         {2,2,6}, {1,1,5}, {0,0,4}
     });
     const auto reordered = cache.solve(
         reordered_matrix, reordered_matrix.multiply(solution_two), options);
-    NOVA_REQUIRE(reordered.converged && cache.factor_builds() == 1);
+    TOXAL_REQUIRE(reordered.converged && cache.factor_builds() == 1);
     for (std::size_t i = 0; i < 3; ++i) {
-        NOVA_REQUIRE_NEAR(first.solution[i], solution_one[i], 1e-11);
-        NOVA_REQUIRE_NEAR(second.solution[i], solution_two[i], 1e-11);
+        TOXAL_REQUIRE_NEAR(first.solution[i], solution_one[i], 1e-11);
+        TOXAL_REQUIRE_NEAR(second.solution[i], solution_two[i], 1e-11);
     }
 
     const auto third = cache.solve(
         changed_coefficients, changed_coefficients.multiply(solution_one), options);
-    NOVA_REQUIRE(third.converged && cache.factor_builds() == 2);
+    TOXAL_REQUIRE(third.converged && cache.factor_builds() == 2);
     const auto fourth = cache.solve(
         changed_pattern, changed_pattern.multiply(solution_two), options);
-    NOVA_REQUIRE(fourth.converged && cache.factor_builds() == 3);
+    TOXAL_REQUIRE(fourth.converged && cache.factor_builds() == 3);
     for (std::size_t i = 0; i < 3; ++i) {
-        NOVA_REQUIRE_NEAR(third.solution[i], solution_one[i], 1e-11);
-        NOVA_REQUIRE_NEAR(fourth.solution[i], solution_two[i], 1e-11);
+        TOXAL_REQUIRE_NEAR(third.solution[i], solution_one[i], 1e-11);
+        TOXAL_REQUIRE_NEAR(fourth.solution[i], solution_two[i], 1e-11);
     }
 
     // A different preconditioner bypasses the IC(0) cache without invalidating it.
     auto jacobi = options;
     jacobi.preconditioner = PreconditionerType::Jacobi;
-    NOVA_REQUIRE(cache.solve(changed_pattern, changed_pattern.multiply(solution_one), jacobi).converged);
-    NOVA_REQUIRE(cache.factor_builds() == 3);
-    NOVA_REQUIRE(cache.solve(changed_pattern, changed_pattern.multiply(solution_one), options).converged);
-    NOVA_REQUIRE(cache.factor_builds() == 3);
+    TOXAL_REQUIRE(cache.solve(changed_pattern, changed_pattern.multiply(solution_one), jacobi).converged);
+    TOXAL_REQUIRE(cache.factor_builds() == 3);
+    TOXAL_REQUIRE(cache.solve(changed_pattern, changed_pattern.multiply(solution_one), options).converged);
+    TOXAL_REQUIRE(cache.factor_builds() == 3);
 
     // A failed rebuild must leave the last valid matrix/factor pair usable.
     const auto bad_spd = CsrMatrix::from_triplets(4,4,{
         {0,0,4}, {1,1,9}, {2,2,9}, {3,3,9}, {0,1,3}, {1,0,3},
         {1,2,-6}, {2,1,-6}, {2,3,-4}, {3,2,-4}, {0,3,-5}, {3,0,-5}});
-    NOVA_REQUIRE(rejects([&] {
+    TOXAL_REQUIRE(rejects([&] {
         (void)cache.solve(bad_spd, std::array{1.0,1.0,1.0,1.0}, options);
     }));
-    NOVA_REQUIRE(cache.factor_builds() == 3);
-    NOVA_REQUIRE(cache.solve(changed_pattern, changed_pattern.multiply(solution_two), options).converged);
-    NOVA_REQUIRE(cache.factor_builds() == 3);
+    TOXAL_REQUIRE(cache.factor_builds() == 3);
+    TOXAL_REQUIRE(cache.solve(changed_pattern, changed_pattern.multiply(solution_two), options).converged);
+    TOXAL_REQUIRE(cache.factor_builds() == 3);
 }
 
-NOVA_TEST(compact_ic0_indices_check_both_dimensions_and_offsets_without_narrowing) {
-    using nova::linalg::detail::ic0_u32_fits;
+TOXAL_TEST(compact_ic0_indices_check_both_dimensions_and_offsets_without_narrowing) {
+    using toxal::linalg::detail::ic0_u32_fits;
     constexpr std::uint64_t max32=std::numeric_limits<std::uint32_t>::max();
-    NOVA_REQUIRE(ic0_u32_fits(max32+1U,max32));
-    NOVA_REQUIRE(!ic0_u32_fits(max32+2U,max32));
-    NOVA_REQUIRE(!ic0_u32_fits(max32+1U,max32+1U));
-    NOVA_REQUIRE(!ic0_u32_fits(0,0));
+    TOXAL_REQUIRE(ic0_u32_fits(max32+1U,max32));
+    TOXAL_REQUIRE(!ic0_u32_fits(max32+2U,max32));
+    TOXAL_REQUIRE(!ic0_u32_fits(max32+1U,max32+1U));
+    TOXAL_REQUIRE(!ic0_u32_fits(0,0));
 }
 
-NOVA_TEST(compact_ic0_matches_native_apply_on_sparse_rows_and_rejects_bad_input) {
-    using namespace nova::linalg;
+TOXAL_TEST(compact_ic0_matches_native_apply_on_sparse_rows_and_rejects_bad_input) {
+    using namespace toxal::linalg;
     constexpr std::size_t n=160;
     std::vector<Triplet> entries;
     for (std::size_t i=0;i<n;++i) {
@@ -284,20 +284,20 @@ NOVA_TEST(compact_ic0_matches_native_apply_on_sparse_rows_and_rejects_bad_input)
     const auto a=CsrMatrix::from_triplets(n,n,entries);
     const IncompleteCholesky0 native(a);
     const detail::CompactIc0Factor compact(a);
-    NOVA_REQUIRE(compact.uses_u32()==(sizeof(std::size_t)>sizeof(std::uint32_t)));
+    TOXAL_REQUIRE(compact.uses_u32()==(sizeof(std::size_t)>sizeof(std::uint32_t)));
     std::vector<double> rhs(n), out(n);
     for (std::size_t trial=0;trial<17;++trial) {
         for (std::size_t i=0;i<n;++i) {
             rhs[i]=.125*(static_cast<double>((trial*19+i*13)%105)-52.0);
         }
         compact.apply_into(rhs,out);
-        NOVA_REQUIRE(out==native.apply(rhs));
+        TOXAL_REQUIRE(out==native.apply(rhs));
     }
     // CG uses separate scratch; exact aliasing also occurs in one-vector solves.
     auto in_place=rhs;
     compact.apply_into(in_place,in_place);
     for (std::size_t i=0;i<n;++i) {
-        NOVA_REQUIRE(std::bit_cast<std::uint64_t>(in_place[i])==std::bit_cast<std::uint64_t>(out[i]));
+        TOXAL_REQUIRE(std::bit_cast<std::uint64_t>(in_place[i])==std::bit_cast<std::uint64_t>(out[i]));
     }
     const auto previous_output=out;
     bool bad_width=false, nonfinite=false;
@@ -306,17 +306,17 @@ NOVA_TEST(compact_ic0_matches_native_apply_on_sparse_rows_and_rejects_bad_input)
     rhs.back()=std::numeric_limits<double>::infinity();
     try { compact.apply_into(rhs,out); }
     catch (const std::invalid_argument&) { nonfinite=true; }
-    NOVA_REQUIRE(bad_width && nonfinite);
-    NOVA_REQUIRE(out==previous_output);
+    TOXAL_REQUIRE(bad_width && nonfinite);
+    TOXAL_REQUIRE(out==previous_output);
 }
 
-NOVA_TEST(ic0_fma_dispatch_can_force_portable_and_keeps_both_index_widths_exact) {
-    using namespace nova::linalg::detail;
+TOXAL_TEST(ic0_fma_dispatch_can_force_portable_and_keeps_both_index_widths_exact) {
+    using namespace toxal::linalg::detail;
     const auto portable=choose_ic0_apply_kernels(false);
     const auto automatic=choose_ic0_apply_kernels();
-    NOVA_REQUIRE(!portable.uses_x86_fma);
-    NOVA_REQUIRE((automatic.compact!=portable.compact)==automatic.uses_x86_fma);
-    NOVA_REQUIRE((automatic.native!=portable.native)==automatic.uses_x86_fma);
+    TOXAL_REQUIRE(!portable.uses_x86_fma);
+    TOXAL_REQUIRE((automatic.compact!=portable.compact)==automatic.uses_x86_fma);
+    TOXAL_REQUIRE((automatic.native!=portable.native)==automatic.uses_x86_fma);
     const auto check=[&](auto compact_tag, auto selected, auto fallback) {
         using Index=decltype(compact_tag);
         const std::vector<Index> offsets{0,0,1,3,4}, cols{0,0,1,2};
@@ -330,7 +330,7 @@ NOVA_TEST(ic0_fma_dispatch_can_force_portable_and_keeps_both_index_widths_exact)
             selected(offsets,cols,lower,diagonal,rhs,a);
             fallback(offsets,cols,lower,diagonal,b,b);
             for (std::size_t i=0;i<a.size();++i) {
-                NOVA_REQUIRE(std::bit_cast<std::uint64_t>(a[i])==std::bit_cast<std::uint64_t>(b[i]));
+                TOXAL_REQUIRE(std::bit_cast<std::uint64_t>(a[i])==std::bit_cast<std::uint64_t>(b[i]));
             }
         }
 
@@ -343,26 +343,26 @@ NOVA_TEST(ic0_fma_dispatch_can_force_portable_and_keeps_both_index_widths_exact)
         };
         overflow(selected,current);
         overflow(fallback,baseline);
-        NOVA_REQUIRE(!current.empty() && current==baseline);
+        TOXAL_REQUIRE(!current.empty() && current==baseline);
     };
     check(std::uint32_t{},automatic.compact,portable.compact);
     check(std::size_t{},automatic.native,portable.native);
 }
 
-NOVA_TEST(compact_ic0_automatic_and_forced_portable_keep_factor_solve_identical) {
-    using namespace nova::linalg;
+TOXAL_TEST(compact_ic0_automatic_and_forced_portable_keep_factor_solve_identical) {
+    using namespace toxal::linalg;
     const auto a=CsrMatrix::from_triplets(3,3,{
         {0,0,4.25},{0,1,.32},{1,0,.32},{1,1,5.5},{1,2,-.19},{2,1,-.19},{2,2,1.4}});
     const detail::CompactIc0Factor automatic(a);
     const detail::CompactIc0Factor portable(a,false);
-    NOVA_REQUIRE(!portable.uses_x86_fma());
+    TOXAL_REQUIRE(!portable.uses_x86_fma());
     const std::array rhs{-.125,0.75,-.32};
     std::array<double,3> x{}, y{};
     automatic.apply_into(rhs,x);
     portable.apply_into(rhs,y);
-    NOVA_REQUIRE(x==y);
+    TOXAL_REQUIRE(x==y);
     const IncompleteCholesky0 native(a);
     for (std::size_t i=0;i<x.size();++i) {
-        NOVA_REQUIRE(x[i]==native.apply(rhs)[i]);
+        TOXAL_REQUIRE(x[i]==native.apply(rhs)[i]);
     }
 }

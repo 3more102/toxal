@@ -49,7 +49,7 @@ See [raw evidence](advection.csv).
 ## Run and results
 
 Configure a Linux Release build with tests enabled; CTest target
-`nova_bicgstab_advection_diffusion` runs the manufactured witness.
+`toxal_bicgstab_advection_diffusion` runs the manufactured witness.
 The targeted baseline failed both new regression cases; the patched
 build passed 547 core tests and all 18 configured CTest groups.
 All 11 focused tests passed under combined ASan/UBSan (leak checks

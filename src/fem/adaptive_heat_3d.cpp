@@ -1,4 +1,4 @@
-#include "nova/fem/adaptive_heat_3d.hpp"
+#include "toxal/fem/adaptive_heat_3d.hpp"
 
 #include "transient_heat_3d_internal.hpp"
 
@@ -10,7 +10,7 @@
 #include <utility>
 #include <vector>
 
-namespace nova::fem {
+namespace toxal::fem {
 namespace {
 
 void validate_options(const AdaptiveHeat3DOptions& options) {
@@ -250,4 +250,4 @@ AdaptiveHeat3DResult solve_adaptive_heat_3d(
     return result;
 }
 
-} // namespace nova::fem
+} // namespace toxal::fem

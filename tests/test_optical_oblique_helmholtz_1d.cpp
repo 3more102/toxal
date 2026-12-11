@@ -1,4 +1,4 @@
-#include "nova/physics/optical_helmholtz_1d.hpp"
+#include "toxal/physics/optical_helmholtz_1d.hpp"
 #include <array>
 #include <cmath>
 #include <iostream>
@@ -7,7 +7,7 @@
 #include <vector>
 
 namespace {
-using namespace nova::optics;
+using namespace toxal::optics;
 constexpr double wavelength=1.55e-6;
 void require(bool ok,const char* msg) {
     if(!ok) throw std::runtime_error(msg);
@@ -197,7 +197,7 @@ int main() {
         catch(const std::invalid_argument&) { rejected=true; }
         require(rejected,"reject negative incidence angle");
         critical_exit_limit();
-        std::cout<<"NOVA polarized oblique Helmholtz FEM tests passed\n";
+        std::cout<<"TOXAL polarized oblique Helmholtz FEM tests passed\n";
     } catch(const std::exception& e) {
         std::cerr<<e.what()<<'\n'; return 1;
     }

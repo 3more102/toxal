@@ -1,4 +1,4 @@
-#include "nova/fvm/steady_heat_3d.hpp"
+#include "toxal/fvm/steady_heat_3d.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -10,7 +10,7 @@
 #include <string>
 
 int main(int argc,char** argv) {
-    using namespace nova::fvm;
+    using namespace toxal::fvm;
     if (argc!=3) throw std::invalid_argument("Usage: verify_fvm_rectilinear_heat_3d N uniform|graded");
     const auto n=static_cast<std::size_t>(std::stoull(argv[1]));
     if (n<8 || n>128) throw std::invalid_argument("Require N in [8,128].");
@@ -42,7 +42,7 @@ int main(int argc,char** argv) {
         const auto q=k*beta*std::exp(-beta*x[i])*std::expm1(-beta*h)/h;
         for (std::size_t yz=0;yz<n*n;++yz) p.source_W_m3[i+n*yz]=q;
     }
-    const nova::linalg::SolverOptions o{4000,1e-13,1e-16,nova::linalg::PreconditionerType::None};
+    const toxal::linalg::SolverOptions o{4000,1e-13,1e-16,toxal::linalg::PreconditionerType::None};
     const auto start=std::chrono::steady_clock::now();
     const auto r=solve_steady_heat_3d(p,o);
     const auto seconds=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();

@@ -1,5 +1,5 @@
-#include "nova/physics/maxwell_3d.hpp"
-#include "nova/physics/maxwell_cavity_3d.hpp"
+#include "toxal/physics/maxwell_3d.hpp"
+#include "toxal/physics/maxwell_cavity_3d.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -9,7 +9,7 @@
 #include <stdexcept>
 #include <utility>
 
-namespace nova::physics {
+namespace toxal::physics {
 namespace {
 using Complex=std::complex<double>;
 bool finite(Complex z) {
@@ -319,4 +319,4 @@ MaxwellCavityMatrices3D assemble_maxwell_cavity_3d(
         linalg::CsrMatrix::from_triplets(n,n,mass)};
 }
 
-} // namespace nova::physics
+} // namespace toxal::physics

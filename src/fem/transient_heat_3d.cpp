@@ -1,7 +1,7 @@
-#include "nova/fem/transient_heat_3d.hpp"
+#include "toxal/fem/transient_heat_3d.hpp"
 
-#include "nova/fem/simplex_quadrature.hpp"
-#include "nova/linalg/conjugate_gradient.hpp"
+#include "toxal/fem/simplex_quadrature.hpp"
+#include "toxal/linalg/conjugate_gradient.hpp"
 #include "p1_integration_3d.hpp"
 #include "positive_affine_source_3d.hpp"
 #include "enthalpy_quadrature_3d.hpp"
@@ -22,11 +22,11 @@
 #include <utility>
 #include <vector>
 
-namespace nova::fem {
+namespace toxal::fem {
 namespace detail {
 
-using nova::linalg::CsrMatrix;
-using nova::linalg::Triplet;
+using toxal::linalg::CsrMatrix;
+using toxal::linalg::Triplet;
 
 static double positive(double value, const char* what) {
     if (!std::isfinite(value) || !(value > 0.0)) {
@@ -1554,4 +1554,4 @@ TransientHeat3DResult solve_transient_heat_3d_with_balance_limit(
         prepared, options, prepared.initial_state, cache, max_abs_balance_joules);
 }
 
-} // namespace nova::fem
+} // namespace toxal::fem

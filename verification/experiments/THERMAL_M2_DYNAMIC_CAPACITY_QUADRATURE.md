@@ -34,10 +34,10 @@ unsupported static capacity selection and an unknown enum are rejected;
 none may publish an accepted step.
 
 ```sh
-cmake --build build --target nova_dynamic_capacity_quadrature
-ctest --test-dir build -R '^nova_dynamic_capacity_quadrature$' --output-on-failure
-./build/nova_dynamic_capacity_quadrature medium
-./build/nova_dynamic_capacity_quadrature large
+cmake --build build --target toxal_dynamic_capacity_quadrature
+ctest --test-dir build -R '^toxal_dynamic_capacity_quadrature$' --output-on-failure
+./build/toxal_dynamic_capacity_quadrature medium
+./build/toxal_dynamic_capacity_quadrature large
 ```
 
 ## Measurements

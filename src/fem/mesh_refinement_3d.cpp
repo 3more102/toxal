@@ -1,4 +1,4 @@
-#include "nova/fem/mesh_refinement_3d.hpp"
+#include "toxal/fem/mesh_refinement_3d.hpp"
 
 #include <algorithm>
 #include <array>
@@ -10,7 +10,7 @@
 #include <utility>
 #include <vector>
 
-namespace nova::fem {
+namespace toxal::fem {
 namespace {
 
 using EdgeKey = std::array<std::size_t, 2>;
@@ -661,4 +661,4 @@ std::vector<double> prolongate_cellwise_constant_refined_3d(
     return prolongate_cellwise_constant_uniform_3d(refined, coarse_cell_values);
 }
 
-} // namespace nova::fem
+} // namespace toxal::fem

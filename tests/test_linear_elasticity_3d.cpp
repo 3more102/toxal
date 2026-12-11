@@ -1,6 +1,6 @@
 #include "test_framework.hpp"
 
-#include "nova/physics/linear_elasticity_3d.hpp"
+#include "toxal/physics/linear_elasticity_3d.hpp"
 
 #include <cmath>
 #include <exception>
@@ -11,8 +11,8 @@
 
 namespace {
 
-using namespace nova::physics;
-using namespace nova::fem;
+using namespace toxal::physics;
+using namespace toxal::fem;
 
 [[nodiscard]] ElasticVector3D affine_displacement(const Point3D& p) {
     return {0.01*p.x + 0.02*p.y,
@@ -57,41 +57,41 @@ template <class Action>
 
 } // namespace
 
-NOVA_TEST(elasticity_3d_affine_constant_strain_patch_and_energy) {
+TOXAL_TEST(elasticity_3d_affine_constant_strain_patch_and_energy) {
     const auto box = make_box_mesh_3d(
         0.0,1.0,0.0,1.0,0.0,1.0,2U,2U,2U);
     auto problem = make_model(box, 2000.0, 0.25);
     fix_exterior(problem, box.boundary_faces, affine_displacement);
 
-    nova::linalg::SolverOptions options;
-    options.preconditioner = nova::linalg::PreconditionerType::Jacobi;
+    toxal::linalg::SolverOptions options;
+    options.preconditioner = toxal::linalg::PreconditionerType::Jacobi;
     options.relative_tolerance = 1.0e-12;
     const auto solved = solve_linear_elasticity_3d(problem, options);
-    NOVA_REQUIRE(solved.linear_solver.converged);
-    NOVA_REQUIRE(solved.displacement.size() == problem.mesh.nodes.size());
-    NOVA_REQUIRE(solved.cell_strain.size() == problem.mesh.elements.size());
-    NOVA_REQUIRE(solved.cell_stress.size() == problem.mesh.elements.size());
+    TOXAL_REQUIRE(solved.linear_solver.converged);
+    TOXAL_REQUIRE(solved.displacement.size() == problem.mesh.nodes.size());
+    TOXAL_REQUIRE(solved.cell_strain.size() == problem.mesh.elements.size());
+    TOXAL_REQUIRE(solved.cell_stress.size() == problem.mesh.elements.size());
 
     for (std::size_t i = 0; i < problem.mesh.nodes.size(); ++i) {
         const auto exact = affine_displacement(problem.mesh.nodes[i]);
         for (std::size_t c = 0; c < 3U; ++c) {
-            NOVA_REQUIRE_NEAR(solved.displacement[i][c], exact[c], 1.0e-9);
+            TOXAL_REQUIRE_NEAR(solved.displacement[i][c], exact[c], 1.0e-9);
         }
     }
     const ElasticTensor6 strain{0.01, -0.015, 0.005, 0.01, 0.015, 0.002};
     const ElasticTensor6 stress{16.0, -24.0, 8.0, 16.0, 24.0, 3.2};
     for (std::size_t e = 0; e < solved.cell_strain.size(); ++e) {
         for (std::size_t c = 0; c < 6U; ++c) {
-            NOVA_REQUIRE_NEAR(solved.cell_strain[e][c], strain[c], 1.0e-9);
-            NOVA_REQUIRE_NEAR(solved.cell_stress[e][c], stress[c], 1.0e-6);
+            TOXAL_REQUIRE_NEAR(solved.cell_strain[e][c], strain[c], 1.0e-9);
+            TOXAL_REQUIRE_NEAR(solved.cell_stress[e][c], stress[c], 1.0e-6);
         }
     }
     // E=2000, nu=0.25 => lambda=mu=800; unit volume.
     // W = 0.5 * sigma:epsilon = 0.8064 J.
-    NOVA_REQUIRE_NEAR(solved.strain_energy_joules, 0.8064, 1.0e-7);
+    TOXAL_REQUIRE_NEAR(solved.strain_energy_joules, 0.8064, 1.0e-7);
 }
 
-NOVA_TEST(elasticity_3d_rigid_translation_and_rotation_have_zero_strain) {
+TOXAL_TEST(elasticity_3d_rigid_translation_and_rotation_have_zero_strain) {
     const auto box = make_box_mesh_3d(
         0.0,1.0,0.0,1.0,0.0,1.0,2U,2U,2U);
     auto problem = make_model(box, 2000.0, 0.25);
@@ -100,22 +100,22 @@ NOVA_TEST(elasticity_3d_rigid_translation_and_rotation_have_zero_strain) {
     };
     fix_exterior(problem, box.boundary_faces, rigid);
     const auto solved = solve_linear_elasticity_3d(problem);
-    NOVA_REQUIRE(solved.linear_solver.converged);
+    TOXAL_REQUIRE(solved.linear_solver.converged);
     for (std::size_t i = 0; i < solved.displacement.size(); ++i) {
         const auto expected = rigid(problem.mesh.nodes[i]);
         for (std::size_t c = 0; c < 3U; ++c) {
-            NOVA_REQUIRE_NEAR(solved.displacement[i][c], expected[c], 1.0e-9);
+            TOXAL_REQUIRE_NEAR(solved.displacement[i][c], expected[c], 1.0e-9);
         }
     }
     for (const auto& strain : solved.cell_strain) {
         for (const double component : strain) {
-            NOVA_REQUIRE(std::abs(component) < 1.0e-8);
+            TOXAL_REQUIRE(std::abs(component) < 1.0e-8);
         }
     }
-    NOVA_REQUIRE(std::abs(solved.strain_energy_joules) < 1.0e-12);
+    TOXAL_REQUIRE(std::abs(solved.strain_energy_joules) < 1.0e-12);
 }
 
-NOVA_TEST(elasticity_3d_uniaxial_traction_recovers_analytic_stress) {
+TOXAL_TEST(elasticity_3d_uniaxial_traction_recovers_analytic_stress) {
     const auto box = make_box_mesh_3d(
         0.0,1.0,0.0,1.0,0.0,1.0,2U,2U,2U);
     auto problem = make_model(box, 100.0, 0.0);
@@ -131,36 +131,36 @@ NOVA_TEST(elasticity_3d_uniaxial_traction_recovers_analytic_stress) {
             problem.face_tractions.push_back({face,{10.0,0.0,0.0}});
         }
     }
-    NOVA_REQUIRE(!problem.face_tractions.empty());
+    TOXAL_REQUIRE(!problem.face_tractions.empty());
     problem.recover_nodal_force_residual=true;
     const auto solved = solve_linear_elasticity_3d(problem);
-    NOVA_REQUIRE(solved.nodal_force_residual_N.size()==problem.mesh.nodes.size());
+    TOXAL_REQUIRE(solved.nodal_force_residual_N.size()==problem.mesh.nodes.size());
     double axial_reaction=0.;
     for (std::size_t i=0;i<problem.mesh.nodes.size();++i) {
         const auto& residual=solved.nodal_force_residual_N[i];
         if (problem.mesh.nodes[i].x==0.) axial_reaction+=residual[0];
-        else NOVA_REQUIRE_NEAR(residual[0],0.,1e-7);
-        NOVA_REQUIRE_NEAR(residual[1],0.,1e-7);
-        NOVA_REQUIRE_NEAR(residual[2],0.,1e-7);
+        else TOXAL_REQUIRE_NEAR(residual[0],0.,1e-7);
+        TOXAL_REQUIRE_NEAR(residual[1],0.,1e-7);
+        TOXAL_REQUIRE_NEAR(residual[2],0.,1e-7);
     }
-    NOVA_REQUIRE_NEAR(axial_reaction,-10.,1e-7);
-    NOVA_REQUIRE(solved.linear_solver.converged);
+    TOXAL_REQUIRE_NEAR(axial_reaction,-10.,1e-7);
+    TOXAL_REQUIRE(solved.linear_solver.converged);
     for (std::size_t i = 0; i < problem.mesh.nodes.size(); ++i) {
         const auto& p = problem.mesh.nodes[i];
-        NOVA_REQUIRE_NEAR(solved.displacement[i][0], 0.1*p.x, 1.0e-8);
-        NOVA_REQUIRE_NEAR(solved.displacement[i][1], 0.0, 1.0e-8);
-        NOVA_REQUIRE_NEAR(solved.displacement[i][2], 0.0, 1.0e-8);
+        TOXAL_REQUIRE_NEAR(solved.displacement[i][0], 0.1*p.x, 1.0e-8);
+        TOXAL_REQUIRE_NEAR(solved.displacement[i][1], 0.0, 1.0e-8);
+        TOXAL_REQUIRE_NEAR(solved.displacement[i][2], 0.0, 1.0e-8);
     }
     for (const auto& stress : solved.cell_stress) {
-        NOVA_REQUIRE_NEAR(stress[0], 10.0, 1.0e-6);
+        TOXAL_REQUIRE_NEAR(stress[0], 10.0, 1.0e-6);
         for (std::size_t c = 1; c < 6U; ++c) {
-            NOVA_REQUIRE_NEAR(stress[c], 0.0, 1.0e-6);
+            TOXAL_REQUIRE_NEAR(stress[c], 0.0, 1.0e-6);
         }
     }
-    NOVA_REQUIRE_NEAR(solved.strain_energy_joules, 0.5, 1.0e-7);
+    TOXAL_REQUIRE_NEAR(solved.strain_energy_joules, 0.5, 1.0e-7);
 }
 
-NOVA_TEST(elasticity_3d_orientation_independent_constitutive_recovery) {
+TOXAL_TEST(elasticity_3d_orientation_independent_constitutive_recovery) {
     LinearElasticity3DProblem problem;
     problem.mesh.nodes = {{0,0,0}, {1,0,0}, {0,1,0}, {0,0,1}};
     problem.mesh.elements = {{0,1,2,3}};
@@ -172,19 +172,19 @@ NOVA_TEST(elasticity_3d_orientation_independent_constitutive_recovery) {
     const auto forward = solve_linear_elasticity_3d(problem);
     std::swap(problem.mesh.elements[0][1], problem.mesh.elements[0][2]);
     const auto reversed = solve_linear_elasticity_3d(problem);
-    NOVA_REQUIRE(forward.linear_solver.converged);
-    NOVA_REQUIRE(reversed.linear_solver.converged);
-    NOVA_REQUIRE_NEAR(forward.strain_energy_joules,
+    TOXAL_REQUIRE(forward.linear_solver.converged);
+    TOXAL_REQUIRE(reversed.linear_solver.converged);
+    TOXAL_REQUIRE_NEAR(forward.strain_energy_joules,
                       reversed.strain_energy_joules, 1.0e-12);
     for (std::size_t i=0; i<6U; ++i) {
-        NOVA_REQUIRE_NEAR(forward.cell_strain[0][i],
+        TOXAL_REQUIRE_NEAR(forward.cell_strain[0][i],
                           reversed.cell_strain[0][i], 1.0e-12);
-        NOVA_REQUIRE_NEAR(forward.cell_stress[0][i],
+        TOXAL_REQUIRE_NEAR(forward.cell_stress[0][i],
                           reversed.cell_stress[0][i], 1.0e-9);
     }
 }
 
-NOVA_TEST(elasticity_3d_rejects_missing_materials_bad_anchors_and_faces) {
+TOXAL_TEST(elasticity_3d_rejects_missing_materials_bad_anchors_and_faces) {
     const auto box = make_box_mesh_3d(
         0.0,1.0,0.0,1.0,0.0,1.0,2U,2U,2U);
     auto problem = make_model(box, 100.0, 0.25);
@@ -192,16 +192,16 @@ NOVA_TEST(elasticity_3d_rejects_missing_materials_bad_anchors_and_faces) {
 
     auto bad = problem;
     bad.cell_materials.clear();
-    NOVA_REQUIRE(rejects([&] { return solve_linear_elasticity_3d(bad); }));
+    TOXAL_REQUIRE(rejects([&] { return solve_linear_elasticity_3d(bad); }));
     bad = problem;
     bad.cell_materials[0].poisson_ratio = 0.5;
-    NOVA_REQUIRE(rejects([&] { return solve_linear_elasticity_3d(bad); }));
+    TOXAL_REQUIRE(rejects([&] { return solve_linear_elasticity_3d(bad); }));
     bad = problem;
     bad.cell_materials[0].young_modulus = -1.0;
-    NOVA_REQUIRE(rejects([&] { return solve_linear_elasticity_3d(bad); }));
+    TOXAL_REQUIRE(rejects([&] { return solve_linear_elasticity_3d(bad); }));
     bad = problem;
     bad.prescribed_displacements.resize(2);
-    NOVA_REQUIRE(rejects([&] { return solve_linear_elasticity_3d(bad); }));
+    TOXAL_REQUIRE(rejects([&] { return solve_linear_elasticity_3d(bad); }));
     bad = problem;
     bad.prescribed_displacements = {
         {0U,{0,0,0}}, {1U,{0,0,0}}, {2U,{0,0,0}}};
@@ -214,20 +214,20 @@ NOVA_TEST(elasticity_3d_rejects_missing_materials_bad_anchors_and_faces) {
             bad.prescribed_displacements.push_back({node,{0,0,0}});
         }
     }
-    NOVA_REQUIRE(rejects([&] { return solve_linear_elasticity_3d(bad); }));
+    TOXAL_REQUIRE(rejects([&] { return solve_linear_elasticity_3d(bad); }));
     bad = problem;
     bad.face_tractions.push_back({box.boundary_faces.front(), {1,0,0}});
     bad.face_tractions.push_back({box.boundary_faces.front(), {1,0,0}});
-    NOVA_REQUIRE(rejects([&] { return solve_linear_elasticity_3d(bad); }));
+    TOXAL_REQUIRE(rejects([&] { return solve_linear_elasticity_3d(bad); }));
     bad = problem;
     bad.cell_body_force_density.assign(bad.mesh.elements.size(), {0,0,0});
     bad.cell_body_force_density[0][0] =
         std::numeric_limits<double>::quiet_NaN();
-    NOVA_REQUIRE(rejects([&] { return solve_linear_elasticity_3d(bad); }));
+    TOXAL_REQUIRE(rejects([&] { return solve_linear_elasticity_3d(bad); }));
 }
 
 
-NOVA_TEST(elasticity_3d_uniform_thermal_expansion_is_stress_free) {
+TOXAL_TEST(elasticity_3d_uniform_thermal_expansion_is_stress_free) {
     const auto box = make_box_mesh_3d(
         0.0,1.0,0.0,1.0,0.0,1.0,2U,2U,2U);
     auto problem = make_model(box, 1200.0, 0.25);
@@ -240,29 +240,29 @@ NOVA_TEST(elasticity_3d_uniform_thermal_expansion_is_stress_free) {
     };
     fix_exterior(problem, box.boundary_faces, free_dilation);
     const auto solved = solve_linear_elasticity_3d(problem);
-    NOVA_REQUIRE(solved.linear_solver.converged);
+    TOXAL_REQUIRE(solved.linear_solver.converged);
     for (std::size_t n=0; n<problem.mesh.nodes.size(); ++n) {
         const auto expected = free_dilation(problem.mesh.nodes[n]);
         for (std::size_t c=0; c<3U; ++c) {
-            NOVA_REQUIRE_NEAR(solved.displacement[n][c], expected[c], 1.0e-8);
+            TOXAL_REQUIRE_NEAR(solved.displacement[n][c], expected[c], 1.0e-8);
         }
     }
     for (std::size_t e=0; e<solved.cell_stress.size(); ++e) {
         const auto& total_strain = solved.cell_strain[e];
         for (std::size_t c=0; c<3U; ++c) {
-            NOVA_REQUIRE_NEAR(total_strain[c], 0.01, 1.0e-8);
+            TOXAL_REQUIRE_NEAR(total_strain[c], 0.01, 1.0e-8);
         }
         for (std::size_t c=3; c<6U; ++c) {
-            NOVA_REQUIRE_NEAR(total_strain[c], 0.0, 1.0e-8);
+            TOXAL_REQUIRE_NEAR(total_strain[c], 0.0, 1.0e-8);
         }
         for (const double stress : solved.cell_stress[e]) {
-            NOVA_REQUIRE_NEAR(stress, 0.0, 1.0e-5);
+            TOXAL_REQUIRE_NEAR(stress, 0.0, 1.0e-5);
         }
     }
-    NOVA_REQUIRE_NEAR(solved.strain_energy_joules, 0.0, 1.0e-8);
+    TOXAL_REQUIRE_NEAR(solved.strain_energy_joules, 0.0, 1.0e-8);
 }
 
-NOVA_TEST(elasticity_3d_fully_clamped_thermal_stress_and_stored_energy) {
+TOXAL_TEST(elasticity_3d_fully_clamped_thermal_stress_and_stored_energy) {
     const auto box = make_box_mesh_3d(
         0.0,1.0,0.0,1.0,0.0,1.0,2U,2U,2U);
     auto problem = make_model(box, 1200.0, 0.25);
@@ -276,23 +276,23 @@ NOVA_TEST(elasticity_3d_fully_clamped_thermal_stress_and_stored_energy) {
         problem.prescribed_displacements.push_back({node,{0.0,0.0,0.0}});
     }
     const auto solved = solve_linear_elasticity_3d(problem);
-    NOVA_REQUIRE(solved.linear_solver.converged);
+    TOXAL_REQUIRE(solved.linear_solver.converged);
     for (const auto& u : solved.displacement) {
         for (const double component : u) {
-            NOVA_REQUIRE_NEAR(component, 0.0, 1.0e-12);
+            TOXAL_REQUIRE_NEAR(component, 0.0, 1.0e-12);
         }
     }
     for (std::size_t e=0; e<solved.cell_stress.size(); ++e) {
         for (std::size_t c=0; c<6U; ++c) {
-            NOVA_REQUIRE_NEAR(solved.cell_strain[e][c], 0.0, 1.0e-12);
-            NOVA_REQUIRE_NEAR(solved.cell_stress[e][c],
+            TOXAL_REQUIRE_NEAR(solved.cell_strain[e][c], 0.0, 1.0e-12);
+            TOXAL_REQUIRE_NEAR(solved.cell_stress[e][c],
                               c<3U ? -24.0 : 0.0, 1.0e-8);
         }
     }
-    NOVA_REQUIRE_NEAR(solved.strain_energy_joules, 0.36, 1.0e-9);
+    TOXAL_REQUIRE_NEAR(solved.strain_energy_joules, 0.36, 1.0e-9);
 }
 
-NOVA_TEST(elasticity_3d_rejects_malformed_or_nonfinite_thermal_inputs) {
+TOXAL_TEST(elasticity_3d_rejects_malformed_or_nonfinite_thermal_inputs) {
     const auto box = make_box_mesh_3d(
         0.0,1.0,0.0,1.0,0.0,1.0,1U,1U,1U);
     auto problem = make_model(box, 1200.0, 0.25);
@@ -302,24 +302,24 @@ NOVA_TEST(elasticity_3d_rejects_malformed_or_nonfinite_thermal_inputs) {
     fix_exterior(problem, box.boundary_faces, zero);
     const auto cell_count = problem.mesh.elements.size();
     problem.cell_thermal_expansion_per_kelvin.assign(cell_count, 0.002);
-    NOVA_REQUIRE(rejects([&] { return solve_linear_elasticity_3d(problem); }));
+    TOXAL_REQUIRE(rejects([&] { return solve_linear_elasticity_3d(problem); }));
     problem.cell_temperature_change_kelvin.assign(cell_count - 1U, 5.0);
-    NOVA_REQUIRE(rejects([&] { return solve_linear_elasticity_3d(problem); }));
+    TOXAL_REQUIRE(rejects([&] { return solve_linear_elasticity_3d(problem); }));
     problem.cell_temperature_change_kelvin.assign(cell_count, 5.0);
     problem.cell_thermal_expansion_per_kelvin[0] =
         std::numeric_limits<double>::quiet_NaN();
-    NOVA_REQUIRE(rejects([&] { return solve_linear_elasticity_3d(problem); }));
+    TOXAL_REQUIRE(rejects([&] { return solve_linear_elasticity_3d(problem); }));
     problem.cell_thermal_expansion_per_kelvin[0] =
         std::numeric_limits<double>::max();
-    NOVA_REQUIRE(rejects([&] { return solve_linear_elasticity_3d(problem); }));
+    TOXAL_REQUIRE(rejects([&] { return solve_linear_elasticity_3d(problem); }));
     // Zero thermal strain must exactly preserve the source-free path.
     problem.cell_thermal_expansion_per_kelvin.assign(cell_count, 0.0);
     const auto solved = solve_linear_elasticity_3d(problem);
-    NOVA_REQUIRE(solved.linear_solver.converged);
-    NOVA_REQUIRE_NEAR(solved.strain_energy_joules, 0.0, 1.0e-12);
+    TOXAL_REQUIRE(solved.linear_solver.converged);
+    TOXAL_REQUIRE_NEAR(solved.strain_energy_joules, 0.0, 1.0e-12);
 }
 
-NOVA_TEST(elasticity_3d_clamped_reactions_use_thermal_stress_and_both_applied_loads) {
+TOXAL_TEST(elasticity_3d_clamped_reactions_use_thermal_stress_and_both_applied_loads) {
     LinearElasticity3DProblem p;
     p.mesh.nodes={{0,0,0},{1,0,0},{0,1,0},{0,0,1}};
     p.mesh.elements={{0,2,1,3}}; // inverted orientation must not change forces
@@ -330,13 +330,13 @@ NOVA_TEST(elasticity_3d_clamped_reactions_use_thermal_stress_and_both_applied_lo
     p.face_tractions={{{0,2,3},{3.,6.,9.}}};
     for (std::size_t node=0;node<4;++node) p.prescribed_displacements.push_back({node,{}});
     const auto without=solve_linear_elasticity_3d(p);
-    NOVA_REQUIRE(without.nodal_force_residual_N.empty());
+    TOXAL_REQUIRE(without.nodal_force_residual_N.empty());
     p.recover_nodal_force_residual=true;
     const auto r=solve_linear_elasticity_3d(p);
-    NOVA_REQUIRE(r.linear_solver.converged);
-    NOVA_REQUIRE(r.displacement==without.displacement);
-    NOVA_REQUIRE(r.cell_stress==without.cell_stress);
-    NOVA_REQUIRE(r.nodal_force_residual_N.size()==4);
+    TOXAL_REQUIRE(r.linear_solver.converged);
+    TOXAL_REQUIRE(r.displacement==without.displacement);
+    TOXAL_REQUIRE(r.cell_stress==without.cell_stress);
+    TOXAL_REQUIRE(r.nodal_force_residual_N.size()==4);
     // V = 1/6; actual stress = -40 I Pa. Consistent body load is
     // f/24 per node; the traction contributes t/6 to the x=0 vertices.
     constexpr std::array<ElasticVector3D,4> gradients{{
@@ -345,24 +345,24 @@ NOVA_TEST(elasticity_3d_clamped_reactions_use_thermal_stress_and_both_applied_lo
         for (std::size_t axis=0;axis<3;++axis) {
             const auto expected=-40.*gradients[node][axis]/6. -
                 static_cast<double>(axis+1)*(node==1?.5:1.);
-            NOVA_REQUIRE_NEAR(r.nodal_force_residual_N[node][axis],expected,1e-12);
+            TOXAL_REQUIRE_NEAR(r.nodal_force_residual_N[node][axis],expected,1e-12);
         }
     }
 }
 
-NOVA_TEST(elasticity_3d_does_not_report_support_reactions_from_an_incomplete_solve) {
+TOXAL_TEST(elasticity_3d_does_not_report_support_reactions_from_an_incomplete_solve) {
     const auto box=make_box_mesh_3d(0.,1.,0.,1.,0.,1.,3U,3U,3U);
     auto p=make_model(box,2000.,.25);
     for (std::size_t node=0;node<p.mesh.nodes.size();++node)
         if (p.mesh.nodes[node].x==0.) p.prescribed_displacements.push_back({node,{}});
     p.cell_body_force_density.assign(p.mesh.elements.size(),{1.,2.,3.});
     p.recover_nodal_force_residual=true;
-    const auto r=solve_linear_elasticity_3d(p,{1,1e-12,1e-14,nova::linalg::PreconditionerType::Jacobi});
-    NOVA_REQUIRE(!r.linear_solver.converged);
-    NOVA_REQUIRE(r.nodal_force_residual_N.empty());
+    const auto r=solve_linear_elasticity_3d(p,{1,1e-12,1e-14,toxal::linalg::PreconditionerType::Jacobi});
+    TOXAL_REQUIRE(!r.linear_solver.converged);
+    TOXAL_REQUIRE(r.nodal_force_residual_N.empty());
 }
 
-NOVA_TEST(elasticity_3d_minimal_cartesian_restraints_allow_stress_free_expansion) {
+TOXAL_TEST(elasticity_3d_minimal_cartesian_restraints_allow_stress_free_expansion) {
     const auto box=make_box_mesh_3d(.25,1.25,-.5,.5,2.,3.,2U,2U,2U);
     auto p=make_model(box,2000.,.3);
     p.cell_thermal_expansion_per_kelvin.assign(p.mesh.elements.size(),.001);
@@ -383,24 +383,24 @@ NOVA_TEST(elasticity_3d_minimal_cartesian_restraints_allow_stress_free_expansion
                                 {x_axis,{7.,0.,0.},{false,true,true}},
                                 {y_axis,{8.,9.,0.},{false,false,true}}};
     p.recover_nodal_force_residual=true;
-    const auto r=solve_linear_elasticity_3d(p,{5000,1e-12,1e-14,nova::linalg::PreconditionerType::IncompleteCholesky0});
-    NOVA_REQUIRE(r.linear_solver.converged);
-    NOVA_REQUIRE(r.nodal_force_residual_N.size()==p.mesh.nodes.size());
+    const auto r=solve_linear_elasticity_3d(p,{5000,1e-12,1e-14,toxal::linalg::PreconditionerType::IncompleteCholesky0});
+    TOXAL_REQUIRE(r.linear_solver.converged);
+    TOXAL_REQUIRE(r.nodal_force_residual_N.size()==p.mesh.nodes.size());
     for (std::size_t i=0;i<p.mesh.nodes.size();++i) {
         const auto q=p.mesh.nodes[i];
-        NOVA_REQUIRE_NEAR(r.displacement[i][0],.012*(q.x-.25),1e-11);
-        NOVA_REQUIRE_NEAR(r.displacement[i][1],.012*(q.y+.5),1e-11);
-        NOVA_REQUIRE_NEAR(r.displacement[i][2],.012*(q.z-2.),1e-11);
-        for (const auto value:r.nodal_force_residual_N[i]) NOVA_REQUIRE_NEAR(value,0.,1e-8);
+        TOXAL_REQUIRE_NEAR(r.displacement[i][0],.012*(q.x-.25),1e-11);
+        TOXAL_REQUIRE_NEAR(r.displacement[i][1],.012*(q.y+.5),1e-11);
+        TOXAL_REQUIRE_NEAR(r.displacement[i][2],.012*(q.z-2.),1e-11);
+        for (const auto value:r.nodal_force_residual_N[i]) TOXAL_REQUIRE_NEAR(value,0.,1e-8);
     }
     for (const auto& stress:r.cell_stress)
-        for (const auto value:stress) NOVA_REQUIRE_NEAR(value,0.,1e-8);
-    NOVA_REQUIRE_NEAR(r.strain_energy_joules,0.,1e-18);
+        for (const auto value:stress) TOXAL_REQUIRE_NEAR(value,0.,1e-8);
+    TOXAL_REQUIRE_NEAR(r.strain_energy_joules,0.,1e-18);
     p.prescribed_displacements.pop_back();
-    NOVA_REQUIRE(rejects([&]{return solve_linear_elasticity_3d(p);}));
+    TOXAL_REQUIRE(rejects([&]{return solve_linear_elasticity_3d(p);}));
 }
 
-NOVA_TEST(elasticity_3d_checks_cartesian_restraint_rank_on_every_component) {
+TOXAL_TEST(elasticity_3d_checks_cartesian_restraint_rank_on_every_component) {
     LinearElasticity3DProblem p;
     p.mesh.nodes={{0,0,0},{1,0,0},{0,1,0},{0,0,1},{2,0,0},{3,0,0},{2,1,0},{2,0,1}};
     p.mesh.elements={{0,1,2,3},{4,5,6,7}};
@@ -409,9 +409,9 @@ NOVA_TEST(elasticity_3d_checks_cartesian_restraint_rank_on_every_component) {
         {4,{}, {true,true,true}},{5,{}, {false,true,true}},{6,{}, {false,true,false}}};
     // Six active DOFs on the second component are not sufficient: the
     // two z restraints there lie on the x-axis, leaving rotation about x.
-    NOVA_REQUIRE(rejects([&]{return solve_linear_elasticity_3d(p);}));
+    TOXAL_REQUIRE(rejects([&]{return solve_linear_elasticity_3d(p);}));
     p.prescribed_displacements.back().active={false,false,true};
-    NOVA_REQUIRE(solve_linear_elasticity_3d(p).linear_solver.converged);
+    TOXAL_REQUIRE(solve_linear_elasticity_3d(p).linear_solver.converged);
     p.prescribed_displacements.back().active={false,false,false};
-    NOVA_REQUIRE(rejects([&]{return solve_linear_elasticity_3d(p);}));
+    TOXAL_REQUIRE(rejects([&]{return solve_linear_elasticity_3d(p);}));
 }

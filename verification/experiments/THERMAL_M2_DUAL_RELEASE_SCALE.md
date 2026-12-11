@@ -11,7 +11,7 @@ On Linux with a Release build and tests enabled:
 
 ```sh
 bash verification/experiments/run_adaptive_cache_scale.sh \
-  ./build/nova_adaptive_space_time_tensor 8 fresh-results both
+  ./build/toxal_adaptive_space_time_tensor 8 fresh-results both
 ```
 
 Use an available CPU and a fresh output directory. One process at a

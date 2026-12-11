@@ -1,8 +1,8 @@
 #pragma once
 
-#include "nova/linalg/conjugate_gradient.hpp"
+#include "toxal/linalg/conjugate_gradient.hpp"
 
-namespace nova::linalg::detail {
+namespace toxal::linalg::detail {
 
 // For internal callers supplying an SPD, fixed linear inverse action. Context
 // and every referenced resource must outlive the solve.
@@ -20,4 +20,4 @@ struct CgInverseAction {
     const CsrMatrix&, std::span<const double>, const SolverOptions&,
     std::span<const double> initial_guess, ConjugateGradientTimings&);
 
-} // namespace nova::linalg::detail
+} // namespace toxal::linalg::detail

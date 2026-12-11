@@ -1,4 +1,4 @@
-#include "nova/fem/mesh3d.hpp"
+#include "toxal/fem/mesh3d.hpp"
 #include "linux_process_peak.hpp"
 
 #include <chrono>
@@ -19,7 +19,7 @@ int main(int argc,char** argv) {
             throw std::invalid_argument("Usage: verify BOUNDARY_TRACE [--duplicate]");
         }
         const auto begin=Clock::now();
-        auto box=nova::fem::make_box_mesh_3d(0,1,0,.5,0,.25,128,128,48);
+        auto box=toxal::fem::make_box_mesh_3d(0,1,0,.5,0,.25,128,128,48);
         if (duplicate) {
             auto repeated=box.mesh.elements.front();
             std::swap(repeated[0],repeated[1]);

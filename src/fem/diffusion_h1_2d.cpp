@@ -1,10 +1,10 @@
-#include "nova/fem/diffusion_2d.hpp"
+#include "toxal/fem/diffusion_2d.hpp"
 
-#include "nova/fem/h1_space_2d.hpp"
-#include "nova/fem/triangle_p1.hpp"
+#include "toxal/fem/h1_space_2d.hpp"
+#include "toxal/fem/triangle_p1.hpp"
 #include "diffusion_nullspace.hpp"
 #include "constrained_diffusion.hpp"
-#include "nova/linalg/csr_matrix.hpp"
+#include "toxal/linalg/csr_matrix.hpp"
 
 #include <algorithm>
 #include <array>
@@ -18,7 +18,7 @@
 #include <utility>
 #include <vector>
 
-namespace nova::fem {
+namespace toxal::fem {
 namespace {
 
 using Edge = std::pair<std::size_t, std::size_t>;
@@ -333,4 +333,4 @@ ScalarDiffusion2DResult solve_scalar_diffusion_h1_2d(
     return {nullspace.physical_values(solver.solution), std::move(solver)};
 }
 
-} // namespace nova::fem
+} // namespace toxal::fem

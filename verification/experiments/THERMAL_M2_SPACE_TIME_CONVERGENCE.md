@@ -40,10 +40,10 @@ measurements, not speedup evidence. The CSV retains numerical measurements.
 Run small-grid convergence and an optional larger measurement:
 
 ```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DNOVA_BUILD_TESTS=ON
-cmake --build build --target nova_adaptive_space_time_convergence
-ctest --test-dir build -R '^nova_adaptive_space_time_convergence$' --output-on-failure
-(ulimit -v 1048576; taskset -c 8 ./build/nova_adaptive_space_time_convergence 32)
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DTOXAL_BUILD_TESTS=ON
+cmake --build build --target toxal_adaptive_space_time_convergence
+ctest --test-dir build -R '^toxal_adaptive_space_time_convergence$' --output-on-failure
+(ulimit -v 1048576; taskset -c 8 ./build/toxal_adaptive_space_time_convergence 32)
 ```
 
 Select an available CPU instead of 8 if needed. Solver-only elapsed time

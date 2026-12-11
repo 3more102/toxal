@@ -1,11 +1,11 @@
-#include "nova/fem/adaptive_nonlinear_heat_3d.hpp"
+#include "toxal/fem/adaptive_nonlinear_heat_3d.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
 #include <utility>
 
-namespace nova::fem {
+namespace toxal::fem {
 std::optional<NonlinearHeatControllerAdvance3D> advance_adaptive_nonlinear_heat_3d(
     const TransientHeat3DProblem& problem, const NonlinearHeatMaterial3D& material,
     const NonlinearHeatControllerOptions3D& options, NonlinearHeatControllerState3D& state
@@ -61,4 +61,4 @@ std::optional<NonlinearHeatControllerAdvance3D> advance_adaptive_nonlinear_heat_
     }
     throw std::runtime_error("Adaptive nonlinear heat attempt budget exhausted.");
 }
-} // namespace nova::fem
+} // namespace toxal::fem

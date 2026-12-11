@@ -1,4 +1,4 @@
-#include "nova/fem/interior_flux_jumps_3d.hpp"
+#include "toxal/fem/interior_flux_jumps_3d.hpp"
 
 #include <algorithm>
 #include <array>
@@ -8,7 +8,7 @@
 #include <stdexcept>
 #include <vector>
 
-namespace nova::fem {
+namespace toxal::fem {
 namespace {
 
 struct FaceOwners {
@@ -157,4 +157,4 @@ InteriorFluxJumpReport3D evaluate_interior_flux_jumps_3d(
     return result;
 }
 
-} // namespace nova::fem
+} // namespace toxal::fem

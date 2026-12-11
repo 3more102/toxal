@@ -1,12 +1,12 @@
 #pragma once
 
-#include "nova/linalg/conjugate_gradient.hpp"
+#include "toxal/linalg/conjugate_gradient.hpp"
 #include "compact_ic0_factor.hpp"
 
 #include <memory>
 #include <optional>
 
-namespace nova::linalg::detail {
+namespace toxal::linalg::detail {
 
 // Internal cache for callers that seal a canonical CSR and share its
 // lifetime. The public CachedConjugateGradient remains safe for borrowed
@@ -36,4 +36,4 @@ private:
     std::size_t factor_builds_{};
 };
 
-} // namespace nova::linalg::detail
+} // namespace toxal::linalg::detail

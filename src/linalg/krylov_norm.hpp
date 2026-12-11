@@ -3,7 +3,7 @@
 #include <cmath>
 #include <span>
 
-namespace nova::linalg::detail {
+namespace toxal::linalg::detail {
 
 [[nodiscard]] inline double euclidean_norm(std::span<const double> vector) {
     double squared = 0.0;
@@ -26,4 +26,4 @@ namespace nova::linalg::detail {
     return scale * std::sqrt(sum);
 }
 
-} // namespace nova::linalg::detail
+} // namespace toxal::linalg::detail

@@ -1,5 +1,5 @@
-#include "nova/physics/maxwell_cavity_sparse_3d.hpp"
-#include "nova/linalg/conjugate_gradient.hpp"
+#include "toxal/physics/maxwell_cavity_sparse_3d.hpp"
+#include "toxal/linalg/conjugate_gradient.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -13,7 +13,7 @@
 #include <utility>
 #include <vector>
 
-namespace nova::physics {
+namespace toxal::physics {
 namespace {
 
 using Edge = fem::Edge3D;
@@ -613,4 +613,4 @@ MaxwellCavitySparseResult3D solve_maxwell_cavity_shift_invert_3d(
     return result;
 }
 
-} // namespace nova::physics
+} // namespace toxal::physics

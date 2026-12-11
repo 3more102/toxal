@@ -8,9 +8,9 @@ is `P_i = I S A_i` (W). The 3D transfer assigns a constant source
 integral recovers `P_i` without averaging across optical interfaces.
 
 ```cpp
-const auto optical = nova::optics::solve_helmholtz_1d(
+const auto optical = toxal::optics::solve_helmholtz_1d(
     wavelength_m, incident_index, exit_index, z_planes_m, epsilon);
-const auto load = nova::physics::project_planar_absorption_heat_3d(
+const auto load = toxal::physics::project_planar_absorption_heat_3d(
     thermal.mesh, z_planes_m, optical.cell_absorptance,
     incident_flux_W_m2, aperture_area_m2);
 thermal.cell_source = load.cell_density_W_m3;
@@ -65,7 +65,7 @@ case above exercises the live Helmholtz solve.
 ## Opt-in transfer between nonmatching axial grids
 
 If the optical planes cut thermal elements, explicitly choose
-`nova::physics::project_nonmatching_planar_absorption_heat_3d` with the
+`toxal::physics::project_nonmatching_planar_absorption_heat_3d` with the
 same arguments. The original aligned entry point keeps rejecting
 crossings and retains its per-slab constant-source semantics.
 

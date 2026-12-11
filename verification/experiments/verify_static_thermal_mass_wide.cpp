@@ -1,4 +1,4 @@
-#include "nova/fem/transient_heat_3d.hpp"
+#include "toxal/fem/transient_heat_3d.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -8,7 +8,7 @@
 #include <string_view>
 
 int main(int argc,char** argv) {
-    using namespace nova::fem;
+    using namespace toxal::fem;
     const auto require=[](bool ok,const char* msg) {
         if (!ok) throw std::runtime_error(msg);
     };
@@ -46,7 +46,7 @@ int main(int argc,char** argv) {
         TransientHeat3DOptions o;
         o.start_time=start; o.time_step=dt; o.steps=2;
         o.scheme=TransientHeat3DScheme::CrankNicolson;
-        o.solver_options={4000,tight ? 1e-14 : 1e-12,tight ? 1e-15 : 1e-13,nova::linalg::PreconditionerType::IncompleteCholesky0};
+        o.solver_options={4000,tight ? 1e-14 : 1e-12,tight ? 1e-15 : 1e-13,toxal::linalg::PreconditionerType::IncompleteCholesky0};
         double field_error=0, heat_error=0, reaction_error=0, balance=0;
         o.on_step=[&](std::size_t,double time,const auto& u) {
             for (std::size_t i=0;i<u.size();++i) {

@@ -1,4 +1,4 @@
-#include "nova/fvm/transient_heat_2d.hpp"
+#include "toxal/fvm/transient_heat_2d.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -10,7 +10,7 @@
 #include <string>
 
 int main(int argc,char** argv) {
-    using namespace nova::fvm;
+    using namespace toxal::fvm;
     if (argc<2 || argc>3) throw std::invalid_argument("Usage: verify_fvm_transient_scale N [mg]");
     const bool mg=argc==3 && std::string(argv[2])=="mg";
     if (argc==3 && !mg) throw std::invalid_argument("Unknown preconditioner.");
@@ -29,8 +29,8 @@ int main(int argc,char** argv) {
         p.initial_temperature_K[i]=300+std::cos(pi*(static_cast<double>(i%n)+0.5)*h);
     p.dt_s=0.01; p.steps=8; p.scheme=HeatTimeScheme::CrankNicolson;
     p.energy_limit_J=1e-10;
-    const nova::linalg::SolverOptions opt{4000,2e-12,1e-17,
-        mg ? nova::linalg::PreconditionerType::None : nova::linalg::PreconditionerType::IncompleteCholesky0};
+    const toxal::linalg::SolverOptions opt{4000,2e-12,1e-17,
+        mg ? toxal::linalg::PreconditionerType::None : toxal::linalg::PreconditionerType::IncompleteCholesky0};
     const auto start=std::chrono::steady_clock::now();
     const auto r=solve_transient_heat_2d(p,opt);
     const auto elapsed=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();

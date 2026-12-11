@@ -12,7 +12,7 @@ The experimental P1 interface solves the electrostatic Poisson problem
 
 SI units are used: potential V [volt], permittivity epsilon [F/m], free charge density rho [C/m^3], electric field E [V/m], and electric displacement D [C/m^2].
 
-The weak form reuses NOVA's validated scalar/tensor P1 tetrahedral diffusion assembly. Fixed node or exterior-face potentials are Dirichlet data. Prescribed exterior displacement is D dot n, with the same outward-flux sign convention as the diffusion solver. Unassigned exterior faces have zero normal displacement. Spatial charge and optional per-cell charge are additive; an omitted spatial charge callback means zero.
+The weak form reuses TOXAL's validated scalar/tensor P1 tetrahedral diffusion assembly. Fixed node or exterior-face potentials are Dirichlet data. Prescribed exterior displacement is D dot n, with the same outward-flux sign convention as the diffusion solver. Unassigned exterior faces have zero normal displacement. Spatial charge and optional per-cell charge are additive; an omitted spatial charge callback means zero.
 
 ## Returned quantities
 
@@ -25,12 +25,12 @@ The energy is evaluated in long double and checked for non-finite or materially 
 
 ## Fixed-electrode charge diagnostic (experimental)
 
-Use `nova/physics/electrode_charge_3d.hpp` after a converged solution to
+Use `toxal/physics/electrode_charge_3d.hpp` after a converged solution to
 integrate the adjacent P1 tetrahedral electric displacement over selected
 fixed-potential exterior triangles:
 
 ```cpp
-auto charges = nova::physics::evaluate_electrode_charges_3d(
+auto charges = toxal::physics::evaluate_electrode_charges_3d(
     problem, solved, electrode_faces, electrode_ids
 );
 ```
@@ -169,7 +169,7 @@ but a true nonlinear or charge-loaded conductor solve is not implemented.
 
 After extracting a capacitance matrix, the *terminal-only* inverse
 `solve_floating_electrode_potentials_3d` in
-`nova/physics/floating_electrodes_3d.hpp` solves
+`toxal/physics/floating_electrodes_3d.hpp` solves
 
 ```text
 C_FF * V_F = Q_F - C_FK * V_K
@@ -202,7 +202,7 @@ spatial field quantities are required.
 ## Terminal-charge-to-field reconstruction (experimental)
 
 The public `reconstruct_floating_electrostatic_field_3d` helper in
-`nova/physics/floating_electrodes_3d.hpp` now completes a **source-free,
+`toxal/physics/floating_electrodes_3d.hpp` now completes a **source-free,
 linear** terminal-to-field workflow:
 
 1. Extract the unsymmetrized Maxwell capacitance matrix from electrode faces.
@@ -240,7 +240,7 @@ materials, and arbitrary impressed-flux loads are not supported here.
 
 `solve_floating_conductor_schur_3d` is a **discrete P1 Schur-complement
 floating-conductor solver**, available through
-`nova/physics/floating_conductor_schur_3d.hpp`.
+`toxal/physics/floating_conductor_schur_3d.hpp`.
 
 Consider the linear 3D source-free FEM stiffness matrix, split into unconstrained
 interior degrees of freedom `i` and equipotential terminal degrees of freedom
@@ -251,7 +251,7 @@ C = K_ee - K_ei * inverse(K_ii) * K_ie
 C_FF * V_F = Q_F - C_FK * V_K
 ```
 
-NOVA obtains `C` **implicitly** through unit-terminal-voltage P1 FEM solves
+TOXAL obtains `C` **implicitly** through unit-terminal-voltage P1 FEM solves
 and *discrete weak-form electrode reactions*, instead of constructing a dense
 global nodal Schur matrix. After solving the small terminal system, a final
 Dirichlet P1 solve reconstructs `V`, `E`, `D`, and stored energy.

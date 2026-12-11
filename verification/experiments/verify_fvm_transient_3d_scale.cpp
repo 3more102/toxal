@@ -1,4 +1,4 @@
-#include "nova/fvm/transient_heat_3d.hpp"
+#include "toxal/fvm/transient_heat_3d.hpp"
 
 #include <algorithm>
 #include <bit>
@@ -12,7 +12,7 @@
 #include <string>
 
 int main(int argc,char** argv) {
-    using namespace nova::fvm;
+    using namespace toxal::fvm;
     const bool fingerprint_requested=argc==3 && std::string(argv[2])=="--fingerprint";
     if (argc!=2 && !fingerprint_requested)
         throw std::invalid_argument("Usage: verify_fvm_transient_3d_scale N [--fingerprint]");
@@ -36,7 +36,7 @@ int main(int argc,char** argv) {
     for (std::size_t i=0;i<n;++i) cosine[i]=std::cos(pi*(static_cast<double>(i)+.5)*h);
     for (std::size_t i=0;i<dofs;++i)
         p.initial_temperature_K[i]=300+cosine[i%n]*cosine[(i/n)%n]*cosine[i/(n*n)];
-    const nova::linalg::SolverOptions control{5000,2e-12,1e-17,nova::linalg::PreconditionerType::None};
+    const toxal::linalg::SolverOptions control{5000,2e-12,1e-17,toxal::linalg::PreconditionerType::None};
     const auto begin=std::chrono::steady_clock::now();
     const auto r=solve_transient_heat_3d(p,control);
     const auto elapsed=std::chrono::duration<double>(std::chrono::steady_clock::now()-begin).count();

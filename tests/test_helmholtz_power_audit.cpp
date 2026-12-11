@@ -1,9 +1,9 @@
-#include "nova/physics/optical_helmholtz_power_audit.hpp"
+#include "toxal/physics/optical_helmholtz_power_audit.hpp"
 #include <array>
 #include <iostream>
 #include <stdexcept>
 
-using namespace nova::optics;
+using namespace toxal::optics;
 namespace {
 void require(bool condition, const char* message) {
     if (!condition) throw std::runtime_error(message);
@@ -54,7 +54,7 @@ int main() {
                                              1.0, unit_nodes, zero_eps, extreme);
         } catch (const std::overflow_error&) { rejected = true; }
         require(rejected, "reject unrepresentable jump between finite endpoint fluxes");
-        std::cout<<"NOVA local Helmholtz power audit tests passed\n";
+        std::cout<<"TOXAL local Helmholtz power audit tests passed\n";
         return 0;
     } catch(const std::exception& e) {
         std::cerr<<e.what()<<'\n';

@@ -32,12 +32,12 @@ stationary mixed-boundary controls for the first solver checks.
 
 ## Automated checks
 
-Build the native checks with `-DNOVA_BUILD_TESTS=ON`, then run:
+Build the native checks with `-DTOXAL_BUILD_TESTS=ON`, then run:
 
     ctest --test-dir build -L thermal_m2 --output-on-failure
 
-The native `nova_thermal_m2_enthalpy` group requires no Python. The separate
-`nova_thermal_m2_analytical_oracle` group is registered when a Python 3
+The native `toxal_thermal_m2_enthalpy` group requires no Python. The separate
+`toxal_thermal_m2_analytical_oracle` group is registered when a Python 3
 interpreter is found; it uses only the standard library and never calls the
 solver. If Python is absent, the command does not validate the independent
 oracle. The two groups' deliberate negative controls are part of the checks,
@@ -58,7 +58,7 @@ After configuring the Linux Release library:
 
     c++ -std=c++20 -O3 -Wall -Wextra -Wpedantic -Iinclude \
         verification/experiments/verify_thermal_m2_enthalpy.cpp \
-        build/libnova_core.a -o build/m2-enthalpy
+        build/libtoxal_core.a -o build/m2-enthalpy
     build/m2-enthalpy
 
 The insulated unit cube has initial temperature 300 K and volumetric source
@@ -208,7 +208,7 @@ The retained cell-average control still uses the experiment controller.
 
 ## Nonquadratic enthalpy: independent bound on the nodal secant
 
-`nova_thermal_exponential_storage` exercises the production nonlinear
+`toxal_thermal_exponential_storage` exercises the production nonlinear
 Backward Euler API for two 0.25 s steps with
 \(H(T)=30[\exp(0.08(T-300))-1]\) J/m³. The secant callback uses the stable
 `expm1(z)/z` ratio and the derivative at identical endpoints.
@@ -243,7 +243,7 @@ the expected approximation of a P1-interpolated nonlinear secant: it is
 phase change, discontinuous laws, or stronger material contrast.
 
 Reproduce with the repository's normal CMake build with tests enabled,
-then run `ctest --test-dir build -R nova_thermal_exponential_storage -V`.
+then run `ctest --test-dir build -R toxal_thermal_exponential_storage -V`.
 
 A separate concave exponential control uses (H(T)=-30\operatorname{expm1}[-0.08(T-300)])
 with positive but decreasing capacity. Both signs use the same
@@ -297,7 +297,7 @@ temperatures. No claim is made that an incorrect user-supplied material
 law can be detected without further independent evidence. The tests use
 both signs of exponential curvature and compare against the independent
 6×6×6 exponential enthalpy quadrature. Run the default and audit witnesses
-with `ctest --test-dir build -R nova_thermal_exponential_storage -V`.
+with `ctest --test-dir build -R toxal_thermal_exponential_storage -V`.
 
 For the two exponential laws the optional audit agreed with the
 independent integral within 2.94e-14 J across 48–24,576 tetrahedra. A
@@ -346,9 +346,9 @@ The matched verification uses the same increasing/decreasing
 exponential laws, tetrahedral meshes and controls for both assembly
 modes, and evaluates storage with the existing separate six-point
 tensor quadrature (six Gauss points per Duffy coordinate). Run
-`nova_thermal_exponential_storage --legacy-grid` and
-`nova_thermal_exponential_storage --integrated`, or run
-`ctest --test-dir build -R nova_thermal_exponential_storage -V`.
+`toxal_thermal_exponential_storage --legacy-grid` and
+`toxal_thermal_exponential_storage --integrated`, or run
+`ctest --test-dir build -R toxal_thermal_exponential_storage -V`.
 
 ### Matched assembly results
 
@@ -398,7 +398,7 @@ dropped, so it does not affect production rounding or throughput.
 
 ## Tabulated capacity crossing interpolation knots
 
-The separately compiled `nova_thermal_tabulated_storage` witness
+The separately compiled `toxal_thermal_tabulated_storage` witness
 loads the production material-table reader with positive heat capacity
 2 J/(m³ K) below 302 K, a linear ramp to 5 by 304 K, and a constant 5
 above it. The exact field on the unit cube is (301.2+3.1x+4t) K.
@@ -431,8 +431,8 @@ reported storage differs from the exact simplex integral by
 exact-conservation claim for a general table or phase transition.
 No production solver settings or default paths changed.
 
-Reproduce with `ctest --test-dir build -R nova_thermal_tabulated_storage -V`
-and `build/nova_thermal_tabulated_storage 16`.
+Reproduce with `ctest --test-dir build -R toxal_thermal_tabulated_storage -V`
+and `build/toxal_thermal_tabulated_storage 16`.
 
 The complete two-method witness (two time steps each) at 24,576
 tetrahedra took 10.46 s median across two runs on one pinned Linux
@@ -499,7 +499,7 @@ Without profiling no clocks are sampled by this API or its inner solver.
 To profile the same tabulated material witness:
 
 ```sh
-./build/nova_thermal_tabulated_storage 16 --profile > witness.csv 2> stages.csv
+./build/toxal_thermal_tabulated_storage 16 --profile > witness.csv 2> stages.csv
 ```
 
 Scientific results still go to stdout. Profiling writes two stderr rows per
@@ -589,7 +589,7 @@ latency estimate above.
 
 ### Maximum-table interval witness and performance boundary
 
-`nova_thermal_tabulated_intervals [rows [--benchmark]]` uses the public reader
+`toxal_thermal_tabulated_intervals [rows [--benchmark]]` uses the public reader
 on nonuniform 17-, 257- or 4,096-row generated tables (4,096 is the reader
 limit). For each table an independent oracle clips every affine segment
 to the query interval and integrates its overlap directly. Each of the
@@ -627,7 +627,7 @@ endurance were not tested by this witness.
 
 ### Rotation-equivariant tabulated-capacity FEM witness
 
-`nova_thermal_tabulated_storage N --oriented` solves the two-step,
+`toxal_thermal_tabulated_storage N --oriented` solves the two-step,
 piecewise-tabulated capacity case with a constant orthotropic conductivity
 tensor in its principal frame, then rotates the mesh and tensor together
 by a 3–4–5 rotation. The expected affine temperature uses the original
@@ -663,7 +663,7 @@ These are short verification runs, not an endurance or speedup claim.
 
 ### Mixed, time-dependent boundaries on the oriented case
 
-`nova_thermal_tabulated_storage N --mixed-oriented` keeps the tabulated
+`toxal_thermal_tabulated_storage N --mixed-oriented` keeps the tabulated
 capacity law and rigid rotation, with three distinct boundary treatments:
 fixed outward Neumann flux on the left, time-varying Robin coefficient
 and ambient temperature on the right, and a prescribed, time-varying
@@ -705,7 +705,7 @@ matches its prior scientific SHA-256.
 
 ### Temperature-dependent anisotropic tensor with mixed boundaries
 
-Run `nova_thermal_tabulated_storage N --varying-tensor` on the Linux Release
+Run `toxal_thermal_tabulated_storage N --varying-tensor` on the Linux Release
 build. This fixture exercises two consecutive backward-Euler steps of 0.25 s.
 It retains the independently integrated, piecewise-linear heat-capacity law
 from the previous fixture, but `K` now changes with temperature. In local
@@ -756,7 +756,7 @@ LeakSanitizer disabled).
 
 ### Curved-field gradient convergence with a temperature-dependent tensor
 
-`nova_thermal_tabulated_storage N --curved-tensor` uses the preceding
+`toxal_thermal_tabulated_storage N --curved-tensor` uses the preceding
 two-step mixed-boundary test, but replaces its affine temperature by
 `T = 301.2 + 3.1 x + 0.8 x² + 4 t`, with `x` in material coordinates. The
 different shape exercises gradient error that the affine witness cannot.
@@ -781,7 +781,7 @@ To reproduce the refinement evidence on a Release build:
 
 ```sh
 for n in 2 4 8 16; do
-  ./build/nova_thermal_tabulated_storage "$n" --curved-tensor
+  ./build/toxal_thermal_tabulated_storage "$n" --curved-tensor
 done
 ```
 
@@ -822,7 +822,7 @@ later iterations. It did not change quadrature, the material callback
 count, accumulation, convergence, or the physical audit. The comparison
 linked the same Release core and witness; only the nonlinear step object
 was substituted in the trial executable. Each paired run used the same
-`nova_thermal_tabulated_storage N --profile` balances and scientific gates.
+`toxal_thermal_tabulated_storage N --profile` balances and scientific gates.
 Order alternated by pair. The timing sums cover all six physical steps
 in the three witness variants, not just the initial Picard pass.
 
@@ -871,7 +871,7 @@ not unique elements. `preparation_sampled_capacity_seconds` measures the
 whole interior-capacity preparation stage, including the certificate
 and analytical fallback decision, rather than only the surviving Gauss calls.
 
-Run `nova_thermal_tabulated_storage N --compare-capacity` to compare the
+Run `toxal_thermal_tabulated_storage N --compare-capacity` to compare the
 fields, wall reaction, independent storage audit and gradient on the same
 curved mixed-boundary case. Run `--sampled-capacity` and `--hybrid-capacity`
 separately at the same N for process timings and memory.
@@ -932,7 +932,7 @@ the manufactured field was 7.669e-4 K, its RMS gradient error was
 0.01923 K/m and its independent whole-domain physical balance error was
 2.128e-9 J. These are separate error quantities.
 
-`nova_thermal_tabulated_storage 24 --compare-capacity` repeats the
+`toxal_thermal_tabulated_storage 24 --compare-capacity` repeats the
 scientific comparison; use `--sampled-capacity` and `--hybrid-capacity`
 separately to collect timings. [Four matched runs](thermal-m2-hybrid-capacity-scale/)
 alternate the order; they pin one Linux logical CPU and cap virtual memory

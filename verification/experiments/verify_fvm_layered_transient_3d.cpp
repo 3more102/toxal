@@ -1,4 +1,4 @@
-#include "nova/fvm/transient_heat_3d.hpp"
+#include "toxal/fvm/transient_heat_3d.hpp"
 
 #include <algorithm>
 #include <array>
@@ -14,7 +14,7 @@
 #include <string_view>
 
 namespace {
-using namespace nova::fvm;
+using namespace toxal::fvm;
 constexpr double split=.375,q=.22, by=1.2,bz=-.8, rate=.75;
 constexpr std::array<double,3> low{.05,.08,.12},high{.17,.19,.03};
 constexpr std::array lengths{1.,.75,1.25};
@@ -103,9 +103,9 @@ void verify(std::size_t n,std::string_view mode,std::size_t slots) {
     auto p=fixture(n,mode);
     p.reuse_step_operators=slots!=0;
     if (slots!=0) p.step_operator_cache_slots=slots;
-    const nova::linalg::SolverOptions options{
+    const toxal::linalg::SolverOptions options{
         mode=="capped"?std::size_t{1}:std::size_t{2000},1e-13,1e-16,
-        nova::linalg::PreconditionerType::IncompleteCholesky0};
+        toxal::linalg::PreconditionerType::IncompleteCholesky0};
     const auto begin=std::chrono::steady_clock::now();
     const auto r=solve_adaptive_transient_heat_3d(p,options);
     const auto seconds=std::chrono::duration<double>(std::chrono::steady_clock::now()-begin).count();
@@ -178,7 +178,7 @@ void verify(std::size_t n,std::string_view mode,std::size_t slots) {
 int main(int argc,char** argv) {
     try {
         require(argc==3 || argc==4,
-                "Usage: nova_fvm_layered_transient_3d N cn|be|wrong-wall|capped [cache slots 0..5]");
+                "Usage: toxal_fvm_layered_transient_3d N cn|be|wrong-wall|capped [cache slots 0..5]");
         const std::string_view width=argv[1],mode=argv[2];
         std::size_t n{};
         const auto parsed=std::from_chars(width.data(),width.data()+width.size(),n);

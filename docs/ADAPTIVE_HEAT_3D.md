@@ -1,7 +1,7 @@
 # Adaptive transient 3D heat (experimental)
 
-`nova/fem/adaptive_heat_3d.hpp` adds **fixed-mesh temporal adaptivity** to
-NOVA's consistent-mass P1 tetrahedral transient solver. Conductivity and
+`toxal/fem/adaptive_heat_3d.hpp` adds **fixed-mesh temporal adaptivity** to
+TOXAL's consistent-mass P1 tetrahedral transient solver. Conductivity and
 volumetric capacity may be static or prescribed time-dependent scalar/tensor
 fields. Time-dependent volumetric sources, Dirichlet nodal/face values,
 Neumann face fluxes and Robin transfer/ambient data are sampled consistently
@@ -10,10 +10,10 @@ by both full-step and half-step trials.
 ## API
 
 ```cpp
-#include "nova/fem/adaptive_heat_3d.hpp"
+#include "toxal/fem/adaptive_heat_3d.hpp"
 
-nova::fem::AdaptiveHeat3DOptions options;
-options.scheme = nova::fem::TransientHeat3DScheme::CrankNicolson;
+toxal::fem::AdaptiveHeat3DOptions options;
+options.scheme = toxal::fem::TransientHeat3DScheme::CrankNicolson;
 options.start_time = 0.0;
 options.end_time = 1.0;
 options.initial_step = 0.1;
@@ -26,7 +26,7 @@ options.on_step = [](std::size_t index, double time,
                      const std::vector<double>& temperature) {
     // Persist or visualize this field while the callback is active.
 };
-const auto result = nova::fem::solve_adaptive_heat_3d(problem, options);
+const auto result = toxal::fem::solve_adaptive_heat_3d(problem, options);
 ```
 
 `TransientHeat3DProblem::time_dependent_source(x,y,z,t)` adds to the existing
@@ -118,7 +118,7 @@ The cache retains only the most recent time step in each slot, not a map of all
 previous step sizes. A later return to an older `dt` after an intervening change
 therefore rebuilds that slot's operators and, when required, its IC(0) factor.
 This is a performance optimization, not a change to the temporal error
-estimator or acceptance rule. NOVA remains experimental and is not
+estimator or acceptance rule. TOXAL remains experimental and is not
 engineering-design certification.
 
 
@@ -143,17 +143,17 @@ An optional one-cycle wrapper links the marking and refinement stages
 without changing the PDE solver:
 
 ```cpp
-#include "nova/fem/mesh_refinement_3d.hpp"
+#include "toxal/fem/mesh_refinement_3d.hpp"
 
 // indicators: one finite nonnegative estimate for every coarse tetrahedron.
 // For example, use element_errors from a compatible 3D residual estimator.
-const auto cycle = nova::fem::refine_tetrahedra_by_indicators_3d(
+const auto cycle = toxal::fem::refine_tetrahedra_by_indicators_3d(
     coarse_mesh, indicators, 0.6, exterior_boundary_faces);
 const auto next_temperature =
-    nova::fem::prolongate_p1_refined_3d(
+    toxal::fem::prolongate_p1_refined_3d(
         cycle.refinement, coarse_temperature);
 const auto next_conductivity =
-    nova::fem::prolongate_cellwise_constant_refined_3d(
+    toxal::fem::prolongate_cellwise_constant_refined_3d(
         cycle.refinement, coarse_conductivity);
 // cycle.marked_elements records the selected coarse tetrahedra.
 // Validate the refined mesh and rebuild your physics before resolving.

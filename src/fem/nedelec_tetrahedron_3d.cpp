@@ -1,11 +1,11 @@
-#include "nova/fem/nedelec_tetrahedron_3d.hpp"
-#include "nova/fem/tetrahedron_h1.hpp"
+#include "toxal/fem/nedelec_tetrahedron_3d.hpp"
+#include "toxal/fem/tetrahedron_h1.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
-namespace nova::fem {
+namespace toxal::fem {
 namespace {
 double dot(const EdgeVector3D& a, const EdgeVector3D& b) {
     return a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
@@ -78,4 +78,4 @@ NedelecElementMatrices3D nedelec_element_matrices_3d(
     return out;
 }
 
-} // namespace nova::fem
+} // namespace toxal::fem

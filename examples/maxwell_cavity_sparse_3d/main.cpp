@@ -1,12 +1,12 @@
-#include "nova/physics/maxwell_cavity_sparse_3d.hpp"
+#include "toxal/physics/maxwell_cavity_sparse_3d.hpp"
 
 #include <iomanip>
 #include <iostream>
 #include <vector>
 
 int main() {
-    using namespace nova::physics;
-    const auto mesh = nova::fem::make_box_mesh_3d(
+    using namespace toxal::physics;
+    const auto mesh = toxal::fem::make_box_mesh_3d(
         0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 3, 3, 3).mesh;
     const std::vector<MaxwellCellMaterial3D> materials(mesh.elements.size());
     const auto matrices = assemble_maxwell_cavity_3d(mesh, materials);
@@ -18,7 +18,7 @@ int main() {
         mesh, matrices, options);
 
     std::cout << std::setprecision(12)
-              << "NOVA sparse PEC cavity shift-invert\n"
+              << "TOXAL sparse PEC cavity shift-invert\n"
               << "Tetrahedra: " << mesh.elements.size() << '\n'
               << "Free edge DOFs: " << matrices.free_edges.size() << '\n'
               << "Exact gradient nullity: " << result.gradient_nullspace_dimension << '\n'

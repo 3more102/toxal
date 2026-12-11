@@ -14,11 +14,11 @@ Compile in Release and run each case in a fresh process. Example for Linux
 with a 1 GiB virtual address-space limit and an available CPU numbered 8:
 
 ```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DNOVA_BUILD_TESTS=ON
-cmake --build build --target nova_adaptive_space_time_tensor
-ctest --test-dir build -R 'nova_transient_space_time_tensor_(phase_profile|cg_)' --output-on-failure
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DTOXAL_BUILD_TESTS=ON
+cmake --build build --target toxal_adaptive_space_time_tensor
+ctest --test-dir build -R 'toxal_transient_space_time_tensor_(phase_profile|cg_)' --output-on-failure
 for pc in none jacobi ic0; do
-  (ulimit -v 1048576; taskset -c 8 ./build/nova_adaptive_space_time_tensor 48 full fixed-profile "$pc")
+  (ulimit -v 1048576; taskset -c 8 ./build/toxal_adaptive_space_time_tensor 48 full fixed-profile "$pc")
 done
 ```
 

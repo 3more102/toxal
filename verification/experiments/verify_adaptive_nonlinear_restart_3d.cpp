@@ -1,5 +1,5 @@
-#include "nova/fem/adaptive_nonlinear_heat_3d.hpp"
-#include "nova/io/adaptive_nonlinear_heat_checkpoint_3d.hpp"
+#include "toxal/fem/adaptive_nonlinear_heat_3d.hpp"
+#include "toxal/io/adaptive_nonlinear_heat_checkpoint_3d.hpp"
 
 #include <fstream>
 #include <iostream>
@@ -9,13 +9,13 @@
 #include <string_view>
 
 int main(int argc, char** argv) {
-    using namespace nova::fem;
+    using namespace toxal::fem;
     constexpr std::uint64_t case_id = 1500;
     constexpr std::size_t split_after = 3;
     const std::string_view mode = argc >= 2 ? argv[1] : "";
     if (!((argc == 2 && mode == "whole") ||
           (argc == 3 && (mode == "save" || mode == "resume")))) {
-        std::cerr << "Usage: nova_adaptive_nonlinear_restart_3d whole | save FILE | resume FILE\n";
+        std::cerr << "Usage: toxal_adaptive_nonlinear_restart_3d whole | save FILE | resume FILE\n";
         return 2;
     }
     try {
@@ -32,7 +32,7 @@ int main(int argc, char** argv) {
         state.temperature.assign(p.diffusion.mesh.nodes.size(),300.0);
         if (mode == "resume") {
             std::ifstream input(argv[2], std::ios::binary);
-            state = nova::io::read_adaptive_nonlinear_heat_checkpoint_3d(input,p.diffusion.mesh,case_id);
+            state = toxal::io::read_adaptive_nonlinear_heat_checkpoint_3d(input,p.diffusion.mesh,case_id);
         }
         std::cout.imbue(std::locale::classic());
         std::cout << std::hexfloat;
@@ -52,7 +52,7 @@ int main(int argc, char** argv) {
             std::cout << '\n';
             if (mode == "save" && state.accepted_steps == split_after) {
                 std::ofstream file(argv[2],std::ios::binary|std::ios::trunc);
-                nova::io::write_adaptive_nonlinear_heat_checkpoint_3d(file,p.diffusion.mesh,state,case_id);
+                toxal::io::write_adaptive_nonlinear_heat_checkpoint_3d(file,p.diffusion.mesh,state,case_id);
                 file.close();
                 if (!file) throw std::runtime_error("Failed to close checkpoint.");
                 return 0;

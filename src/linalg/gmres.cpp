@@ -1,4 +1,4 @@
-#include "nova/linalg/gmres.hpp"
+#include "toxal/linalg/gmres.hpp"
 #include "krylov_norm.hpp"
 #include "csr_workspace_access.hpp"
 
@@ -9,7 +9,7 @@
 #include <utility>
 #include <vector>
 
-namespace nova::linalg {
+namespace toxal::linalg {
 namespace {
 
 [[nodiscard]] double dot(
@@ -385,4 +385,4 @@ SolverResult solve_gmres(
     return result;
 }
 
-} // namespace nova::linalg
+} // namespace toxal::linalg

@@ -1,9 +1,9 @@
 // Research witness, not a public nonlinear solver or a general material API.
 // Uses the production P1 Backward-Euler solver as the inner linear solve.
-#include "nova/fem/transient_heat_3d.hpp"
-#include "nova/fem/error_norms_3d.hpp"
-#include "nova/fem/nonlinear_heat_step_3d.hpp"
-#include "nova/fem/tagged_boundary_flux_3d.hpp"
+#include "toxal/fem/transient_heat_3d.hpp"
+#include "toxal/fem/error_norms_3d.hpp"
+#include "toxal/fem/nonlinear_heat_step_3d.hpp"
+#include "toxal/fem/tagged_boundary_flux_3d.hpp"
 
 #include <algorithm>
 #include <array>
@@ -19,7 +19,7 @@
 #include <vector>
 
 namespace {
-using namespace nova::fem;
+using namespace toxal::fem;
 using Field=std::vector<double>;
 using Point=std::array<double,3>;
 using Tensor=std::array<Point,3>;
@@ -116,8 +116,8 @@ std::optional<Trial> advance(TransientHeat3DProblem& scratch,const Field& old,
                              bool invalid_capacity=false,bool invalid_tensor=false,
                              bool insulated=true,bool diagonal_only=false) {
     const auto material=fixture_material(invalid_capacity,invalid_tensor,diagonal_only);
-    const nova::linalg::SolverOptions solver{2000,1e-13,1e-13,
-        nova::linalg::PreconditionerType::IncompleteCholesky0};
+    const toxal::linalg::SolverOptions solver{2000,1e-13,1e-13,
+        toxal::linalg::PreconditionerType::IncompleteCholesky0};
     if (!scratch.nodal_volumetric_capacity.empty()) {
         auto model=scratch;
         model.initial_temperature=old;
@@ -187,7 +187,7 @@ Study adaptive(TransientHeat3DProblem& p,const Field& initial,double tolerance,
             options.absolute_tolerance_kelvin=2e-11;
             options.max_abs_balance_joules=2e-9;
             options.solver_options={2000,1e-13,1e-13,
-                nova::linalg::PreconditionerType::IncompleteCholesky0};
+                toxal::linalg::PreconditionerType::IncompleteCholesky0};
             auto trial=try_adaptive_nonlinear_heat_step_3d(model,fixture_material(),tolerance,options);
             suggested=observer ? trial.suggested_time_step : 0.5*width;
             if (trial.status==NonlinearHeatAdaptiveStatus3D::Accepted) {

@@ -1,4 +1,4 @@
-#include "nova/fem/adaptive_heat_3d.hpp"
+#include "toxal/fem/adaptive_heat_3d.hpp"
 #include "space_time_tensor_fixture.hpp"
 
 #include <algorithm>
@@ -22,7 +22,7 @@
 #include <vector>
 
 namespace {
-using namespace nova::fem;
+using namespace toxal::fem;
 using thermal_tensor_witness::check;
 using thermal_tensor_witness::temperature;
 using thermal_tensor_witness::storage;
@@ -48,7 +48,7 @@ int main(int argc, char** argv) {
               "cache policy is only valid for adaptive profiling");
         check(cg_mode == "none" || cg_mode == "jacobi" || cg_mode == "ic0",
               "invalid CG preconditioner");
-        using nova::linalg::PreconditionerType;
+        using toxal::linalg::PreconditionerType;
         const auto preconditioner = cg_mode == "ic0" ? PreconditionerType::IncompleteCholesky0 :
             cg_mode == "jacobi" ? PreconditionerType::Jacobi : PreconditionerType::None;
         check(mode == "full" || mode == "frozen" || mode == "diagonal", "invalid tensor mode");
@@ -87,7 +87,7 @@ int main(int argc, char** argv) {
         };
         std::vector<TransientHeatStepDiagnostics3D> ledgers;
         std::vector<TransientHeatStepTimings3D> timings;
-        std::vector<nova::linalg::SolverResult> linear_solvers;
+        std::vector<toxal::linalg::SolverResult> linear_solvers;
         double seconds = 0.;
         if (profile) {
             TransientHeat3DOptions fixed;

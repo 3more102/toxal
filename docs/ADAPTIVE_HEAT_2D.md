@@ -1,6 +1,6 @@
 # Adaptive transient 2D heat (experimental)
 
-`nova/fem/adaptive_heat_2d.hpp` provides fixed-mesh temporal step doubling
+`toxal/fem/adaptive_heat_2d.hpp` provides fixed-mesh temporal step doubling
 for the linear P1/P2 H1 heat equation. Each attempted interval compares one
 full step with two half steps from the same accepted DOF vector. The
 two-half-step solution is accepted when the normalized RMS error is at most
@@ -8,7 +8,7 @@ one; rejected attempts do not change the accepted state or energy history.
 
 ## Prepared operators and cache ownership
 
-At the start of an adaptive study NOVA assembles the spatially varying,
+At the start of an adaptive study TOXAL assembles the spatially varying,
 time-independent capacity and conductivity operators once. It also prepares
 the H1 boundary-DOF map and capacity weights. Separate full-step and
 half-step cache slots retain their respective time-step-dependent base
@@ -45,4 +45,4 @@ matrix invalidation, and exact IC(0) reuse.
 This is fixed-mesh temporal adaptivity, not spatial mesh refinement. Material
 capacity and conductivity remain spatially varying but time-independent.
 The method does not provide a global temporal error bound or engineering
-certification; NOVA remains an experimental numerical platform.
+certification; TOXAL remains an experimental numerical platform.

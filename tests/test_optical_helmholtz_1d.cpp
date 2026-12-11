@@ -1,5 +1,5 @@
-#include "nova/physics/optical_helmholtz_1d.hpp"
-#include "nova/physics/optics.hpp"
+#include "toxal/physics/optical_helmholtz_1d.hpp"
+#include "toxal/physics/optics.hpp"
 #include <array>
 #include <cmath>
 #include <iostream>
@@ -9,7 +9,7 @@
 #include <vector>
 
 namespace {
-using namespace nova::optics;
+using namespace toxal::optics;
 void require(bool b, const char* msg) { if (!b) throw std::runtime_error(msg); }
 constexpr double wavelength=1.55e-6;
 Helmholtz1DResult slab(std::size_t count, Complex index, double length) {
@@ -392,7 +392,7 @@ int main() {
         try { (void)solve_helmholtz_1d(wavelength,1,1,repeated,e); }
         catch (const std::invalid_argument&) { rejected=true; }
         require(rejected,"reject zero-length element");
-        std::cout<<"NOVA optical Helmholtz FEM reference tests passed\n";
+        std::cout<<"TOXAL optical Helmholtz FEM reference tests passed\n";
     } catch(const std::exception& e) {
         std::cerr<<e.what()<<'\n'; return 1;
     }

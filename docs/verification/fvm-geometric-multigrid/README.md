@@ -48,13 +48,13 @@ Linux, from the repository root after a Release build:
 for case in heat transient; do
   c++ -O3 -DNDEBUG -std=c++20 -Iinclude \
     "verification/experiments/verify_fvm_${case}_scale.cpp" \
-    /path/to/build/libnova_core.a -o "/tmp/nova-fvm-$case"
+    /path/to/build/libtoxal_core.a -o "/tmp/toxal-fvm-$case"
 done
 # The omitted argument selects IC(0); pass mg for the same fixture with MG.
-taskset -c 8 /tmp/nova-fvm-heat 384
-taskset -c 8 /tmp/nova-fvm-heat 384 mg
-taskset -c 8 /tmp/nova-fvm-transient 384
-taskset -c 8 /tmp/nova-fvm-transient 384 mg
+taskset -c 8 /tmp/toxal-fvm-heat 384
+taskset -c 8 /tmp/toxal-fvm-heat 384 mg
+taskset -c 8 /tmp/toxal-fvm-transient 384
+taskset -c 8 /tmp/toxal-fvm-transient 384 mg
 ```
 
 ## Numerical verification

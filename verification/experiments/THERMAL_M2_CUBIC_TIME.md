@@ -38,10 +38,10 @@ measurements. They do not compare solver speed; the methods have different
 tolerances and counts. This is not an endurance or nonlinear-material result.
 
 ```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DNOVA_BUILD_TESTS=ON
-cmake --build build --target nova_adaptive_cubic_time
-ctest --test-dir build -R '^nova_adaptive_cubic_time_' --output-on-failure
-(ulimit -v 1048576; taskset -c 8 ./build/nova_adaptive_cubic_time cn-large)
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DTOXAL_BUILD_TESTS=ON
+cmake --build build --target toxal_adaptive_cubic_time
+ctest --test-dir build -R '^toxal_adaptive_cubic_time_' --output-on-failure
+(ulimit -v 1048576; taskset -c 8 ./build/toxal_adaptive_cubic_time cn-large)
 ```
 
 Select an available CPU instead of 8 if needed, and use `be-large` for the

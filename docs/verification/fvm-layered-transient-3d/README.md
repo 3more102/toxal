@@ -35,8 +35,8 @@ checks. Forcing a single linear iteration must publish neither a
 changed field nor an accepted energy entry. All four original modes are CTest cases.
 
 ```sh
-ctest --test-dir build -R nova_fvm_layered_transient_3d --output-on-failure
-build/nova_fvm_layered_transient_3d 48 cn
+ctest --test-dir build -R toxal_fvm_layered_transient_3d --output-on-failure
+build/toxal_fvm_layered_transient_3d 48 cn
 ```
 
 The witness reports analytical errors, counts, runtime and a fingerprint
@@ -99,7 +99,7 @@ reports medians and paired deltas:
 
 ```sh
 python3 docs/verification/fvm-layered-transient-3d/benchmark_cache_policy.py \
-    build/nova_fvm_layered_transient_3d --csv cache-policy.csv \
+    build/toxal_fvm_layered_transient_3d --csv cache-policy.csv \
     --cpu 8 --limit-kib 786432
 ```
 

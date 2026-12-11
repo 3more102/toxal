@@ -1,4 +1,4 @@
-"""Independent SciPy PEC cube cavity reference, not NOVA C++ execution."""
+"""Independent SciPy PEC cube cavity reference, not TOXAL C++ execution."""
 import numpy as np
 from scipy.linalg import eigh
 from verify_maxwell_hcurl_reference import mesh, EDGES, L, weights

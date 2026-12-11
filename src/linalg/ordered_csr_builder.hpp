@@ -1,13 +1,13 @@
 #pragma once
 
-#include "nova/linalg/csr_matrix.hpp"
+#include "toxal/linalg/csr_matrix.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
 #include <utility>
 
-namespace nova::linalg::detail {
+namespace toxal::linalg::detail {
 
 // For exclusive row-major producers that already know canonical column
 // order and a structural nonzero bound. Write straight to CSR; no row
@@ -62,4 +62,4 @@ private:
     bool has_column_{};
 };
 
-} // namespace nova::linalg::detail
+} // namespace toxal::linalg::detail

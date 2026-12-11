@@ -1,6 +1,6 @@
 # Gmsh transient 3D heat study (experimental)
 
-NOVA's tagged 3D transient CLI combines the shared Gmsh MSH 2.2/4.1 ASCII
+TOXAL's tagged 3D transient CLI combines the shared Gmsh MSH 2.2/4.1 ASCII
 tetrahedral importer, the implicit P1 thermal solver, the per-cell anisotropic flux
 postprocessor and the legacy VTK/PVD writers. Physical volume and exterior
 surface groups can be selected by numeric ID or matching physical name. This is a reproducible
@@ -9,7 +9,7 @@ command-line study, not a GUI or an engineering certification.
 ## Example: two-region thermal wall
 
 ```sh
-./build/nova_gmsh_transient_heat_3d examples/gmsh_diffusion_3d/two_layer_wall.msh \
+./build/toxal_gmsh_transient_heat_3d examples/gmsh_diffusion_3d/two_layer_wall.msh \
   --material 11 2 --material 22 6 \
   --capacity 11 2000000 --capacity 22 3500000 \
   --initial 300 --dt 0.5 --steps 40 --scheme cn \
@@ -45,7 +45,7 @@ reaction, not an independently reconstructed surface heat flux.
 The CSV export is optional and can be combined with `--vtk` or
 `--vtk-series` or used without either. Its parent directory must exist,
 its extension must be `.csv`, and an existing file is never intentionally
-overwritten. NOVA stages a complete CSV in a sibling temporary directory
+overwritten. TOXAL stages a complete CSV in a sibling temporary directory
 and publishes it with an atomic no-replace hard-link operation. If another
 process creates the destination meanwhile, publication fails instead of
 overwriting the existing file. The destination filesystem must support hard
@@ -101,7 +101,7 @@ The same P1 tetrahedral mean-ratio and dihedral-angle evaluator used by the
 steady Gmsh solver is available before transient integration:
 
 ```sh
-./build/nova_gmsh_transient_heat_3d tests/data/unit_tetrahedron.msh --check-mesh
+./build/toxal_gmsh_transient_heat_3d tests/data/unit_tetrahedron.msh --check-mesh
 ```
 
 `--check-mesh` inspects the imported mesh without requiring material,
@@ -114,7 +114,7 @@ minimum mean ratio below the specified finite threshold `0 < q <= 1`
 before constructing or solving the transient problem or writing VTK/PVD output.
 The gate is an optional screening criterion, not a guarantee of FEM accuracy.
 
-The `nova_gmsh_transient_mesh_quality_analytical` tests validate expected
+The `toxal_gmsh_transient_mesh_quality_analytical` tests validate expected
 volume, mean ratio and minimum dihedral angle on both MSH 2.2 and 4.1 unit
 tetrahedra, and exercise accepted/rejected solves, invalid thresholds,
 conflicting arguments, and pre-solve export rejection.
@@ -126,7 +126,7 @@ per-step discrete FEM energy-budget residual. The residual includes
 Dirichlet reactions and is an algebraic conservation diagnostic; it is not
 an independent measurement of physical boundary heat flux.
 
-The `nova_gmsh_transient_heat_3d_verify` CTest performs an end-to-end
+The `toxal_gmsh_transient_heat_3d_verify` CTest performs an end-to-end
 two-material insulated-wall study with spatially uniform capacity `C=2`
 and source `Q=4`, for which `T(t) = 300 + 2t` is exact. It parses the PVD XML
 and every generated VTK frame, checks all physical times and nodal

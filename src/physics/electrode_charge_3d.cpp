@@ -1,8 +1,8 @@
-#include "nova/physics/electrode_charge_3d.hpp"
+#include "toxal/physics/electrode_charge_3d.hpp"
 
-#include "nova/fem/tagged_boundary_flux_3d.hpp"
-#include "nova/fem/p1_flux_3d.hpp"
-#include "nova/fem/tetrahedron_h1.hpp"
+#include "toxal/fem/tagged_boundary_flux_3d.hpp"
+#include "toxal/fem/p1_flux_3d.hpp"
+#include "toxal/fem/tetrahedron_h1.hpp"
 
 #include <algorithm>
 #include <array>
@@ -13,7 +13,7 @@
 #include <set>
 #include <vector>
 
-namespace nova::physics {
+namespace toxal::physics {
 
 std::vector<ElectrodeCharge3D> evaluate_electrode_charges_3d(
     const Electrostatics3DProblem& problem,
@@ -487,4 +487,4 @@ CapacitanceMatrix3D extract_discrete_capacitance_matrix_3d(
         dielectric_problem, electrodes, solver_options, true);
 }
 
-} // namespace nova::physics
+} // namespace toxal::physics

@@ -1,10 +1,10 @@
-#include "nova/fem/h1_space_2d.hpp"
+#include "toxal/fem/h1_space_2d.hpp"
 
 #include <algorithm>
 #include <map>
 #include <stdexcept>
 
-namespace nova::fem {
+namespace toxal::fem {
 namespace {
 
 [[nodiscard]] EdgeKey2D canonical_edge(
@@ -177,4 +177,4 @@ std::vector<double> H1FunctionSpace2D::interpolate(
     return values;
 }
 
-} // namespace nova::fem
+} // namespace toxal::fem

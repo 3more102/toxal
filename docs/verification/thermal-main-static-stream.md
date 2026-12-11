@@ -60,9 +60,9 @@ streams dynamic volume operators) and the current candidate. Then use:
 ```sh
 src=verification/experiments/verify_main_static_stream_3d.cpp
 c++ -O3 -DNDEBUG -std=c++20 -I"$CONTROL/include" "$src" \
-  "$CONTROL/build/libnova_core.a" -o /tmp/toxal-static-control
+  "$CONTROL/build/libtoxal_core.a" -o /tmp/toxal-static-control
 c++ -O3 -DNDEBUG -std=c++20 -I"$CONTROL/include" "$src" \
-  "$CANDIDATE/build/libnova_core.a" -o /tmp/toxal-static-candidate
+  "$CANDIDATE/build/libtoxal_core.a" -o /tmp/toxal-static-candidate
 bash verification/experiments/run_main_static_stream.sh \
   /tmp/toxal-static-control /tmp/toxal-static-candidate /tmp/toxal-static-proof
 ```

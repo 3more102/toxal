@@ -1,6 +1,6 @@
 #pragma once
 
-#include "nova/linalg/csr_matrix.hpp"
+#include "toxal/linalg/csr_matrix.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -12,7 +12,7 @@
 #include <string>
 #include <vector>
 
-namespace nova::linalg::detail {
+namespace toxal::linalg::detail {
 
 [[nodiscard]] constexpr bool ic0_u32_fits(std::uint64_t rows, std::uint64_t lower_entries) noexcept {
     constexpr auto limit=std::numeric_limits<std::uint32_t>::max();
@@ -151,4 +151,4 @@ inline void apply_ic0_factor(const std::vector<Index>& row_offsets,
     }
 }
 
-} // namespace nova::linalg::detail
+} // namespace toxal::linalg::detail

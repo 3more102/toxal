@@ -1,6 +1,6 @@
 // An independent nonquadratic enthalpy witness for the production nonlinear
 // backward-Euler API, including the known interpolation error on a P1 mesh.
-#include "nova/fem/adaptive_nonlinear_heat_3d.hpp"
+#include "toxal/fem/adaptive_nonlinear_heat_3d.hpp"
 
 #include <algorithm>
 #include <array>
@@ -15,7 +15,7 @@
 #include <vector>
 
 namespace {
-using namespace nova::fem;
+using namespace toxal::fem;
 constexpr double reference = 300., scale = 30.;
 constexpr double dt = .25, heating_speed = 6., conductivity = 2.;
 
@@ -198,7 +198,7 @@ int main(int argc,char** argv) try {
     const bool integrated=argc==2 && std::string_view(argv[1])=="--integrated";
     const bool legacy_grid=argc==2 && std::string_view(argv[1])=="--legacy-grid";
     const bool audit=integrated || legacy_grid || (argc==2 && std::string_view(argv[1])=="--audit");
-    check(argc==1 || audit,"Usage: nova_thermal_exponential_storage [--audit|--integrated|--legacy-grid]");
+    check(argc==1 || audit,"Usage: toxal_thermal_exponential_storage [--audit|--integrated|--legacy-grid]");
     std::cout<<std::setprecision(10);
     for (const double beta : {.08,-.08}) {
         if (integrated || legacy_grid) {

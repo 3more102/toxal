@@ -1,6 +1,6 @@
-#include "nova/physics/waveguide_modes_2d.hpp"
+#include "toxal/physics/waveguide_modes_2d.hpp"
 
-#include "nova/linalg/csr_matrix.hpp"
+#include "toxal/linalg/csr_matrix.hpp"
 
 #include <algorithm>
 #include <array>
@@ -13,7 +13,7 @@
 #include <utility>
 #include <vector>
 
-namespace nova::physics {
+namespace toxal::physics {
 namespace {
 
 using EdgeKey = std::pair<std::size_t, std::size_t>;
@@ -339,4 +339,4 @@ WaveguideModesResult2D solve_waveguide_modes_2d(
     return result;
 }
 
-} // namespace nova::physics
+} // namespace toxal::physics

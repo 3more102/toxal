@@ -1,8 +1,8 @@
 #pragma once
 
-#include "nova/linalg/csr_matrix.hpp"
+#include "toxal/linalg/csr_matrix.hpp"
 
-namespace nova::linalg::detail {
+namespace toxal::linalg::detail {
 
 // The solvers supply nonoverlapping input/output vectors with matrix dimensions.
 // Public CSR operations keep their existing validation.
@@ -14,4 +14,4 @@ public:
     }
 };
 
-} // namespace nova::linalg::detail
+} // namespace toxal::linalg::detail

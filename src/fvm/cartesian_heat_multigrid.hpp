@@ -10,7 +10,7 @@
 #include <utility>
 #include <vector>
 
-namespace nova::fvm::detail {
+namespace toxal::fvm::detail {
 
 // Piecewise-constant Cartesian aggregates. Restriction is exactly the
 // transpose of prolongation. Galerkin coarse operators retain all assembled
@@ -227,4 +227,4 @@ private:
 
 using CartesianHeatMultigrid=CartesianHeatMultigridN<2>;
 
-} // namespace nova::fvm::detail
+} // namespace toxal::fvm::detail

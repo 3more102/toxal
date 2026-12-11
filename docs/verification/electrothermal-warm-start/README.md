@@ -57,8 +57,8 @@ With a Release static build and a permitted logical CPU (CPU 0 below):
 ```bash
 c++ -O3 -DNDEBUG -std=c++20 -Iinclude \
   verification/experiments/benchmark_electrothermal_warm_start.cpp \
-  /path/to/build/libnova_core.a -o /tmp/nova-electrothermal-sweep
-taskset -c 0 /tmp/nova-electrothermal-sweep > sweep.csv
+  /path/to/build/libtoxal_core.a -o /tmp/toxal-electrothermal-sweep
+taskset -c 0 /tmp/toxal-electrothermal-sweep > sweep.csv
 ```
 
 Six paired samples alternate order on the same CPU. The measured target

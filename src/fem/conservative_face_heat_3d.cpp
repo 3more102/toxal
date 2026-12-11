@@ -1,9 +1,9 @@
-#include "nova/fem/conservative_face_heat_3d.hpp"
+#include "toxal/fem/conservative_face_heat_3d.hpp"
 
-#include "nova/fem/energy_balance_3d.hpp"
-#include "nova/fem/p1_flux_3d.hpp"
-#include "nova/fem/tetrahedron_h1.hpp"
-#include "nova/linalg/conjugate_gradient.hpp"
+#include "toxal/fem/energy_balance_3d.hpp"
+#include "toxal/fem/p1_flux_3d.hpp"
+#include "toxal/fem/tetrahedron_h1.hpp"
+#include "toxal/linalg/conjugate_gradient.hpp"
 
 #include "p1_integration_3d.hpp"
 
@@ -19,7 +19,7 @@
 #include <utility>
 #include <vector>
 
-namespace nova::fem {
+namespace toxal::fem {
 namespace {
 
 using FaceKey = BoundaryFace3D;
@@ -465,4 +465,4 @@ FaceHeatReconciliation3D reconcile_p1_face_heat_rates_3d(
     return result;
 }
 
-} // namespace nova::fem
+} // namespace toxal::fem

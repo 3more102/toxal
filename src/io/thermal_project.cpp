@@ -1,7 +1,7 @@
-#include "nova/io/thermal_project.hpp"
+#include "toxal/io/thermal_project.hpp"
 
 #include "atomic_file.hpp"
-#include "nova/io/vtk_legacy_3d.hpp"
+#include "toxal/io/vtk_legacy_3d.hpp"
 
 #include <algorithm>
 #include <array>
@@ -15,10 +15,10 @@
 #include <stdexcept>
 #include <string_view>
 
-namespace nova::io {
+namespace toxal::io {
 namespace {
 
-using namespace nova::model;
+using namespace toxal::model;
 constexpr std::array<std::string_view, 6> side_names{"xmin", "xmax", "ymin", "ymax", "zmin", "zmax"};
 using Preconditioner = linalg::PreconditionerType;
 
@@ -133,7 +133,7 @@ std::string canonical(const ThermalProject& p) {
     std::ostringstream out;
     out.imbue(std::locale::classic());
     out << std::setprecision(std::numeric_limits<double>::max_digits10)
-        << "NOVA_PROJECT " << (p.material.conductivity_tensor_w_m_k ? 2 : 1)
+        << "TOXAL_PROJECT " << (p.material.conductivity_tensor_w_m_k ? 2 : 1)
         << "\nproject " << p.id << "\ngeometry " << p.geometry.id << " box";
     for (double length : p.geometry.lengths_m) out << ' ' << length;
     out << "\nmesh " << p.mesh.id << ' ' << p.geometry.id << " structured_tet";
@@ -173,10 +173,13 @@ std::string canonical(const ThermalProject& p) {
 
 model::ThermalProject read_thermal_project(std::istream& input) {
     ProjectReader reader(input);
-    const auto header = reader.take("NOVA_PROJECT", 2);
+    const auto header = reader.take();
+    header.count(2);
+    // Legacy on-disk prefix, accepted only when importing an existing project.
+    if (header.words[0] != "\x4e\x4f\x56\x41_PROJECT") header.expect(0, "TOXAL_PROJECT");
     const auto& schema = header.words[1];
     if (schema != "1" && schema != "2") {
-        header.fail("Unsupported NOVA project schema '" + schema + "'.");
+        header.fail("Unsupported TOXAL project schema '" + schema + "'.");
     }
 
     model::ThermalProject p;
@@ -201,7 +204,7 @@ model::ThermalProject read_thermal_project(std::istream& input) {
         p.material.conductivity_w_m_k = material.number<double>(3);
         p.material.conductivity_tensor_w_m_k.reset();
     } else if (material.words[2] == "anisotropic") {
-        if (schema != "2") material.fail("Anisotropic conductivity requires NOVA_PROJECT 2.");
+        if (schema != "2") material.fail("Anisotropic conductivity requires TOXAL_PROJECT 2.");
         material.count(9);
         p.material.conductivity_tensor_w_m_k = fem::SymmetricTensor3D{
             material.number<double>(3), material.number<double>(4), material.number<double>(5),
@@ -269,4 +272,4 @@ void save_thermal_result_vtk(const std::filesystem::path& path, const model::The
     });
 }
 
-} // namespace nova::io
+} // namespace toxal::io

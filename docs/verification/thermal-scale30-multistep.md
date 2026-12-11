@@ -12,8 +12,8 @@ host with at least 133 MiB free at the evidence destination, enough spare
 physical memory, and no competing benchmarks:
 
 ```sh
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DNOVA_BUILD_EXAMPLES=OFF
-cmake --build build --target nova_core
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DTOXAL_BUILD_EXAMPLES=OFF
+cmake --build build --target toxal_core
 TOXAL_SCALE_STEPS=2 TOXAL_SCALE_VA_CAP_MIB=7200 \
   verification/experiments/run_thermal_scale30_probe.sh "$PWD" /path/to/new-output
 ```

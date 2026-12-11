@@ -1,4 +1,4 @@
-#include "nova/linalg/csr_matrix.hpp"
+#include "toxal/linalg/csr_matrix.hpp"
 
 #include <algorithm>
 #include <array>
@@ -11,7 +11,7 @@
 #include <vector>
 
 int main(int argc, char** argv) {
-    using namespace nova::linalg;
+    using namespace toxal::linalg;
     const std::string_view mode=argc>1?argv[1]:"ordered";
     const std::string_view size=argc>2?argv[2]:"small";
     if (argc>3 || (mode!="ordered" && mode!="scrambled") ||

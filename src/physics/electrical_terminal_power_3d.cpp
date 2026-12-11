@@ -1,6 +1,6 @@
-#include "nova/physics/electrical_terminal_power_3d.hpp"
-#include "nova/fem/p1_flux_3d.hpp"
-#include "nova/fem/tagged_boundary_flux_3d.hpp"
+#include "toxal/physics/electrical_terminal_power_3d.hpp"
+#include "toxal/fem/p1_flux_3d.hpp"
+#include "toxal/fem/tagged_boundary_flux_3d.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -8,7 +8,7 @@
 #include <map>
 #include <stdexcept>
 
-namespace nova::physics {
+namespace toxal::physics {
 namespace {
 bool close_voltage(double a, double b) {
     return std::isfinite(a) && std::isfinite(b) &&
@@ -70,4 +70,4 @@ DCTerminalPowerAudit3D audit_dc_terminal_power_3d(
     result.terminal_minus_joule_watts=finite_double(power-solved.total_joule_power_watts);
     return result;
 }
-} // namespace nova::physics
+} // namespace toxal::physics

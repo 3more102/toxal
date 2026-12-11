@@ -1,4 +1,4 @@
-#include "nova/physics/coherent_two_port.hpp"
+#include "toxal/physics/coherent_two_port.hpp"
 
 #include <array>
 #include <cmath>
@@ -10,10 +10,10 @@
 #include <string_view>
 
 int main(int argc, char** argv) {
-    using namespace nova::optics;
+    using namespace toxal::optics;
     const std::string_view mode = argc == 2 ? argv[1] : "te";
     if (argc > 2 || (mode != "te" && mode != "tm")) {
-        std::cerr << "Usage: nova_coherent_two_port [te|tm]\n";
+        std::cerr << "Usage: toxal_coherent_two_port [te|tm]\n";
         return 2;
     }
 

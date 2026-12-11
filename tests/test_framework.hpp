@@ -10,7 +10,7 @@
 #include <utility>
 #include <vector>
 
-namespace nova::test {
+namespace toxal::test {
 
 struct TestCase {
     std::string name;
@@ -68,14 +68,14 @@ inline int run_all_tests() {
     return failures == 0 ? 0 : 1;
 }
 
-} // namespace nova::test
+} // namespace toxal::test
 
-#define NOVA_TEST(name) \
+#define TOXAL_TEST(name) \
     static void name(); \
-    static const ::nova::test::Registrar name##_registrar(#name, &name); \
+    static const ::toxal::test::Registrar name##_registrar(#name, &name); \
     static void name()
 
-#define NOVA_REQUIRE(condition) \
+#define TOXAL_REQUIRE(condition) \
     do { \
         if (!(condition)) { \
             throw std::runtime_error( \
@@ -85,8 +85,8 @@ inline int run_all_tests() {
         } \
     } while (false)
 
-#define NOVA_REQUIRE_NEAR(actual, expected, tolerance) \
-    ::nova::test::require_near( \
+#define TOXAL_REQUIRE_NEAR(actual, expected, tolerance) \
+    ::toxal::test::require_near( \
         static_cast<double>(actual), \
         static_cast<double>(expected), \
         static_cast<double>(tolerance), \

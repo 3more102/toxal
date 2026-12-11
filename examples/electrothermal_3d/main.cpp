@@ -1,12 +1,12 @@
-#include "nova/physics/electrothermal_3d.hpp"
+#include "toxal/physics/electrothermal_3d.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <iostream>
 
 int main() {
-    using namespace nova::fem;
-    using namespace nova::physics;
+    using namespace toxal::fem;
+    using namespace toxal::physics;
     const auto box = make_box_mesh_3d(0, 1, 0, 1, 0, 1, 4, 2, 2);
     Electrothermal3DProblem p;
     p.electrical.mesh = box.mesh;
@@ -31,7 +31,7 @@ int main() {
     const auto r = solve_one_way_electrothermal_3d(p);
     const auto range = std::minmax_element(
         r.thermal_solution.values.begin(), r.thermal_solution.values.end());
-    std::cout << "NOVA 3D one-way electrothermal Joule demonstration\n"
+    std::cout << "TOXAL 3D one-way electrothermal Joule demonstration\n"
               << "tetrahedra " << box.mesh.elements.size() << '\n'
               << "joule_power_watts " << r.total_joule_power_watts << '\n'
               << "thermal_generated_watts " << r.thermal_balance.generated_heat << '\n'

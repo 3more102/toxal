@@ -1,4 +1,4 @@
-#include "nova/fem/diffusion_3d.hpp"
+#include "toxal/fem/diffusion_3d.hpp"
 
 #include "p1_integration_3d.hpp"
 #include "diffusion_nullspace.hpp"
@@ -14,7 +14,7 @@
 #include <utility>
 #include <vector>
 
-namespace nova::fem {
+namespace toxal::fem {
 namespace {
 
 void prescribe(
@@ -316,4 +316,4 @@ ScalarDiffusion3DResult solve_scalar_diffusion_3d_with_assembled_load(
     return {nullspace.physical_values(solver.solution), std::move(solver)};
 }
 
-} // namespace nova::fem
+} // namespace toxal::fem

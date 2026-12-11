@@ -4,7 +4,7 @@ set -euo pipefail
 export LC_ALL=C
 
 if [[ $# -lt 3 || $# -gt 4 || ! $2 =~ ^[0-9]+$ || ${4:-} != "" && ${4:-} != both ]]; then
-    echo "usage: $0 /path/to/nova_adaptive_space_time_tensor CPU FRESH_OUTPUT_DIRECTORY [both]" >&2
+    echo "usage: $0 /path/to/toxal_adaptive_space_time_tensor CPU FRESH_OUTPUT_DIRECTORY [both]" >&2
     exit 2
 fi
 probe="$(realpath "$1")"

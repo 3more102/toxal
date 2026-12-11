@@ -7,7 +7,7 @@
 #include <stdexcept>
 #include <type_traits>
 
-namespace nova::fem::detail {
+namespace toxal::fem::detail {
 
 // Positive mantissa/exponent arithmetic for narrow intermediate types.
 // A cutoff can be tiny enough to round to zero before the dimensional
@@ -179,4 +179,4 @@ inline std::array<double,4> integrate_positive_affine_source_3d(
 ) {
     return integrate_positive_affine_source_selected<long double>(source,jacobian);
 }
-} // namespace nova::fem::detail
+} // namespace toxal::fem::detail

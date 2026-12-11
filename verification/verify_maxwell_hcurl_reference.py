@@ -1,4 +1,4 @@
-"""Independent NumPy/SciPy reference, not execution of NOVA C++ source."""
+"""Independent NumPy/SciPy reference, not execution of TOXAL C++ source."""
 import itertools
 import numpy as np
 from scipy.sparse import coo_matrix

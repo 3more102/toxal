@@ -11,8 +11,8 @@ Tests cover a symmetric heated slab, unequal conductivity, asymmetric heating, t
 ## Run the two-layer example
 
 ```sh
-cmake --build build --target nova_planar_photothermal
-./build/nova_planar_photothermal 1000000
+cmake --build build --target toxal_planar_photothermal
+./build/toxal_planar_photothermal 1000000
 ```
 
 The optional argument is incident irradiance in W/m² (default 1,000,000).

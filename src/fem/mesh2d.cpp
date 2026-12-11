@@ -1,4 +1,4 @@
-#include "nova/fem/mesh2d.hpp"
+#include "toxal/fem/mesh2d.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -8,7 +8,7 @@
 #include <stdexcept>
 #include <utility>
 
-namespace nova::fem {
+namespace toxal::fem {
 namespace {
 using EdgeKey = std::pair<std::size_t, std::size_t>;
 
@@ -179,4 +179,4 @@ StructuredRectangleMesh2D make_rectangle_mesh_2d(
     return result;
 }
 
-} // namespace nova::fem
+} // namespace toxal::fem

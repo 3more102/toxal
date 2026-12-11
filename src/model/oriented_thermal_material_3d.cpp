@@ -1,11 +1,11 @@
-#include "nova/model/oriented_thermal_material_3d.hpp"
+#include "toxal/model/oriented_thermal_material_3d.hpp"
 
 #include <cmath>
 #include <limits>
 #include <stdexcept>
 #include <utility>
 
-namespace nova::model {
+namespace toxal::model {
 namespace {
 void validate(const MaterialAxes3D& r) {
     constexpr double tolerance = 64 * std::numeric_limits<double>::epsilon();
@@ -56,4 +56,4 @@ fem::NonlinearHeatMaterial3D orient_thermal_material_3d(
     return { [law=std::move(material.conductivity), axes](double t) { return transform(law(t), axes); },
              std::move(material.enthalpy_secant) };
 }
-} // namespace nova::model
+} // namespace toxal::model

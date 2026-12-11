@@ -1,6 +1,6 @@
 #include <bit>
 #include <cstdint>
-#include "nova/fvm/steady_heat_3d.hpp"
+#include "toxal/fvm/steady_heat_3d.hpp"
 
 #include <algorithm>
 #include <array>
@@ -17,7 +17,7 @@
 #include <vector>
 
 namespace {
-using namespace nova::fvm;
+using namespace toxal::fvm;
 constexpr std::array lengths{1.0, 0.7, 1.3};
 constexpr std::array low{0.5, 2.0, 7.0}, high{10.0, 5.0, 1.0};
 constexpr double split = 0.37, y_slope = 2.0, z_slope = -3.0, film = 4.0;
@@ -83,13 +83,13 @@ void report(std::size_t n,std::string_view mode,bool fingerprint,bool profile) {
             }
         return h;
     };
-    nova::linalg::SolverOptions options;
+    toxal::linalg::SolverOptions options;
     options.relative_tolerance=5e-13;
     options.absolute_tolerance=1e-15;
     options.max_iterations=5000;
     p.geometric_multigrid=mode!="ic0";
-    options.preconditioner=p.geometric_multigrid ? nova::linalg::PreconditionerType::None :
-        nova::linalg::PreconditionerType::IncompleteCholesky0;
+    options.preconditioner=p.geometric_multigrid ? toxal::linalg::PreconditionerType::None :
+        toxal::linalg::PreconditionerType::IncompleteCholesky0;
     if (mode=="capped") options.max_iterations=1;
     SteadyHeat3DTimings timings;
     const auto start=std::chrono::steady_clock::now();
@@ -183,7 +183,7 @@ void report(std::size_t n,std::string_view mode,bool fingerprint,bool profile) {
 int main(int argc,char** argv) {
     try {
         require(argc>=3 && argc<=5,
-                "Usage: nova_fvm_layered_orthotropic_heat_3d N mg|ic0|capped [--fingerprint] [--profile]");
+                "Usage: toxal_fvm_layered_orthotropic_heat_3d N mg|ic0|capped [--fingerprint] [--profile]");
         bool fingerprint=false,profile=false;
         for (int i=3;i<argc;++i) {
             const std::string_view flag=argv[i];

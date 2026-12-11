@@ -15,7 +15,7 @@ without converting the full matrices to dense storage. It is intended for bounde
 - Two-pass modified Gram-Schmidt maintains orthogonality in the `M` inner product.
 - When the Krylov queue reaches an invariant subspace before the projection limit, deterministic coordinate seeds explore the remaining M-orthogonal complement.
 - A symmetric Rayleigh-Ritz projection is assembled on the generated subspace.
-- The projected dense eigensystem is solved with NOVA's existing symmetric generalized eigensolver.
+- The projected dense eigensystem is solved with TOXAL's existing symmetric generalized eigensolver.
 - Ritz vectors are reconstructed in the original sparse space, normalized with `x^T M x = 1`, and checked using the true sparse residual.
 
 The solver returns the largest available algebraic Ritz pairs in descending order. A failed residual tolerance or insufficient returned pair count sets `converged=false`. A small residual certifies an approximate eigenpair, not its global spectral ordering: a bounded projection smaller than the full dimension can still miss an eigenvalue. The complement restart prevents premature termination when an invariant subspace exhausts the Krylov queue and unused projection capacity remains.

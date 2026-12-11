@@ -1,6 +1,6 @@
-#include "nova/fem/adaptive_diffusion_3d.hpp"
-#include "nova/fem/p1_flux_3d.hpp"
-#include "nova/io/vtk_legacy_3d.hpp"
+#include "toxal/fem/adaptive_diffusion_3d.hpp"
+#include "toxal/fem/p1_flux_3d.hpp"
+#include "toxal/io/vtk_legacy_3d.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -18,8 +18,8 @@ namespace {
 namespace fs = std::filesystem;
 
 [[nodiscard]] bool on_x_plate(
-    const nova::fem::TetrahedralMesh3D& mesh,
-    const nova::fem::BoundaryFace3D& face, double x
+    const toxal::fem::TetrahedralMesh3D& mesh,
+    const toxal::fem::BoundaryFace3D& face, double x
 ) {
     return std::all_of(face.begin(), face.end(), [&](std::size_t node) {
         return mesh.nodes[node].x == x;
@@ -30,12 +30,12 @@ namespace fs = std::filesystem;
 // For each P1 cell, grad(u_h) is constant; integrate the squared
 // gradient error exactly via first/second moments of the tetrahedron.
 [[nodiscard]] double energy_error_squared(
-    const nova::fem::ScalarDiffusion3DProblem& problem,
+    const toxal::fem::ScalarDiffusion3DProblem& problem,
     const std::vector<double>& solution
 ) {
-    const auto fluxes = nova::fem::evaluate_p1_tetrahedral_flux_3d(
+    const auto fluxes = toxal::fem::evaluate_p1_tetrahedral_flux_3d(
         problem, solution);
-    const auto quality = nova::fem::evaluate_mesh_quality_3d(problem.mesh);
+    const auto quality = toxal::fem::evaluate_mesh_quality_3d(problem.mesh);
     double total = 0.0;
     for (std::size_t i = 0; i < problem.mesh.elements.size(); ++i) {
         double sum_x = 0.0;
@@ -58,11 +58,11 @@ namespace fs = std::filesystem;
 }
 
 void save_vtk(const fs::path& path,
-              const nova::fem::TetrahedralMesh3D& mesh,
+              const toxal::fem::TetrahedralMesh3D& mesh,
               const std::vector<double>& values) {
     std::ofstream output(path);
     if (!output) throw std::runtime_error("Cannot open VTK output: " + path.string());
-    nova::io::write_legacy_vtk_scalar_3d(output, mesh, values, "temperature");
+    toxal::io::write_legacy_vtk_scalar_3d(output, mesh, values, "temperature");
     output.close();
     if (!output) throw std::runtime_error("Cannot complete VTK output: " + path.string());
 }
@@ -74,7 +74,7 @@ int main(int argc, char** argv) {
         const bool export_vtk = argc == 4 && std::string(argv[1]) == "--vtk";
         if (argc != 1 && !export_vtk) {
             throw std::invalid_argument(
-                "Usage: nova_adaptive_diffusion_3d [--vtk coarse.vtk refined.vtk]");
+                "Usage: toxal_adaptive_diffusion_3d [--vtk coarse.vtk refined.vtk]");
         }
         fs::path coarse_path;
         fs::path refined_path;
@@ -89,7 +89,7 @@ int main(int argc, char** argv) {
             }
         }
 
-        using namespace nova::fem;
+        using namespace toxal::fem;
         const auto box = make_box_mesh_3d(
             0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 2U, 2U, 2U);
         ScalarDiffusion3DProblem problem;
@@ -104,8 +104,8 @@ int main(int argc, char** argv) {
             }
         }
 
-        nova::linalg::SolverOptions options;
-        options.preconditioner = nova::linalg::PreconditionerType::Jacobi;
+        toxal::linalg::SolverOptions options;
+        options.preconditioner = toxal::linalg::PreconditionerType::Jacobi;
         options.relative_tolerance = 1.0e-11;
         const auto step = solve_adaptive_diffusion_step_3d(
             problem, 0.65, options);
@@ -130,7 +130,7 @@ int main(int argc, char** argv) {
         const auto refined_quality =
             evaluate_mesh_quality_3d(step.refined_problem.mesh);
         std::cout << std::setprecision(12)
-                  << "NOVA adaptive 3D diffusion demonstration\n"
+                  << "TOXAL adaptive 3D diffusion demonstration\n"
                   << "Exact solution: u(x)=x(1-x), k=2, f=4\n"
                   << "Coarse nodes/tetrahedra: " << problem.mesh.nodes.size()
                   << "/" << problem.mesh.elements.size() << '\n'
@@ -156,7 +156,7 @@ int main(int argc, char** argv) {
         }
         return 0;
     } catch (const std::exception& error) {
-        std::cerr << "NOVA adaptive 3D diffusion error: "
+        std::cerr << "TOXAL adaptive 3D diffusion error: "
                   << error.what() << '\n';
         return 1;
     }

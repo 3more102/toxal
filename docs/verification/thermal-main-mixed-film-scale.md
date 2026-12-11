@@ -44,9 +44,9 @@ Build Release variants from the two revisions. In Linux, invoke:
 ```bash
 src=verification/experiments/verify_main_mixed_film_scale_3d.cpp
 c++ -O3 -DNDEBUG -std=c++20 -I"$CONTROL/include" "$src" \
-    "$CONTROL/build/libnova_core.a" -o /tmp/thermal-film-control
+    "$CONTROL/build/libtoxal_core.a" -o /tmp/thermal-film-control
 c++ -O3 -DNDEBUG -std=c++20 -I"$CONTROL/include" "$src" \
-    "$STREAMED/build/libnova_core.a" -o /tmp/thermal-film-streamed
+    "$STREAMED/build/libtoxal_core.a" -o /tmp/thermal-film-streamed
 bash verification/experiments/run_main_mixed_film_scale.sh \
     /tmp/thermal-film-control /tmp/thermal-film-streamed /tmp/thermal-film-evidence
 ```

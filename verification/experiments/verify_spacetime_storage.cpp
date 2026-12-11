@@ -1,4 +1,4 @@
-#include "nova/fem/adaptive_heat_3d.hpp"
+#include "toxal/fem/adaptive_heat_3d.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -11,7 +11,7 @@
 #include <utility>
 
 namespace {
-using namespace nova::fem;
+using namespace toxal::fem;
 constexpr double tolerance = 2e-8;
 double temperature(double t) { return 2. + t; }
 enum class StorageCase { local, averaged, quadratic_default, quadratic_cubic };

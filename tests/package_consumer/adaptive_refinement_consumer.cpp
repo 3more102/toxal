@@ -1,10 +1,10 @@
-#include "nova/fem/mesh_refinement_3d.hpp"
+#include "toxal/fem/mesh_refinement_3d.hpp"
 
 #include <cmath>
 #include <vector>
 
 int main() {
-    using namespace nova::fem;
+    using namespace toxal::fem;
 
     const auto coarse = make_box_mesh_3d(
         0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1U, 1U, 1U);

@@ -1,5 +1,5 @@
 #include "test_framework.hpp"
 
 int main() {
-    return nova::test::run_all_tests();
+    return toxal::test::run_all_tests();
 }

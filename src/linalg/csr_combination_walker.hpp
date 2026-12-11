@@ -1,12 +1,12 @@
 #pragma once
 
-#include "nova/linalg/csr_matrix.hpp"
+#include "toxal/linalg/csr_matrix.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
-namespace nova::linalg::detail {
+namespace toxal::linalg::detail {
 
 // Shared ordered merge for materialized and streamed consumers. The visitor
 // sees only canonical nonzero entries and always sees every row boundary.
@@ -94,4 +94,4 @@ public:
 
 };
 
-} // namespace nova::linalg::detail
+} // namespace toxal::linalg::detail

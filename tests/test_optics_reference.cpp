@@ -1,4 +1,4 @@
-#include "nova/physics/optics.hpp"
+#include "toxal/physics/optics.hpp"
 #include <array>
 #include <cmath>
 #include <iostream>
@@ -15,7 +15,7 @@ void near(double a, double b, double tol, const char* message) {
 }
 }
 int main() {
-    using namespace nova::optics;
+    using namespace toxal::optics;
     constexpr double lambda = 1.55e-6;
     constexpr double k = 2.0 * std::numbers::pi_v<double> / lambda;
     try {
@@ -126,7 +126,7 @@ int main() {
         rejected=false;
         try { (void)passive_index({1,-1}); } catch (const std::invalid_argument&) { rejected=true; }
         require(rejected,"reject gain");
-        std::cout << "NOVA optics analytical reference cases passed\n";
+        std::cout << "TOXAL optics analytical reference cases passed\n";
     } catch (const std::exception& e) {
         std::cerr << e.what() << '\n'; return 1;
     }

@@ -13,7 +13,7 @@ steps=${TOXAL_SCALE_STEPS:-1}
 early=${TOXAL_SCALE_EARLY_RELEASE:-0}
 recovery=${TOXAL_SCALE_RECOVERY:-0}
 checkpoint_store=${TOXAL_SCALE_CHECKPOINT_STORE:-}
-archive=${TOXAL_SCALE_CORE_ARCHIVE:-"$build/build/libnova_core.a"}
+archive=${TOXAL_SCALE_CORE_ARCHIVE:-"$build/build/libtoxal_core.a"}
 [[ "$materials" == dynamic || "$materials" == static ]] || {
     echo 'TOXAL_SCALE_CAPACITY must be dynamic or static' >&2; exit 2;
 }
@@ -60,7 +60,7 @@ PYCODE
         # Allow small zstd overhead above a conservative native-size bound.
         space=$((space+checkpoint+16*1024*1024))
     fi
-    recovery_compile=(-DNOVA_WITNESS_CHECKPOINT_V2)
+    recovery_compile=(-DTOXAL_WITNESS_CHECKPOINT_V2)
     command -v zstd >/dev/null || { echo 'Recovery requires zstd' >&2; exit 2; }
     witness_args=(--stream-save-v2 checkpoint.pipe scale.ledger 3)
 fi
@@ -99,8 +99,8 @@ if free < need:
     raise SystemExit(f"Only {free} free bytes; need {need} bytes for scale evidence.")
 PY
 phase=build_witness
-"${CXX:-c++}" -O3 -DNDEBUG -std=c++20 -DNOVA_WITNESS_STREAM_STEP_LEDGER \
-    -DNOVA_WITNESS_PHASE_TIMINGS -DNOVA_WITNESS_EARLY_RELEASE_IC0 "${recovery_compile[@]}" -I"$build/include" \
+"${CXX:-c++}" -O3 -DNDEBUG -std=c++20 -DTOXAL_WITNESS_STREAM_STEP_LEDGER \
+    -DTOXAL_WITNESS_PHASE_TIMINGS -DTOXAL_WITNESS_EARLY_RELEASE_IC0 "${recovery_compile[@]}" -I"$build/include" \
     "$here/verify_main_dynamic_capacity_3d.cpp" "$archive" -o solve
 phase=solve
 if [[ "$recovery" == 1 ]]; then

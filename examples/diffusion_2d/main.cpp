@@ -1,11 +1,11 @@
-#include "nova/fem/diffusion_2d.hpp"
+#include "toxal/fem/diffusion_2d.hpp"
 
 #include <cmath>
 #include <iomanip>
 #include <iostream>
 
 int main() {
-    nova::fem::ScalarDiffusion2DProblem problem;
+    toxal::fem::ScalarDiffusion2DProblem problem;
     problem.mesh.nodes = {
         {0.0, 0.0},
         {1.0, 0.0},
@@ -30,9 +30,9 @@ int main() {
         {3, -2.0}
     };
 
-    const auto result = nova::fem::solve_scalar_diffusion_2d(problem);
+    const auto result = toxal::fem::solve_scalar_diffusion_2d(problem);
 
-    std::cout << "NOVA - 2D P1 triangular diffusion benchmark\n";
+    std::cout << "TOXAL - 2D P1 triangular diffusion benchmark\n";
     std::cout << "Exact solution: u(x,y) = 1 + 2x - 3y\n";
     std::cout << "Solver: " << result.linear_solver.message << '\n';
     std::cout << "Iterations: " << result.linear_solver.iterations << '\n';

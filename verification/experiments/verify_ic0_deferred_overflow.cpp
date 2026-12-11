@@ -15,7 +15,7 @@
 
 namespace {
 using Index=std::uint32_t;
-using namespace nova::linalg::detail;
+using namespace toxal::linalg::detail;
 using Indices=std::vector<Index>;
 using Values=std::vector<double>;
 void check(bool valid,const char* message) {

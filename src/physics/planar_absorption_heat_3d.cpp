@@ -1,5 +1,5 @@
-#include "nova/physics/planar_absorption_heat_3d.hpp"
-#include "nova/fem/tetrahedron_h1.hpp"
+#include "toxal/physics/planar_absorption_heat_3d.hpp"
+#include "toxal/fem/tetrahedron_h1.hpp"
 
 #include <algorithm>
 #include <array>
@@ -8,7 +8,7 @@
 #include <stdexcept>
 #include <utility>
 
-namespace nova::physics {
+namespace toxal::physics {
 namespace {
 
 using Heights = std::array<long double, 4>;
@@ -354,4 +354,4 @@ std::vector<double> average_planar_p1_field_3d(
     return means;
 }
 
-} // namespace nova::physics
+} // namespace toxal::physics

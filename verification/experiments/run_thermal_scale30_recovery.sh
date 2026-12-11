@@ -58,7 +58,7 @@ import shutil,sys
 src,dst=sys.stdin.buffer,sys.stdout.buffer
 header=src.readline(128)
 time=src.readline(128)
-assert header==b"NOVA_THERMAL_CHECKPOINT_3D 2\n" and time.startswith(b"time ") and time.endswith(b"\n")
+assert header==b"TOXAL_THERMAL_CHECKPOINT_3D 2\n" and time.startswith(b"time ") and time.endswith(b"\n")
 i=next(i for i,c in enumerate(time) if 48<=c<=57)
 dst.write(header+time[:i]+(b"8" if time[i]==57 else b"9")+time[i+1:])
 shutil.copyfileobj(src,dst,1024*1024)

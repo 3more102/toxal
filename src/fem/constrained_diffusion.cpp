@@ -1,11 +1,11 @@
 #include "constrained_diffusion.hpp"
 
-#include "nova/linalg/conjugate_gradient.hpp"
+#include "toxal/linalg/conjugate_gradient.hpp"
 
 #include <cmath>
 #include <stdexcept>
 
-namespace nova::fem::detail {
+namespace toxal::fem::detail {
 
 linalg::SolverResult solve_constrained_diffusion(
     std::vector<linalg::Triplet> entries, std::vector<double> rhs,
@@ -42,4 +42,4 @@ linalg::SolverResult solve_constrained_diffusion(
     return linalg::solve_conjugate_gradient(matrix, rhs, options, initial);
 }
 
-} // namespace nova::fem::detail
+} // namespace toxal::fem::detail

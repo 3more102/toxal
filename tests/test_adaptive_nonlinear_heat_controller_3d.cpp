@@ -1,7 +1,7 @@
 #include "test_framework.hpp"
-#include "nova/fem/adaptive_nonlinear_heat_3d.hpp"
-#include "nova/io/adaptive_nonlinear_heat_checkpoint_3d.hpp"
-#include "nova/io/thermal_checkpoint_3d.hpp"
+#include "toxal/fem/adaptive_nonlinear_heat_3d.hpp"
+#include "toxal/io/adaptive_nonlinear_heat_checkpoint_3d.hpp"
+#include "toxal/io/thermal_checkpoint_3d.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -11,7 +11,7 @@
 #include <string>
 
 namespace {
-using namespace nova::fem;
+using namespace toxal::fem;
 
 TransientHeat3DProblem fixture() {
     TransientHeat3DProblem p;
@@ -38,7 +38,7 @@ bool fails(F operation) {
 }
 }
 
-NOVA_TEST(adaptive_nonlinear_controller_matches_independent_uniform_heating) {
+TOXAL_TEST(adaptive_nonlinear_controller_matches_independent_uniform_heating) {
     const auto p = fixture();
     const auto law = material();
     auto state = initial(p);
@@ -47,26 +47,26 @@ NOVA_TEST(adaptive_nonlinear_controller_matches_independent_uniform_heating) {
     double source = 0;
     std::size_t observed_rejections = 0;
     while (const auto trial = advance_adaptive_nonlinear_heat_3d(p,law,options,state)) {
-        NOVA_REQUIRE(!trial->attempts.empty());
-        NOVA_REQUIRE(trial->attempts.back().status == NonlinearHeatAdaptiveStatus3D::Accepted);
+        TOXAL_REQUIRE(!trial->attempts.empty());
+        TOXAL_REQUIRE(trial->attempts.back().status == NonlinearHeatAdaptiveStatus3D::Accepted);
         observed_rejections += trial->attempts.size()-1;
         for (auto i=trial->attempts.begin(); i!=trial->attempts.end()-1; ++i) {
-            NOVA_REQUIRE(i->status == NonlinearHeatAdaptiveStatus3D::TemporalError);
+            TOXAL_REQUIRE(i->status == NonlinearHeatAdaptiveStatus3D::TemporalError);
         }
         const auto& [first,last] = trial->accepted_half_budgets;
-        NOVA_REQUIRE(first.time < last.time && last.time == state.time);
+        TOXAL_REQUIRE(first.time < last.time && last.time == state.time);
         source += first.source_energy+last.source_energy;
-        NOVA_REQUIRE(std::abs(first.balance_residual) < 1e-9 && std::abs(last.balance_residual) < 1e-9);
+        TOXAL_REQUIRE(std::abs(first.balance_residual) < 1e-9 && std::abs(last.balance_residual) < 1e-9);
     }
-    NOVA_REQUIRE(state.time == 1 && state.accepted_steps > 10);
-    NOVA_REQUIRE(state.rejected_steps == observed_rejections && observed_rejections > 0);
+    TOXAL_REQUIRE(state.time == 1 && state.accepted_steps > 10);
+    TOXAL_REQUIRE(state.rejected_steps == observed_rejections && observed_rejections > 0);
     // Continuous H change is 8 J and T=302 K. Backward quadrature is
     // first order, so compare to independent targets with finite tolerance.
-    for (const auto t : state.temperature) NOVA_REQUIRE_NEAR(t,302.,0.02);
-    NOVA_REQUIRE_NEAR(source,8.,0.08);
+    for (const auto t : state.temperature) TOXAL_REQUIRE_NEAR(t,302.,0.02);
+    TOXAL_REQUIRE_NEAR(source,8.,0.08);
 }
 
-NOVA_TEST(adaptive_nonlinear_controller_replays_verified_checkpoint_exactly) {
+TOXAL_TEST(adaptive_nonlinear_controller_replays_verified_checkpoint_exactly) {
     const auto p=fixture();
     const auto law=material();
     auto original=initial(p);
@@ -74,55 +74,63 @@ NOVA_TEST(adaptive_nonlinear_controller_replays_verified_checkpoint_exactly) {
     opts.end_time=.31;
     opts.tolerance_kelvin=1e-3;
     for (int i=0;i<3;++i) {
-        NOVA_REQUIRE(advance_adaptive_nonlinear_heat_3d(p,law,opts,original).has_value());
+        TOXAL_REQUIRE(advance_adaptive_nonlinear_heat_3d(p,law,opts,original).has_value());
     }
     std::stringstream checkpoint;
-    nova::io::write_adaptive_nonlinear_heat_checkpoint_3d(checkpoint,p.diffusion.mesh,original,42);
-    auto restored=nova::io::read_adaptive_nonlinear_heat_checkpoint_3d(checkpoint,p.diffusion.mesh,42);
-    NOVA_REQUIRE(same(original,restored));
+    toxal::io::write_adaptive_nonlinear_heat_checkpoint_3d(checkpoint,p.diffusion.mesh,original,42);
+    auto restored=toxal::io::read_adaptive_nonlinear_heat_checkpoint_3d(checkpoint,p.diffusion.mesh,42);
+    TOXAL_REQUIRE(same(original,restored));
+    auto old=checkpoint.str();
+    const auto nested=old.find("TOXAL_THERMAL_CHECKPOINT_3D");
+    TOXAL_REQUIRE(nested!=std::string::npos && old.starts_with("TOXAL_ADAPTIVE_NONLINEAR_HEAT_3D"));
+    old.replace(nested,5,"\x4e\x4f\x56\x41");
+    old.replace(0,5,"\x4e\x4f\x56\x41");
+    std::istringstream legacy(old);
+    TOXAL_REQUIRE(same(original,toxal::io::read_adaptive_nonlinear_heat_checkpoint_3d(
+        legacy,p.diffusion.mesh,42)));
     for (;;) {
         const auto a=advance_adaptive_nonlinear_heat_3d(p,law,opts,original);
         const auto b=advance_adaptive_nonlinear_heat_3d(p,law,opts,restored);
-        NOVA_REQUIRE(same(original,restored));
-        NOVA_REQUIRE(a.has_value()==b.has_value());
+        TOXAL_REQUIRE(same(original,restored));
+        TOXAL_REQUIRE(a.has_value()==b.has_value());
         if (!a) break;
-        NOVA_REQUIRE(a->attempts.size()==b->attempts.size());
+        TOXAL_REQUIRE(a->attempts.size()==b->attempts.size());
         for (std::size_t i=0;i<a->attempts.size();++i) {
-            NOVA_REQUIRE(a->attempts[i].width==b->attempts[i].width);
-            NOVA_REQUIRE(a->attempts[i].status==b->attempts[i].status);
-            NOVA_REQUIRE(a->attempts[i].estimated_error_kelvin==b->attempts[i].estimated_error_kelvin);
+            TOXAL_REQUIRE(a->attempts[i].width==b->attempts[i].width);
+            TOXAL_REQUIRE(a->attempts[i].status==b->attempts[i].status);
+            TOXAL_REQUIRE(a->attempts[i].estimated_error_kelvin==b->attempts[i].estimated_error_kelvin);
         }
         for (std::size_t i=0;i<2;++i) {
             const auto& x=a->accepted_half_budgets[i];
             const auto& y=b->accepted_half_budgets[i];
-            NOVA_REQUIRE(x.time==y.time && x.heat_content==y.heat_content && x.source_energy==y.source_energy);
-            NOVA_REQUIRE(x.neumann_energy==y.neumann_energy && x.robin_energy==y.robin_energy &&
+            TOXAL_REQUIRE(x.time==y.time && x.heat_content==y.heat_content && x.source_energy==y.source_energy);
+            TOXAL_REQUIRE(x.neumann_energy==y.neumann_energy && x.robin_energy==y.robin_energy &&
                          x.dirichlet_energy==y.dirichlet_energy && x.balance_residual==y.balance_residual);
         }
     }
-    NOVA_REQUIRE(restored.time==opts.end_time);
+    TOXAL_REQUIRE(restored.time==opts.end_time);
 }
 
-NOVA_TEST(adaptive_nonlinear_controller_rolls_back_exhausted_or_invalid_trials) {
+TOXAL_TEST(adaptive_nonlinear_controller_rolls_back_exhausted_or_invalid_trials) {
     const auto p=fixture();
     const auto law=material();
     const auto before=initial(p);
     auto state=before;
     NonlinearHeatControllerOptions3D opt;
     opt.max_attempts=1;
-    NOVA_REQUIRE(fails<std::runtime_error>([&]{static_cast<void>(advance_adaptive_nonlinear_heat_3d(p,law,opt,state));}));
-    NOVA_REQUIRE(same(state,before));
+    TOXAL_REQUIRE(fails<std::runtime_error>([&]{static_cast<void>(advance_adaptive_nonlinear_heat_3d(p,law,opt,state));}));
+    TOXAL_REQUIRE(same(state,before));
     opt.max_attempts=100;
     opt.min_step=opt.max_step=0.2;
-    NOVA_REQUIRE(fails<std::runtime_error>([&]{static_cast<void>(advance_adaptive_nonlinear_heat_3d(p,law,opt,state));}));
-    NOVA_REQUIRE(same(state,before));
+    TOXAL_REQUIRE(fails<std::runtime_error>([&]{static_cast<void>(advance_adaptive_nonlinear_heat_3d(p,law,opt,state));}));
+    TOXAL_REQUIRE(same(state,before));
     opt.min_step=0.01;
     opt.tolerance_kelvin=std::numeric_limits<double>::infinity();
-    NOVA_REQUIRE(fails<std::invalid_argument>([&]{static_cast<void>(advance_adaptive_nonlinear_heat_3d(p,law,opt,state));}));
-    NOVA_REQUIRE(same(state,before));
+    TOXAL_REQUIRE(fails<std::invalid_argument>([&]{static_cast<void>(advance_adaptive_nonlinear_heat_3d(p,law,opt,state));}));
+    TOXAL_REQUIRE(same(state,before));
 }
 
-NOVA_TEST(adaptive_nonlinear_controller_clips_final_width_below_minimum) {
+TOXAL_TEST(adaptive_nonlinear_controller_clips_final_width_below_minimum) {
     const auto p=fixture();
     const auto law=material();
     auto state=initial(p);
@@ -131,52 +139,52 @@ NOVA_TEST(adaptive_nonlinear_controller_clips_final_width_below_minimum) {
     opts.min_step=.1;
     opts.tolerance_kelvin=.01;
     const auto run=advance_adaptive_nonlinear_heat_3d(p,law,opts,state);
-    NOVA_REQUIRE(run.has_value() && run->attempts.size()==1);
-    NOVA_REQUIRE(run->attempts[0].width==opts.end_time && state.time==opts.end_time);
-    NOVA_REQUIRE(!advance_adaptive_nonlinear_heat_3d(p,law,opts,state).has_value());
+    TOXAL_REQUIRE(run.has_value() && run->attempts.size()==1);
+    TOXAL_REQUIRE(run->attempts[0].width==opts.end_time && state.time==opts.end_time);
+    TOXAL_REQUIRE(!advance_adaptive_nonlinear_heat_3d(p,law,opts,state).has_value());
 }
 
-NOVA_TEST(adaptive_nonlinear_checkpoint_rejects_wrong_case_mesh_and_split_native_state) {
+TOXAL_TEST(adaptive_nonlinear_checkpoint_rejects_wrong_case_mesh_and_split_native_state) {
     const auto p=fixture();
     const auto law=material();
     auto state=initial(p);
     NonlinearHeatControllerOptions3D options;
-    NOVA_REQUIRE(advance_adaptive_nonlinear_heat_3d(p,law,options,state).has_value());
-    using nova::io::read_adaptive_nonlinear_heat_checkpoint_3d;
+    TOXAL_REQUIRE(advance_adaptive_nonlinear_heat_3d(p,law,options,state).has_value());
+    using toxal::io::read_adaptive_nonlinear_heat_checkpoint_3d;
     std::ostringstream out;
-    nova::io::write_adaptive_nonlinear_heat_checkpoint_3d(out,p.diffusion.mesh,state,42);
+    toxal::io::write_adaptive_nonlinear_heat_checkpoint_3d(out,p.diffusion.mesh,state,42);
     const auto saved=out.str();
     auto mesh=p.diffusion.mesh;
     mesh.nodes[0].x=0.02;
     {
         std::istringstream data(saved);
-        NOVA_REQUIRE(fails<std::invalid_argument>([&]{static_cast<void>(read_adaptive_nonlinear_heat_checkpoint_3d(data,mesh,42));}));
+        TOXAL_REQUIRE(fails<std::invalid_argument>([&]{static_cast<void>(read_adaptive_nonlinear_heat_checkpoint_3d(data,mesh,42));}));
     }
     {
         std::istringstream data(saved);
-        NOVA_REQUIRE(fails<std::invalid_argument>([&]{static_cast<void>(read_adaptive_nonlinear_heat_checkpoint_3d(data,p.diffusion.mesh,43));}));
+        TOXAL_REQUIRE(fails<std::invalid_argument>([&]{static_cast<void>(read_adaptive_nonlinear_heat_checkpoint_3d(data,p.diffusion.mesh,43));}));
     }
     std::ostringstream different_native;
     auto changed=state.temperature;
     changed[0]+=0.1;
-    nova::io::write_checksummed_transient_heat_checkpoint_3d(different_native,p.diffusion.mesh,state.time,changed);
+    toxal::io::write_checksummed_transient_heat_checkpoint_3d(different_native,p.diffusion.mesh,state.time,changed);
     // The replacement is a valid native v2 field with its own correct CRC.
     // The outer controller envelope must reject the mix across records.
     const auto newline=saved.find('\n')+1;
     for (auto bytes : {saved.substr(0,newline)+different_native.str(), saved.substr(0,saved.size()-19),
                        std::string(300,'x')+"\n"+saved.substr(newline)}) {
         std::istringstream data(bytes);
-        NOVA_REQUIRE(fails<std::invalid_argument>([&]{static_cast<void>(read_adaptive_nonlinear_heat_checkpoint_3d(data,p.diffusion.mesh,42));}));
+        TOXAL_REQUIRE(fails<std::invalid_argument>([&]{static_cast<void>(read_adaptive_nonlinear_heat_checkpoint_3d(data,p.diffusion.mesh,42));}));
     }
     // Change a syntactically valid controller width, leave both CRCs unchanged.
     auto header=saved;
     const auto width=header.find(' ',header.find(" 42 ")+4);
     header.replace(header.find(" 42 ")+4, width-(header.find(" 42 ")+4),"0.2");
     std::istringstream data(header);
-    NOVA_REQUIRE(fails<std::invalid_argument>([&]{static_cast<void>(read_adaptive_nonlinear_heat_checkpoint_3d(data,p.diffusion.mesh,42));}));
+    TOXAL_REQUIRE(fails<std::invalid_argument>([&]{static_cast<void>(read_adaptive_nonlinear_heat_checkpoint_3d(data,p.diffusion.mesh,42));}));
 }
 
-NOVA_TEST(adaptive_nonlinear_controller_reports_optional_physical_half_step_audits) {
+TOXAL_TEST(adaptive_nonlinear_controller_reports_optional_physical_half_step_audits) {
     const auto p=fixture();
     const auto law=material();
     auto baseline=initial(p);
@@ -186,24 +194,24 @@ NOVA_TEST(adaptive_nonlinear_controller_reports_optional_physical_half_step_audi
     const auto a=advance_adaptive_nonlinear_heat_3d(p,law,opts,baseline);
     opts.step_options.max_abs_physical_balance_joules=1e-8;
     const auto b=advance_adaptive_nonlinear_heat_3d(p,law,opts,audited);
-    NOVA_REQUIRE(a && b && same(baseline,audited));
+    TOXAL_REQUIRE(a && b && same(baseline,audited));
     for (std::size_t i=0;i<2;++i) {
-        NOVA_REQUIRE(!a->accepted_half_storage_audits[i] && b->accepted_half_storage_audits[i]);
+        TOXAL_REQUIRE(!a->accepted_half_storage_audits[i] && b->accepted_half_storage_audits[i]);
         const auto& audit=*b->accepted_half_storage_audits[i];
         const auto& ledger=b->accepted_half_budgets[i];
-        NOVA_REQUIRE_NEAR(audit.enthalpy_change_joules,ledger.source_energy,1e-9);
-        NOVA_REQUIRE(std::abs(audit.balance_residual_joules)<1e-9);
+        TOXAL_REQUIRE_NEAR(audit.enthalpy_change_joules,ledger.source_energy,1e-9);
+        TOXAL_REQUIRE(std::abs(audit.balance_residual_joules)<1e-9);
     }
     const auto unchanged=initial(p);
     auto rejected=unchanged;
     opts.step_options.max_abs_physical_balance_joules=-1.;
-    NOVA_REQUIRE(fails<std::invalid_argument>([&]{
+    TOXAL_REQUIRE(fails<std::invalid_argument>([&]{
         (void)advance_adaptive_nonlinear_heat_3d(p,law,opts,rejected);
     }));
-    NOVA_REQUIRE(same(rejected,unchanged));
+    TOXAL_REQUIRE(same(rejected,unchanged));
 }
 
-NOVA_TEST(adaptive_nonlinear_controller_integrates_positive_interior_capacity) {
+TOXAL_TEST(adaptive_nonlinear_controller_integrates_positive_interior_capacity) {
     const auto p=fixture();
     auto state=initial(p);
     auto opts=NonlinearHeatControllerOptions3D{};
@@ -211,10 +219,10 @@ NOVA_TEST(adaptive_nonlinear_controller_integrates_positive_interior_capacity) {
     opts.step_options.integrate_enthalpy_capacity=true;
     opts.step_options.max_abs_physical_balance_joules=1e-8;
     const auto result=advance_adaptive_nonlinear_heat_3d(p,material(),opts,state);
-    NOVA_REQUIRE(result && state.time>0.);
+    TOXAL_REQUIRE(result && state.time>0.);
     for (std::size_t i=0;i<2;++i) {
         const auto& audit=result->accepted_half_storage_audits[i];
-        NOVA_REQUIRE(audit && std::abs(audit->balance_residual_joules)<1e-9);
+        TOXAL_REQUIRE(audit && std::abs(audit->balance_residual_joules)<1e-9);
     }
     // Give the same entry point a constitutive law that turns invalid at an
     // interior temperature but is positive at the old field.
@@ -222,8 +230,8 @@ NOVA_TEST(adaptive_nonlinear_controller_integrates_positive_interior_capacity) {
     const auto accepted=trial;
     auto bad=material();
     bad.enthalpy_secant=[](double a,double b){return b>a+1e-6 ? -1. : 4.;};
-    NOVA_REQUIRE(fails<std::invalid_argument>([&]{
+    TOXAL_REQUIRE(fails<std::invalid_argument>([&]{
         (void)advance_adaptive_nonlinear_heat_3d(p,bad,opts,trial);
     }));
-    NOVA_REQUIRE(same(accepted,trial));
+    TOXAL_REQUIRE(same(accepted,trial));
 }

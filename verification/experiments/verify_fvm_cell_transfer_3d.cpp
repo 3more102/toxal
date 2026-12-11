@@ -1,4 +1,4 @@
-#include "nova/fvm/conservative_cell_transfer_3d.hpp"
+#include "toxal/fvm/conservative_cell_transfer_3d.hpp"
 
 #include <algorithm>
 #include <array>
@@ -11,7 +11,7 @@
 #include <vector>
 
 int main(int argc, char** argv) {
-    using nova::fvm::CartesianCellFaces3D;
+    using toxal::fvm::CartesianCellFaces3D;
     const bool scale=argc==2 && std::string_view(argv[1])=="--scale";
     if (argc>2 || (argc==2 && !scale)) return 2;
     const std::size_t n=scale?80:8, m=scale?96:11;
@@ -44,7 +44,7 @@ int main(int argc, char** argv) {
                                 (src[1][j]<cut[1]?low[1]:high[1])*
                                 (src[2][k]<cut[2]?low[2]:high[2]));
     const auto start=std::chrono::steady_clock::now();
-    const auto result=nova::fvm::transfer_cell_averages_3d(src,dst,input);
+    const auto result=toxal::fvm::transfer_cell_averages_3d(src,dst,input);
     const auto seconds=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
     long double whole=0;
     double max_error=0;

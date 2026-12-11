@@ -1,11 +1,11 @@
 #pragma once
 
-#include "nova/fvm/heat_boundary_kind.hpp"
+#include "toxal/fvm/heat_boundary_kind.hpp"
 
 #include <cmath>
 #include <stdexcept>
 
-namespace nova::fvm::detail {
+namespace toxal::fvm::detail {
 
 inline double checked(long double value) {
     const auto out=static_cast<double>(value);
@@ -53,4 +53,4 @@ inline double internal_conductance(double a,double b,double half,double area) {
     return internal_conductance(a,b,half,half,area);
 }
 
-} // namespace nova::fvm::detail
+} // namespace toxal::fvm::detail

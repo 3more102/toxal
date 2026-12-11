@@ -1,4 +1,4 @@
-#include "nova/fem/transient_heat_3d.hpp"
+#include "toxal/fem/transient_heat_3d.hpp"
 #include "linux_process_peak.hpp"
 #include "../../src/fem/transient_heat_3d_internal.hpp"
 
@@ -16,7 +16,7 @@
 #include <sys/resource.h>
 
 int main(int argc, char** argv) {
-    using namespace nova::fem;
+    using namespace toxal::fem;
     using Clock = std::chrono::steady_clock;
     const auto require = [](bool ok, const char* what) { if (!ok) throw std::runtime_error(what); };
     try {
@@ -149,7 +149,7 @@ int main(int argc, char** argv) {
         TransientHeat3DOptions o;
         o.scheme=TransientHeat3DScheme::CrankNicolson;
         o.start_time=start; o.time_step=step; o.steps=2;
-        o.solver_options={4000,1e-12,1e-13,nova::linalg::PreconditionerType::IncompleteCholesky0};
+        o.solver_options={4000,1e-12,1e-13,toxal::linalg::PreconditionerType::IncompleteCholesky0};
         o.retain_step_solutions=false;
         double field_error=0, storage_error=0, reaction_error=0, robin_error=0, source_error=0, balance=0;
         std::size_t iterations=0;

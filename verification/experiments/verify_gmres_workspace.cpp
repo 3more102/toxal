@@ -1,4 +1,4 @@
-#include "nova/linalg/gmres.hpp"
+#include "toxal/linalg/gmres.hpp"
 
 #include <algorithm>
 #include <bit>
@@ -31,7 +31,7 @@ void operator delete(void* ptr) noexcept { std::free(ptr); }
 void operator delete(void* ptr, std::size_t) noexcept { std::free(ptr); }
 
 int main(int argc, char** argv) {
-    using namespace nova::linalg;
+    using namespace toxal::linalg;
     const auto require = [](bool condition, const char* reason) {
         if (!condition) throw std::runtime_error(reason);
     };

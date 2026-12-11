@@ -13,7 +13,7 @@ for version in previous candidate; do
     checkout=${!version}
     "${CXX:-c++}" -Wall -Wextra -Wpedantic -O3 -DNDEBUG -std=c++20 \
         -I"$checkout/include" "$here/verify_main_dynamic_capacity_3d.cpp" \
-        "$checkout/build/libnova_core.a" -o "$version"
+        "$checkout/build/libtoxal_core.a" -o "$version"
 done
 header='version,cells,K_ratio,mode,outcome,callbacks,total_iterations,max_cg_gate_fraction,max_field_K,max_storage_J,max_weak_reaction_J,max_wall_flux_J,max_exact_rounded_wall_flux_J,max_weak_vs_wall_J,max_balance_J,max_source_J,max_robin_J,rejected_step,rejected_time_s,rejected_residual_J,solver_s,peak_RSS_KiB,peak_virtual_KiB'
 echo "$header" > proof.csv

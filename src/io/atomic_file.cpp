@@ -16,7 +16,7 @@
 #include <windows.h>
 #endif
 
-namespace nova::io::detail {
+namespace toxal::io::detail {
 namespace {
 namespace fs = std::filesystem;
 
@@ -25,7 +25,7 @@ void reject_unsafe_destination(const fs::path& path) {
     if (fs::is_symlink(status) ||
         (fs::exists(status) && !fs::is_regular_file(status))) {
         throw std::invalid_argument(
-            "NOVA file destination must not be a symlink or non-file.");
+            "TOXAL file destination must not be a symlink or non-file.");
     }
 }
 
@@ -33,14 +33,14 @@ fs::path reserve_staging_directory(const fs::path& parent) {
     std::random_device randomness;
     for (unsigned attempt = 0; attempt < 64U; ++attempt) {
         std::ostringstream name;
-        name << ".nova-staging-" << std::hex
+        name << ".toxal-staging-" << std::hex
              << randomness() << '-' << randomness() << '-' << attempt;
         const auto candidate = parent / name.str();
         if (fs::create_directory(candidate)) {
             return candidate;
         }
     }
-    throw std::runtime_error("Cannot reserve a unique NOVA staging directory.");
+    throw std::runtime_error("Cannot reserve a unique TOXAL staging directory.");
 }
 
 class StagingDirectory {
@@ -79,7 +79,7 @@ void replace_file(const fs::path& staged, const fs::path& destination) {
     if (!success) {
         throw std::system_error(
             static_cast<int>(::GetLastError()), std::system_category(),
-            "Failed to publish staged NOVA file");
+            "Failed to publish staged TOXAL file");
     }
 #else
     fs::rename(staged, destination);
@@ -91,21 +91,21 @@ void write_atomic_file(const fs::path& destination,
                        const std::function<void(std::ostream&)>& write,
                        const std::function<void(const fs::path&)>& verify) {
     if (destination.empty() || destination.filename().empty()) {
-        throw std::invalid_argument("NOVA file destination requires a filename.");
+        throw std::invalid_argument("TOXAL file destination requires a filename.");
     }
     reject_unsafe_destination(destination);
     const auto parent = destination.has_parent_path() ? destination.parent_path() : fs::path(".");
     StagingDirectory temporary(reserve_staging_directory(parent));
     const auto record = temporary.record();
     std::ofstream file(record, std::ios::binary | std::ios::trunc);
-    if (!file) throw std::runtime_error("Cannot open NOVA staging file.");
+    if (!file) throw std::runtime_error("Cannot open TOXAL staging file.");
     write(file);
     file.flush();
-    if (!file) throw std::runtime_error("Cannot flush NOVA staging file.");
+    if (!file) throw std::runtime_error("Cannot flush TOXAL staging file.");
     file.close();
-    if (!file) throw std::runtime_error("Cannot close NOVA staging file.");
+    if (!file) throw std::runtime_error("Cannot close TOXAL staging file.");
     if (verify) verify(record);
     replace_file(record, destination);
 }
 
-} // namespace nova::io::detail
+} // namespace toxal::io::detail

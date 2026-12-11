@@ -1,12 +1,12 @@
 #include "ic0_apply_dispatch.hpp"
 #include "ic0_factor_kernel.hpp"
 
-namespace nova::linalg::detail {
+namespace toxal::linalg::detail {
 namespace {
 
 #if defined(__linux__) && defined(__x86_64__) && defined(__GNUC__) && \
-    !defined(__clang__) && !defined(NOVA_DISABLE_X86_FMA_IC0)
-#define NOVA_LOCAL_X86_FMA_IC0 1
+    !defined(__clang__) && !defined(TOXAL_DISABLE_X86_FMA_IC0)
+#define TOXAL_LOCAL_X86_FMA_IC0 1
 template<class Index>
 [[gnu::target("avx,fma"), gnu::optimize("fp-contract=off"), gnu::noinline]]
 void apply_x86_fma(const std::vector<Index>& offsets, const std::vector<Index>& columns,
@@ -21,7 +21,7 @@ void apply_x86_fma(const std::vector<Index>& offsets, const std::vector<Index>& 
 } // namespace
 
 Ic0ApplyKernels choose_ic0_apply_kernels(bool allow_cpu_dispatch) noexcept {
-#ifdef NOVA_LOCAL_X86_FMA_IC0
+#ifdef TOXAL_LOCAL_X86_FMA_IC0
     // GCC's x86 feature initialization accounts for OS AVX state support.
     // No enhanced instruction is reachable through the selector itself.
     if (allow_cpu_dispatch &&
@@ -34,4 +34,4 @@ Ic0ApplyKernels choose_ic0_apply_kernels(bool allow_cpu_dispatch) noexcept {
     return {&apply_ic0_factor<std::uint32_t>, &apply_ic0_factor<std::size_t>, false};
 }
 
-} // namespace nova::linalg::detail
+} // namespace toxal::linalg::detail

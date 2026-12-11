@@ -1,4 +1,4 @@
-#include "nova/model/tabulated_thermal_material_3d.hpp"
+#include "toxal/model/tabulated_thermal_material_3d.hpp"
 
 #include <charconv>
 #include <cmath>
@@ -22,15 +22,15 @@ double parse_number(std::string_view text, const char* name) {
 }
 
 int main(int argc, char** argv) {
-    using namespace nova::fem;
+    using namespace toxal::fem;
     if (argc != 5) {
-        std::cerr << "Usage: nova_tabulated_thermal_material_3d TABLE START_K SOURCE_W_PER_M3 STEP_S\n";
+        std::cerr << "Usage: toxal_tabulated_thermal_material_3d TABLE START_K SOURCE_W_PER_M3 STEP_S\n";
         return 2;
     }
     try {
         std::ifstream input(argv[1], std::ios::binary);
         if (!input) throw std::invalid_argument("Cannot open the thermal material table.");
-        const auto material = nova::model::read_tabulated_thermal_material_3d(input);
+        const auto material = toxal::model::read_tabulated_thermal_material_3d(input);
         const double start = parse_number(argv[2], "Invalid starting temperature in kelvins.");
         const double source = parse_number(argv[3], "Invalid volumetric source in W/m³.");
         const double seconds = parse_number(argv[4], "Invalid step duration in seconds.");

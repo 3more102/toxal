@@ -26,11 +26,11 @@ Linux `VmPeak` separately reports peak virtual address space. Neither
 counts only solver allocations.
 
 ```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DNOVA_BUILD_TESTS=ON
-cmake --build build --target nova_adaptive_space_time_tensor nova_adaptive_cubic_time nova_tests
-ctest --test-dir build -R 'nova_adaptive_.*cache_release|nova_unit_tests' --output-on-failure
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DTOXAL_BUILD_TESTS=ON
+cmake --build build --target toxal_adaptive_space_time_tensor toxal_adaptive_cubic_time toxal_tests
+ctest --test-dir build -R 'toxal_adaptive_.*cache_release|toxal_unit_tests' --output-on-failure
 for policy in keep release; do
-  (ulimit -v 1048576; taskset -c 8 ./build/nova_adaptive_space_time_tensor 48 full adaptive-profile ic0 "$policy")
+  (ulimit -v 1048576; taskset -c 8 ./build/toxal_adaptive_space_time_tensor 48 full adaptive-profile ic0 "$policy")
 done
 ```
 

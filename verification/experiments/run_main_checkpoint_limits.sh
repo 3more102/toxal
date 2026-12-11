@@ -13,7 +13,7 @@ cd "$4"
 for v in previous candidate; do
     src=${!v}
     "${CXX:-c++}" -std=c++20 -Wall -Wextra -Wpedantic -O3 -DNDEBUG -I"$src/include" \
-        "$here/verify_main_checkpoint_inspect_3d.cpp" "$src/build/libnova_core.a" -o "$v"
+        "$here/verify_main_checkpoint_inspect_3d.cpp" "$src/build/libtoxal_core.a" -o "$v"
 done
 for sample in 1 2; do
     if [[ $sample == 1 ]]; then order=(previous candidate); else order=(candidate previous); fi

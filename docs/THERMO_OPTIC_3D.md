@@ -1,6 +1,6 @@
 # Self-consistent 3D thermo-optic feedback
 
-NOVA's one-way Maxwell-to-thermal solver transfers the exactly integrated dielectric loss from each Nédélec tetrahedron into the corresponding P1 thermal cell. This extension closes the stationary feedback loop by updating the optical permittivity from the cell-average temperature and repeating both solves.
+TOXAL's one-way Maxwell-to-thermal solver transfers the exactly integrated dielectric loss from each Nédélec tetrahedron into the corresponding P1 thermal cell. This extension closes the stationary feedback loop by updating the optical permittivity from the cell-average temperature and repeating both solves.
 
 For cell c, the supported constitutive law is
 

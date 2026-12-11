@@ -1,11 +1,11 @@
-#include "nova/physics/thermo_optic_3d.hpp"
+#include "toxal/physics/thermo_optic_3d.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
 #include <utility>
 
-namespace nova::physics {
+namespace toxal::physics {
 namespace {
 
 bool finite(std::complex<double> value) {
@@ -179,4 +179,4 @@ ThermoOptic3DResult solve_thermo_optic_3d(
     return result;
 }
 
-} // namespace nova::physics
+} // namespace toxal::physics

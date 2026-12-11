@@ -1,6 +1,6 @@
 # 3D one-way electrothermal DC Joule coupling (experimental)
 
-Public header: nova/physics/electrothermal_3d.hpp
+Public header: toxal/physics/electrothermal_3d.hpp
 Public API: solve_one_way_electrothermal_3d
 
 ## Equations and SI units
@@ -12,7 +12,7 @@ density (A/m^3). Prescribed outward Neumann current flux is positive
 out of the conductor.
 
 Dissipation: q_J = E dot J = grad V dot sigma grad V (W/m^3),
-E = -grad V. Each P1 tetrahedron has constant grad V; NOVA uses
+E = -grad V. Each P1 tetrahedron has constant grad V; TOXAL uses
 the conductivity quadrature of its P1 solver for its averaged q_J.
 
 Thermal conduction: -div(k grad T) = q_J + q_base, with k in W/(m K),
@@ -27,7 +27,7 @@ not an independently equilibrated face flux.
 
 ## Reproduction
 
-Build and run the nova_electrothermal_3d example. The unit-cube
+Build and run the toxal_electrothermal_3d example. The unit-cube
 reference has sigma=2 S/m, V(0)=0, V(1)=10 V, k=4 W/(m K),
 T(0)=T(1)=300 K, and insulated lateral faces.
 

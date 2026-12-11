@@ -1,4 +1,4 @@
-#include "nova/model/tabulated_thermal_material_3d.hpp"
+#include "toxal/model/tabulated_thermal_material_3d.hpp"
 
 #include <algorithm>
 #include <bit>
@@ -15,7 +15,7 @@
 #include <string_view>
 #include <vector>
 
-namespace nova::model {
+namespace toxal::model {
 namespace {
 struct Sample {
     double t, c;
@@ -208,4 +208,4 @@ fem::NonlinearHeatMaterial3D read_tabulated_thermal_material_3d(std::istream& in
 fem::NonlinearHeatMaterial3D read_tabulated_thermal_material_3d_grouped(std::istream& input) {
     return read_material(input,true);
 }
-} // namespace nova::model
+} // namespace toxal::model

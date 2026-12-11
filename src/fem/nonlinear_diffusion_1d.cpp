@@ -1,6 +1,6 @@
-#include "nova/fem/nonlinear_diffusion_1d.hpp"
+#include "toxal/fem/nonlinear_diffusion_1d.hpp"
 
-#include "nova/linalg/csr_matrix.hpp"
+#include "toxal/linalg/csr_matrix.hpp"
 
 #include <array>
 #include <cmath>
@@ -9,7 +9,7 @@
 #include <utility>
 #include <vector>
 
-namespace nova::fem {
+namespace toxal::fem {
 
 NonlinearDiffusion1DResult solve_nonlinear_diffusion_1d(
     const NonlinearDiffusion1DProblem& problem,
@@ -205,4 +205,4 @@ NonlinearDiffusion1DResult solve_nonlinear_diffusion_1d(
     };
 }
 
-} // namespace nova::fem
+} // namespace toxal::fem

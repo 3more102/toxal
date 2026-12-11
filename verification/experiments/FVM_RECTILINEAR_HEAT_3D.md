@@ -21,7 +21,7 @@ reported accuracy gains are specific to the tested boundary layer.
 ```sh
 c++ -std=c++20 -O3 -DNDEBUG -Iinclude \
     verification/experiments/verify_fvm_rectilinear_heat_3d.cpp \
-    build/libnova_core.a -o verify-rectilinear
+    build/libtoxal_core.a -o verify-rectilinear
 for n in 8 16 32 64 96; do
     ./verify-rectilinear "$n" uniform
     ./verify-rectilinear "$n" graded

@@ -1,7 +1,7 @@
 # Experimental 3D P1 isotropic linear elasticity
 
-The public API at `nova/physics/linear_elasticity_3d.hpp` introduces
-the first **structural-mechanics** solve path in NOVA.
+The public API at `toxal/physics/linear_elasticity_3d.hpp` introduces
+the first **structural-mechanics** solve path in TOXAL.
 
 ## Governing model
 
@@ -41,16 +41,16 @@ unused components.
 ## Public API
 
 ```cpp
-#include "nova/physics/linear_elasticity_3d.hpp"
+#include "toxal/physics/linear_elasticity_3d.hpp"
 
-nova::physics::LinearElasticity3DProblem problem;
+toxal::physics::LinearElasticity3DProblem problem;
 // Supply a validated tetrahedral mesh.
 // Supply one {Young's modulus (Pa), Poisson ratio} per tetrahedron.
 // Supply constraints removing each connected component's rigid motions.
 // Example record: {node, {0., 0., 0.}, {true, false, false}}
 // fixes x only and leaves y and z free.
 // Optional one constant body force per element and constant face tractions.
-const auto solved = nova::physics::solve_linear_elasticity_3d(problem);
+const auto solved = toxal::physics::solve_linear_elasticity_3d(problem);
 ```
 
 Outputs are nodal displacement triples (metres), per-cell six-component
@@ -83,7 +83,7 @@ ASan/LSan/UBSan jobs before marking this feature ready for merge.
 
 ## Prescribed thermal expansion (experimental thermoelastic extension)
 
-NOVA now accepts a **one-way, prescribed temperature change** for
+TOXAL now accepts a **one-way, prescribed temperature change** for
 small-strain, cellwise isotropic thermal expansion. This extends the
 existing elasticity assembly; it does **not** yet solve the heat equation
 together with displacement or model deformation-to-heat feedback.
@@ -143,8 +143,8 @@ stress-reconstructed boundary pressure. Recovery needs an additional vector
 of three doubles per node; no copy or reconstruction of the global stiffness
 matrix is needed.
 
-Run `ctest --test-dir build -R nova_elastic_reactions_3d_reference` for the
-analytic traction test, or `build/nova_elastic_reactions_3d_reference --scale`
+Run `ctest --test-dir build -R toxal_elastic_reactions_3d_reference` for the
+analytic traction test, or `build/toxal_elastic_reactions_3d_reference --scale`
 for the larger case. A rectangular solid (0.2 × 0.3 × 0.4 m) with 1,500 Pa
 applied at x-max exactly offsets a −180 N support reaction at x-min.
 Each nodal support force is checked against the one-third triangle-area
@@ -173,8 +173,8 @@ elastic solution `u=(t/E)*(x,-nu*y,-nu*z)` and the same −180 N total
 support reaction. Run:
 
 ```sh
-ctest --test-dir build -R nova_elastic_sliding_3d_reference
-build/nova_elastic_reactions_3d_reference --sliding --scale
+ctest --test-dir build -R toxal_elastic_sliding_3d_reference
+build/toxal_elastic_reactions_3d_reference --sliding --scale
 ```
 
 The larger case has 16,464 tetrahedra, 10,125 total components and 9,897
@@ -198,7 +198,7 @@ equations and initial values. Constant shape gradients are cached for the
 load pass, stiffness pass and stress/reaction recovery. The physical model,
 boundary conditions and accuracy criteria are unchanged.
 
-Use `build/nova_elastic_reactions_3d_reference --sliding --settlement --scale`
+Use `build/toxal_elastic_reactions_3d_reference --sliding --settlement --scale`
 to exercise both partial restraints and nonzero prescribed displacement.
 The witness checks the analytic displacement, nodal reactions and elastic
 energy, and emits a fingerprint of displacement, strain, stress, reactions,

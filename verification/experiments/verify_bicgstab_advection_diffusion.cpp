@@ -1,4 +1,4 @@
-#include "nova/linalg/bicgstab.hpp"
+#include "toxal/linalg/bicgstab.hpp"
 
 #include <array>
 #include <cmath>
@@ -9,7 +9,7 @@
 #include <vector>
 
 int main() {
-    using namespace nova::linalg;
+    using namespace toxal::linalg;
     constexpr double pi = std::numbers::pi;
     constexpr double diffusion = 0.7;
     constexpr double speed = 3.0;

@@ -1,6 +1,6 @@
-#include "nova/fem/nonlinear_heat_step_3d.hpp"
+#include "toxal/fem/nonlinear_heat_step_3d.hpp"
 
-#include "nova/fem/tetrahedron_h1.hpp"
+#include "toxal/fem/tetrahedron_h1.hpp"
 #include "enthalpy_quadrature_3d.hpp"
 #include "transient_heat_3d_internal.hpp"
 
@@ -14,7 +14,7 @@
 #include <stdexcept>
 #include <utility>
 
-namespace nova::fem {
+namespace toxal::fem {
 namespace {
 
 double valid_secant(const NonlinearHeatMaterial3D& m,double a,double b) {
@@ -303,4 +303,4 @@ NonlinearHeatAdaptiveTrial3D try_adaptive_nonlinear_heat_step_3d(
     return out;
 }
 
-} // namespace nova::fem
+} // namespace toxal::fem

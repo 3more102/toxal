@@ -1,6 +1,6 @@
 # Adaptive transient 3D Cartesian heat
 
-`nova::fvm::solve_adaptive_transient_heat_3d` integrates the existing
+`toxal::fvm::solve_adaptive_transient_heat_3d` integrates the existing
 cell-centred finite-volume thermal system to a prescribed endpoint using
 Backward Euler (order one) or Crank–Nicolson (order two). The fixed-step
 interface is unchanged. Geometry, conductivity, capacity, source and
@@ -40,7 +40,7 @@ well-chosen fixed step.
 
 Build the Release core, then compile and link
 `verification/experiments/verify_fvm_adaptive_3d.cpp` against
-`libnova_core.a` with C++20. Run (for example) `./verify 32 0.0001` and
+`libtoxal_core.a` with C++20. Run (for example) `./verify 32 0.0001` and
 `./verify 32 fixed:64`. The fixture uses a unit cube with insulated
 walls, scalar unit material constants, and a superposition of two exact
 cell-centred cosine eigenmodes. It computes both the exact product of

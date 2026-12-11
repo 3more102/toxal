@@ -3,7 +3,7 @@
 #include "ic0_factor_kernel.hpp"
 #include "ic0_apply_dispatch.hpp"
 
-namespace nova::linalg::detail {
+namespace toxal::linalg::detail {
 
 // Internal immutable-factor representation. The row count bounds column
 // indices; the exact symmetric lower sparsity bounds all row offsets.
@@ -40,4 +40,4 @@ private:
     bool compact_{};
 };
 
-} // namespace nova::linalg::detail
+} // namespace toxal::linalg::detail

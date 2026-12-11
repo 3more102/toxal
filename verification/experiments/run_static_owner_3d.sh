@@ -15,7 +15,7 @@ export TOXAL_STATIC_MATERIALS=1
 for variant in before after; do
     root=${!variant}
     "${CXX:-c++}" -std=c++20 -O3 -DNDEBUG -I"$root/include" \
-        "$here/verify_main_dynamic_capacity_3d.cpp" "$root/build/libnova_core.a" -o "$variant"
+        "$here/verify_main_dynamic_capacity_3d.cpp" "$root/build/libtoxal_core.a" -o "$variant"
     "./$variant" 100000000 moving huge "$variant.trace" 2 --ledger "$variant.ledger" >"$variant.csv"
 done
 cmp before.trace after.trace

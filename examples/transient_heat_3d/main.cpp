@@ -1,6 +1,6 @@
-#include "nova/fem/transient_heat_3d.hpp"
-#include "nova/io/vtk_legacy_3d.hpp"
-#include "nova/io/vtk_series.hpp"
+#include "toxal/fem/transient_heat_3d.hpp"
+#include "toxal/io/vtk_legacy_3d.hpp"
+#include "toxal/io/vtk_series.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -15,13 +15,13 @@
 
 int main(int argc, char** argv) {
     try {
-    using namespace nova::fem;
+    using namespace toxal::fem;
     namespace fs = std::filesystem;
 
     const bool series = argc == 3 && std::string(argv[1]) == "--vtk-series";
     if (!series && argc != 1) {
         throw std::invalid_argument(
-            "Usage: nova_transient_heat_3d [--vtk-series destination.pvd]");
+            "Usage: toxal_transient_heat_3d [--vtk-series destination.pvd]");
     }
     const fs::path destination = series ? fs::path(argv[2]) : fs::path{};
     std::string prefix;
@@ -77,9 +77,9 @@ int main(int argc, char** argv) {
     options.time_step = 20.0;
     options.steps = 5;
     options.solver_options.preconditioner =
-        nova::linalg::PreconditionerType::Jacobi;
+        toxal::linalg::PreconditionerType::Jacobi;
     options.solver_options.relative_tolerance = 1e-11;
-    std::vector<nova::io::VtkTimeSeriesEntry> frames;
+    std::vector<toxal::io::VtkTimeSeriesEntry> frames;
     if (series) {
         frames.reserve(options.steps + 1U);
         options.retain_step_solutions = false;
@@ -92,7 +92,7 @@ int main(int argc, char** argv) {
             const fs::path file = destination.parent_path() / name;
             std::ofstream output(file);
             if (!output) throw std::runtime_error("Cannot open VTK frame: " + file.string());
-            nova::io::write_legacy_vtk_scalar_3d(
+            toxal::io::write_legacy_vtk_scalar_3d(
                 output, problem.diffusion.mesh, temperature, "temperature");
             output.close();
             if (!output) throw std::runtime_error("Cannot finish VTK frame: " + file.string());
@@ -104,7 +104,7 @@ int main(int argc, char** argv) {
         // Publish the collection only if all time-step solves and frames succeeded.
         std::ofstream output(destination);
         if (!output) throw std::runtime_error("Cannot open PVD collection.");
-        nova::io::write_pvd_collection(output, frames);
+        toxal::io::write_pvd_collection(output, frames);
         output.close();
         if (!output) throw std::runtime_error("Cannot finish PVD collection.");
     }
@@ -113,7 +113,7 @@ int main(int argc, char** argv) {
     );
     const auto& energy = result.diagnostics.back();
     std::cout << std::setprecision(12)
-              << "NOVA 3D transient heat demonstration\n"
+              << "TOXAL 3D transient heat demonstration\n"
               << "P1 tetrahedra: " << problem.diffusion.mesh.elements.size() << '\n'
               << "Time [s]: " << result.final_time << '\n'
               << "Temperature range [K]: " << *lo << " ... " << *hi << '\n'
@@ -125,7 +125,7 @@ int main(int argc, char** argv) {
     }
     return 0;
     } catch (const std::exception& error) {
-        std::cerr << "NOVA transient heat error: " << error.what() << '\n';
+        std::cerr << "TOXAL transient heat error: " << error.what() << '\n';
         return 1;
     }
 }

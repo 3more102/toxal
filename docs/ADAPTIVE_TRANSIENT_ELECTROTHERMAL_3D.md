@@ -1,7 +1,7 @@
 # Experimental adaptive 3D transient electrothermal integration
 
 Public C++20 API:
-`nova/physics/adaptive_transient_electrothermal_3d.hpp`,
+`toxal/physics/adaptive_transient_electrothermal_3d.hpp`,
 `solve_adaptive_transient_electrothermal_3d`.
 
 This builds on the merged [implicit Backward Euler coupled solver](TRANSIENT_ELECTROTHERMAL_3D.md)
@@ -79,19 +79,19 @@ the next trial (not necessarily the final truncated physical interval).
 ## Example
 
 ```cpp
-#include "nova/physics/adaptive_transient_electrothermal_3d.hpp"
+#include "toxal/physics/adaptive_transient_electrothermal_3d.hpp"
 
-nova::physics::AdaptiveTransientElectrothermal3DOptions options;
+toxal::physics::AdaptiveTransientElectrothermal3DOptions options;
 options.coupling.thermal_time.start_time = 0.0;
 options.coupling.thermal_time.scheme =
-    nova::fem::TransientHeat3DScheme::BackwardEuler;
+    toxal::fem::TransientHeat3DScheme::BackwardEuler;
 options.end_time = 1.0;
 options.initial_time_step = 0.1;
 options.minimum_time_step = 1.0e-6;
 options.maximum_time_step = 0.25;
 options.absolute_error_kelvin = 1.0e-4;
 options.relative_error = 1.0e-6;
-const auto r = nova::physics::solve_adaptive_transient_electrothermal_3d(
+const auto r = toxal::physics::solve_adaptive_transient_electrothermal_3d(
     transient_electrothermal_problem, options);
 if (!r.completed) {
     // r.stop_reason, r.final_time, r.rejected_steps and r.attempts
@@ -106,7 +106,7 @@ for rejected trials or discarded full-step comparison candidates. Its
 `temperature` argument is the complete accepted P1 nodal field;
 `step.time` is the physical checkpoint time, and `step.next_time_step`
 is the suggested next controller timestep. Exceptions thrown by the
-observer propagate to the caller; NOVA does not retry the observer.
+observer propagate to the caller; TOXAL does not retry the observer.
 
 For a single-record, versioned checkpoint of the accepted physical state,
 proposed controller timestep, numerical options and mesh, see

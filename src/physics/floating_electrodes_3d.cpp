@@ -1,4 +1,4 @@
-#include "nova/physics/floating_electrodes_3d.hpp"
+#include "toxal/physics/floating_electrodes_3d.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -8,7 +8,7 @@
 #include <stdexcept>
 #include <vector>
 
-namespace nova::physics {
+namespace toxal::physics {
 namespace {
 
 [[nodiscard]] std::size_t electrode_index(
@@ -295,4 +295,4 @@ reconstruct_floating_electrostatic_field_3d(
     return result;
 }
 
-} // namespace nova::physics
+} // namespace toxal::physics

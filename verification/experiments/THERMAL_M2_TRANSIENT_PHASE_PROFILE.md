@@ -24,10 +24,10 @@ error and analytic heat storage and flux terms, and reports repeatable
 numerical rows separately from timings.
 
 ```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DNOVA_BUILD_TESTS=ON
-cmake --build build --target nova_adaptive_space_time_tensor
-ctest --test-dir build -R '^nova_transient_space_time_tensor_phase_profile$' --output-on-failure
-(ulimit -v 1048576; taskset -c 8 ./build/nova_adaptive_space_time_tensor 48 full fixed-profile)
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DTOXAL_BUILD_TESTS=ON
+cmake --build build --target toxal_adaptive_space_time_tensor
+ctest --test-dir build -R '^toxal_transient_space_time_tensor_phase_profile$' --output-on-failure
+(ulimit -v 1048576; taskset -c 8 ./build/toxal_adaptive_space_time_tensor 48 full fixed-profile)
 ```
 
 Select an available CPU instead of 8. Standard output is the numerical

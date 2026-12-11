@@ -1,4 +1,4 @@
-#include "nova/physics/transient_electrothermal_3d.hpp"
+#include "toxal/physics/transient_electrothermal_3d.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -6,7 +6,7 @@
 #include <stdexcept>
 #include <utility>
 
-namespace nova::physics {
+namespace toxal::physics {
 namespace {
 
 void require_same_mesh(const fem::TetrahedralMesh3D& a,
@@ -243,4 +243,4 @@ TransientElectrothermal3DResult solve_transient_electrothermal_3d(
     return result;
 }
 
-} // namespace nova::physics
+} // namespace toxal::physics

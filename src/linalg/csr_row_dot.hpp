@@ -7,7 +7,7 @@
 #include <limits>
 #include <span>
 
-namespace nova::linalg::detail {
+namespace toxal::linalg::detail {
 
 // The full range/cancellation guard and exact rescue for ambiguous rows.
 [[nodiscard]] inline double canonical_csr_row_dot_scaled(
@@ -105,4 +105,4 @@ namespace nova::linalg::detail {
     return canonical_csr_row_dot_scaled(values, columns, vector);
 }
 
-} // namespace nova::linalg::detail
+} // namespace toxal::linalg::detail

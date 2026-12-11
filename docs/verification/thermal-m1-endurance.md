@@ -117,7 +117,7 @@ and its peak RSS and virtual sizes were 6,471,216 and 6,586,912 KiB.
 These independent process durations are not added for endurance credit.
 
 Build as above. From a fresh output directory, compile the witness with
-`-DNOVA_WITNESS_CHECKPOINT_V2`, set `ulimit -v 7782400`, and run:
+`-DTOXAL_WITNESS_CHECKPOINT_V2`, set `ulimit -v 7782400`, and run:
 
 ```sh
 TOXAL_ENDURANCE_PROGRESS=frontier.progress ./solve \
@@ -143,7 +143,7 @@ the accepted-step energy/CG diagnostics after the solver's convergence
 and balance guards, before the legacy field observer. It is not called
 for frame zero or a rejected step. Throwing stops the solve before the
 legacy observer sees that step. The endurance executable builds with
-`NOVA_WITNESS_STREAM_STEP_LEDGER` to check and flush the ledger at each
+`TOXAL_WITNESS_STREAM_STEP_LEDGER` to check and flush the ledger at each
 accepted step. Other baseline witnesses can retain return-time ledgers.
 
 To verify interrupt handling without starting a long run, first finish
@@ -283,9 +283,9 @@ scaled check and exact fallback. No reassociation, approximate
 reciprocals, or tolerance changes are involved.
 
 Run the matched comparison with two versions of the same witness,
-linked against Release `nova_core` builds. Set the witness defines
-`NOVA_WITNESS_CHECKPOINT_V2`, `NOVA_WITNESS_STREAM_STEP_LEDGER` and
-`NOVA_WITNESS_PHASE_TIMINGS`:
+linked against Release `toxal_core` builds. Set the witness defines
+`TOXAL_WITNESS_CHECKPOINT_V2`, `TOXAL_WITNESS_STREAM_STEP_LEDGER` and
+`TOXAL_WITNESS_PHASE_TIMINGS`:
 
     python3 verification/experiments/compare_thermal_csr_path.py \
         BASE_WITNESS CANDIDATE_WITNESS OUTPUT --scale huge --steps 2 --repeats 2
@@ -394,7 +394,7 @@ implementation, sparse multiplication and solver stopping rules are
 unchanged.
 
 Other compiler/platform combinations use the portable kernel. To
-force it everywhere, configure `-DNOVA_ENABLE_X86_FMA_IC0=OFF`.
+force it everywhere, configure `-DTOXAL_ENABLE_X86_FMA_IC0=OFF`.
 This changes only the dispatcher translation unit; no global
 architecture flags are added. The local equivalence suites exercise
 both index widths and overflow behavior, and compare the Linux

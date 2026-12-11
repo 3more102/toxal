@@ -10,7 +10,7 @@ thermal cell source. This preserves total absorbed power in the assembled
 thermal source; it does not assert local pointwise thermal flux conservation.
 Existing spatial and cell sources are retained, and input is not mutated.
 
-Use nova::physics::Photothermal3DProblem and solve_one_way_photothermal_3d.
+Use toxal::physics::Photothermal3DProblem and solve_one_way_photothermal_3d.
 All mesh coordinates are in metres; temperature is in K and conductivity is
 in W/(m K). Optical sources are the existing Maxwell weak PDE sources, not
 incident-power-normalized ports. The result contains both solver diagnostics,

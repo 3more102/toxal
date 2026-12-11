@@ -19,7 +19,7 @@ midpoint neighbors. Baseline, candidate and ASan/UBSan candidate agreed
 bit-for-bit with the oracle.
 
 The thermal performance comparison uses the 3D layered
-`nova_fvm_steady_warm_start_3d` fixture from the preceding profiling case.
+`toxal_fvm_steady_warm_start_3d` fixture from the preceding profiling case.
 It compares both revisions with the same witness source linked to each
 Release static core. The witness hashes the binary64 values of every
 cell temperature and signed face flux outside the timed calls, while

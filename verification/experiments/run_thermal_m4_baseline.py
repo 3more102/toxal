@@ -194,7 +194,7 @@ def main():
                 pts,cells = structured_wall(n)
                 error = None
             else:
-                project = a.output / f"wall-{n}.nova"
+                project = a.output / f"wall-{n}.toxal"
                 project.write_text(seed.replace("structured_tet 8 3 2",f"structured_tet {n} {n} {n}"),
                                    encoding="ascii")
                 cmd = prefix + [paths["runner"],"solve",str(project)]

@@ -24,7 +24,7 @@ void operator delete(void* p) noexcept { std::free(p); }
 void operator delete(void* p, std::size_t) noexcept { std::free(p); }
 
 int main(int argc, char** argv) {
-    using namespace nova::linalg;
+    using namespace toxal::linalg;
     try {
         if (argc!=3) throw std::runtime_error("Usage: verify_streamed_rhs_allocations full|stream TRACE");
         const std::string_view mode=argv[1];

@@ -1,4 +1,4 @@
-"""Independent, standard-library checks of the installed nova-run file protocol."""
+"""Independent, standard-library checks of the installed toxal-run file protocol."""
 import argparse
 import math
 from pathlib import Path
@@ -50,7 +50,7 @@ def read_vtk(path):
 def solve(runner, project, vtk):
     text = invoke(runner, "solve", project, "--vtk", vtk)
     lines = text.splitlines()
-    require(lines[0] == "NOVA_RESULT 1", "Unknown result protocol")
+    require(lines[0] == "TOXAL_RESULT 1", "Unknown result protocol")
     fields = dict(line.split() for line in lines[1:])
     data = read_vtk(vtk)
     require(len(data[0]) == int(fields["nodes"]) and len(data[1]) == int(fields["tetrahedra"]),
@@ -75,7 +75,7 @@ def tetrahedron_volume(points, cell):
 
 
 def wall(runner, fixture, work):
-    # Thermal resistances per unit area in series. No NOVA or FEM computation.
+    # Thermal resistances per unit area in series. No TOXAL or FEM computation.
     k, length, area, h, hot, ambient = 2.0, 0.5, 0.25, 12.0, 400.0, 300.0
     q = (hot - ambient) / (length / k + 1 / h)
     rate = area * q
@@ -134,7 +134,7 @@ def anisotropic(runner, fixture, work):
                     lower, upper = f"outward_flux {-flux[index]}", f"outward_flux {flux[index]}"
                 faces.extend((f"boundary steady wall {name}min {lower}",
                               f"boundary steady wall {name}max {upper}"))
-            project = work / f"anisotropic-{'xyz'[axis]}.nova"
+            project = work / f"anisotropic-{'xyz'[axis]}.toxal"
             project.write_text(model + "\n".join([*faces, "end", ""]), encoding="ascii")
         area = math.prod(length for i, length in enumerate(lengths) if i != axis)
         check_tensor_wall(runner, project, work / "anisotropic.vtk", axis, flux, lengths[axis], area)
@@ -147,7 +147,7 @@ def generated(runner, fixture, work):
         "convection 12 300", "outward_flux 40")
     previous = None
     for n in (2, 4, 8, 16):
-        path = work / "generation.nova"
+        path = work / "generation.toxal"
         path.write_text(base.replace("8 3 2", f"{n} {n} {n}"), encoding="ascii")
         metrics, (points, cells, temperature, fluxes) = solve(runner, path, work / "generation.vtk")
         t_sq, q_sq = [], []
@@ -227,7 +227,7 @@ def cube(runner, fixture, work, check_scipy=False):
     require(base.count(mesh_record) == 1, "Expected one 16-subdivision cube mesh record")
     previous_errors = None
     for n in (4, 8, 16):
-        path = work / "cube.nova"
+        path = work / "cube.toxal"
         path.write_text(base.replace(mesh_record, f"structured_tet {n} {n} {n}"), encoding="ascii")
         metrics, (points, cells, temperature, _) = solve(runner, path, work / "cube.vtk")
         boundary_error = max(abs(t - boundary) for point, t in zip(points, temperature)
@@ -314,10 +314,10 @@ def cube(runner, fixture, work, check_scipy=False):
                 for point, actual in zip(points, temperature):
                     ijk = tuple(round(coordinate / h) for coordinate in point)
                     require(all(0 <= index <= n for index in ijk),
-                            f"NOVA node lies outside the independent FD grid: {point}")
+                            f"TOXAL node lies outside the independent FD grid: {point}")
                     for coordinate, index in zip(point, ijk):
                         near(coordinate, index * h, 2e-12,
-                             "NOVA node must coincide with an independent FD grid point [m]")
+                             "TOXAL node must coincide with an independent FD grid point [m]")
                     require(ijk not in grid_nodes, f"Duplicate independent FD grid node {ijk}")
                     grid_nodes.add(ijk)
                     if any(index in (0, n) for index in ijk):
@@ -330,9 +330,9 @@ def cube(runner, fixture, work, check_scipy=False):
                 rms_nodal_error = math.sqrt(math.fsum(error * error for error in nodal_errors) /
                                             len(nodal_errors))
                 near(maximum_nodal_error, 0, 2e-8,
-                     "Maximum full-field NOVA/SciPy nodal temperature difference [K]")
+                     "Maximum full-field TOXAL/SciPy nodal temperature difference [K]")
                 near(rms_nodal_error, 0, 2e-8,
-                     "RMS full-field NOVA/SciPy nodal temperature difference [K]")
+                     "RMS full-field TOXAL/SciPy nodal temperature difference [K]")
                 print(f"full_field_nodes={len(nodal_errors)} max_error_K={maximum_nodal_error:.6g} "
                       f"rms_error_K={rms_nodal_error:.6g}")
             print(f"SciPy FD n={n} mean_rise_K={fd_mean:.12g} center_rise_K={fd_center:.12g} "
@@ -342,7 +342,7 @@ def cube(runner, fixture, work, check_scipy=False):
         require(upper - previous_mean < 0.002, "Finest FD mean exceeds its 0.002 K allowance")
 
         # A cell-centred finite-volume grid has a different spatial discretization
-        # from NOVA's vertex-based P1 tetrahedra; it approaches the continuum from above.
+        # from TOXAL's vertex-based P1 tetrahedra; it approaches the continuum from above.
         previous_error_lower = None
         for n in (16, 32, 64):
             fv_mean = cube_cell_fv_mean(n, length, k, source)
@@ -360,7 +360,7 @@ def cube(runner, fixture, work, check_scipy=False):
 
 
 def persistence(runner, fixture, work):
-    src, dst = work / "input.nova", work / "saved model.nova"
+    src, dst = work / "input.toxal", work / "saved model.toxal"
     vtk = work / "result.vtk"
     base = fixture.read_text(encoding="ascii")
     src.write_bytes(base.replace("\n", "\r\n").encode("ascii"))
@@ -375,7 +375,7 @@ def persistence(runner, fixture, work):
     require(invoke(runner, "solve", dst, "--vtk", vtk) == first and vtk.read_bytes() == output,
             "Save/reload changed numerical reconstruction")
     bad_records = [
-        ("NOVA_PROJECT 1", "NOVA_PROJECT 3"), ("project convecting-wall", "project wall"),
+        ("TOXAL_PROJECT 1", "TOXAL_PROJECT 3"), ("project convecting-wall", "project wall"),
         ("tets wall structured_tet", "tets missing structured_tet"),
         ("steady_heat tets homogeneous", "steady_heat tets missing"),
         ("source steady 0", "source other 0"), ("source steady 0", "source steady 0 extra"),
@@ -392,7 +392,7 @@ def persistence(runner, fixture, work):
         src.write_text(base.replace(a, b), encoding="ascii")
         invoke(runner, "save-as", src, dst, success=False)
         require(dst.read_bytes() == canonical, "Invalid input replaced saved project")
-    for content in (b"#" * 65537, b"NOVA_PROJECT 1\x00\n", base.replace(
+    for content in (b"#" * 65537, b"TOXAL_PROJECT 1\x00\n", base.replace(
             "box 0.5 0.5 0.5", "box 1 1 1e-50").encode("ascii")):
         src.write_bytes(content)
         invoke(runner, "check", src, success=False)

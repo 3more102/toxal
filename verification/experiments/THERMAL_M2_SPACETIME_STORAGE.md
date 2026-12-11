@@ -26,9 +26,9 @@ temperature oracle must detect an error greater than 0.01 K. This distinguishes
 conservation from spatial correctness without injecting an energy deficit.
 
 ```sh
-cmake --build build --target nova_spacetime_storage
-ctest --test-dir build -R '^nova_spacetime_storage$' --output-on-failure
-./build/nova_spacetime_storage larger
+cmake --build build --target toxal_spacetime_storage
+ctest --test-dir build -R '^toxal_spacetime_storage$' --output-on-failure
+./build/toxal_spacetime_storage larger
 ```
 
 ## Measured Linux verification
@@ -76,9 +76,9 @@ negative control must retain independent agreement on global energy yet
 have a local field error over 100 times larger than the corrected result.
 
 ```sh
-ctest --test-dir build -R '^nova_spacetime_storage(_quadratic)?$' --output-on-failure
+ctest --test-dir build -R '^toxal_spacetime_storage(_quadratic)?$' --output-on-failure
 for size in compact medium larger; do
-    (ulimit -v 1048576; taskset -c 0-7 ./build/nova_spacetime_storage quadratic "$size")
+    (ulimit -v 1048576; taskset -c 0-7 ./build/toxal_spacetime_storage quadratic "$size")
 done
 ```
 
@@ -122,8 +122,8 @@ Halving the step twice must reduce final error by a factor of four each
 time. Run the compact CTest or the same witness at larger scale:
 
 ```sh
-ctest --test-dir build -R '^nova_spacetime_storage_temporal$' --output-on-failure
-(ulimit -v 1048576; taskset -c 0-7 ./build/nova_spacetime_storage temporal larger)
+ctest --test-dir build -R '^toxal_spacetime_storage_temporal$' --output-on-failure
+(ulimit -v 1048576; taskset -c 0-7 ./build/toxal_spacetime_storage temporal larger)
 ```
 
 Two fresh invocations per mesh matched in all numerical columns. On
@@ -157,8 +157,8 @@ applying extrapolation instead of the refined field, or accumulating the
 rejected trial's heat input.
 
 ```sh
-ctest --test-dir build -R '^nova_spacetime_storage_temporal_adaptive$' --output-on-failure
-(ulimit -v 1048576; taskset -c 0-7 ./build/nova_spacetime_storage temporal-adaptive larger)
+ctest --test-dir build -R '^toxal_spacetime_storage_temporal_adaptive$' --output-on-failure
+(ulimit -v 1048576; taskset -c 0-7 ./build/toxal_spacetime_storage temporal-adaptive larger)
 ```
 
 Both repeats gave identical numerical outputs at 3,072 and 196,608
@@ -206,6 +206,6 @@ record both grids and repeats. All 662 unit cases and 134 CTest groups
 passed. Production defaults and kernel behavior are unchanged.
 
 ```sh
-ctest --test-dir build -R '^nova_spacetime_storage_temporal_rounded$' --output-on-failure
-(ulimit -v 1048576; taskset -c 0-7 ./build/nova_spacetime_storage temporal-rounded larger)
+ctest --test-dir build -R '^toxal_spacetime_storage_temporal_rounded$' --output-on-failure
+(ulimit -v 1048576; taskset -c 0-7 ./build/toxal_spacetime_storage temporal-rounded larger)
 ```

@@ -1,11 +1,11 @@
-#include "nova/fem/p1_flux_3d.hpp"
+#include "toxal/fem/p1_flux_3d.hpp"
 
 #include "p1_integration_3d.hpp"
 
 #include <cmath>
 #include <stdexcept>
 
-namespace nova::fem {
+namespace toxal::fem {
 namespace {
 
 [[nodiscard]] bool finite(const Point3D& value) noexcept {
@@ -84,4 +84,4 @@ std::vector<P1TetrahedralFlux3D> evaluate_p1_tetrahedral_flux_3d(
     return output;
 }
 
-} // namespace nova::fem
+} // namespace toxal::fem

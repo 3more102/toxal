@@ -54,10 +54,10 @@ experiment can target endpoint assembly while preserving callback
 invocation semantics and exact independent fields.
 
 ```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DNOVA_BUILD_TESTS=ON
-cmake --build build --target nova_adaptive_material_routes
-ctest --test-dir build -R '^nova_adaptive_material_route_' --output-on-failure
-(ulimit -v 1048576; taskset -c 8 ./build/nova_adaptive_material_routes 48 dd)
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DTOXAL_BUILD_TESTS=ON
+cmake --build build --target toxal_adaptive_material_routes
+ctest --test-dir build -R '^toxal_adaptive_material_route_' --output-on-failure
+(ulimit -v 1048576; taskset -c 8 ./build/toxal_adaptive_material_routes 48 dd)
 ```
 
 Select an available CPU instead of 8. Standard output contains deterministic

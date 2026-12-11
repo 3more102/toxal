@@ -1,5 +1,5 @@
 #include "test_framework.hpp"
-#include "nova/physics/thermo_optic_3d.hpp"
+#include "toxal/physics/thermo_optic_3d.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -7,8 +7,8 @@
 #include <stdexcept>
 
 namespace {
-using namespace nova::fem;
-using namespace nova::physics;
+using namespace toxal::fem;
+using namespace toxal::physics;
 
 Photothermal3DProblem plate(double loss, double amplitude) {
     const auto box = make_box_mesh_3d(0,1,0,1,0,1,2,2,2);
@@ -53,8 +53,8 @@ ThermoOptic3DProblem thermo_optic_problem(const Photothermal3DProblem& base) {
     return problem;
 }
 
-nova::linalg::GmresOptions accurate_optical_options() {
-    nova::linalg::GmresOptions options;
+toxal::linalg::GmresOptions accurate_optical_options() {
+    toxal::linalg::GmresOptions options;
     options.restart = 100;
     options.solver.max_iterations = 1000;
     options.solver.relative_tolerance = 1e-12;
@@ -62,32 +62,32 @@ nova::linalg::GmresOptions accurate_optical_options() {
 }
 }
 
-NOVA_TEST(thermo_optic_zero_slope_matches_one_way_photothermal) {
+TOXAL_TEST(thermo_optic_zero_slope_matches_one_way_photothermal) {
     const auto base = plate(0.6, 100.0);
     const auto reference = solve_one_way_photothermal_3d(base, accurate_optical_options());
     const auto problem = thermo_optic_problem(base);
     const auto result = solve_thermo_optic_3d(problem, accurate_optical_options());
 
-    NOVA_REQUIRE(result.converged);
-    NOVA_REQUIRE(result.history.size() == 2);
-    NOVA_REQUIRE(result.photothermal.optical_solution.diagnostics.converged);
-    NOVA_REQUIRE(result.photothermal.thermal_solution.linear_solver.converged);
-    NOVA_REQUIRE_NEAR(result.photothermal.total_absorbed_power_watts,
+    TOXAL_REQUIRE(result.converged);
+    TOXAL_REQUIRE(result.history.size() == 2);
+    TOXAL_REQUIRE(result.photothermal.optical_solution.diagnostics.converged);
+    TOXAL_REQUIRE(result.photothermal.thermal_solution.linear_solver.converged);
+    TOXAL_REQUIRE_NEAR(result.photothermal.total_absorbed_power_watts,
                       reference.total_absorbed_power_watts, 1e-9);
-    NOVA_REQUIRE_NEAR(result.photothermal.thermal_balance.signed_balance_defect, 0.0, 1e-6);
-    NOVA_REQUIRE(result.photothermal.thermal_solution.values.size() ==
+    TOXAL_REQUIRE_NEAR(result.photothermal.thermal_balance.signed_balance_defect, 0.0, 1e-6);
+    TOXAL_REQUIRE(result.photothermal.thermal_solution.values.size() ==
                  reference.thermal_solution.values.size());
     for (std::size_t i = 0; i < reference.thermal_solution.values.size(); ++i) {
-        NOVA_REQUIRE_NEAR(result.photothermal.thermal_solution.values[i],
+        TOXAL_REQUIRE_NEAR(result.photothermal.thermal_solution.values[i],
                           reference.thermal_solution.values[i], 1e-9);
     }
     for (std::size_t i = 0; i < result.optical_materials.size(); ++i) {
-        NOVA_REQUIRE_NEAR(result.optical_materials[i].relative_permittivity.real(), 2.0, 1e-14);
-        NOVA_REQUIRE_NEAR(result.optical_materials[i].relative_permittivity.imag(), 0.6, 1e-14);
+        TOXAL_REQUIRE_NEAR(result.optical_materials[i].relative_permittivity.real(), 2.0, 1e-14);
+        TOXAL_REQUIRE_NEAR(result.optical_materials[i].relative_permittivity.imag(), 0.6, 1e-14);
     }
 }
 
-NOVA_TEST(thermo_optic_temperature_feedback_converges_with_energy_balance) {
+TOXAL_TEST(thermo_optic_temperature_feedback_converges_with_energy_balance) {
     const auto base = plate(0.6, 100.0);
     auto problem = thermo_optic_problem(base);
     problem.d_relative_permittivity_d_temperature.assign(
@@ -98,14 +98,14 @@ NOVA_TEST(thermo_optic_temperature_feedback_converges_with_energy_balance) {
     problem.max_iterations = 80;
 
     const auto result = solve_thermo_optic_3d(problem, accurate_optical_options());
-    NOVA_REQUIRE(result.converged);
-    NOVA_REQUIRE(result.history.size() > 2);
-    NOVA_REQUIRE(result.history.back().max_temperature_residual_kelvin <=
+    TOXAL_REQUIRE(result.converged);
+    TOXAL_REQUIRE(result.history.size() > 2);
+    TOXAL_REQUIRE(result.history.back().max_temperature_residual_kelvin <=
                  problem.temperature_tolerance_kelvin);
-    NOVA_REQUIRE(result.history.back().relative_absorbed_power_change <=
+    TOXAL_REQUIRE(result.history.back().relative_absorbed_power_change <=
                  problem.relative_absorbed_power_tolerance);
-    NOVA_REQUIRE(result.photothermal.total_absorbed_power_watts > 0.0);
-    NOVA_REQUIRE_NEAR(result.photothermal.thermal_balance.signed_balance_defect, 0.0, 1e-6);
+    TOXAL_REQUIRE(result.photothermal.total_absorbed_power_watts > 0.0);
+    TOXAL_REQUIRE_NEAR(result.photothermal.thermal_balance.signed_balance_defect, 0.0, 1e-6);
 
     const auto& temperatures = result.photothermal.thermal_solution.values;
     for (std::size_t cell = 0; cell < base.thermal.mesh.elements.size(); ++cell) {
@@ -116,21 +116,21 @@ NOVA_TEST(thermo_optic_temperature_feedback_converges_with_energy_balance) {
         const auto expected = base.optical_materials[cell].relative_permittivity +
             problem.d_relative_permittivity_d_temperature[cell] *
                 (mean_temperature - problem.reference_temperature_kelvin);
-        NOVA_REQUIRE_NEAR(result.optical_materials[cell].relative_permittivity.real(),
+        TOXAL_REQUIRE_NEAR(result.optical_materials[cell].relative_permittivity.real(),
                           expected.real(), 1e-9);
-        NOVA_REQUIRE_NEAR(result.optical_materials[cell].relative_permittivity.imag(),
+        TOXAL_REQUIRE_NEAR(result.optical_materials[cell].relative_permittivity.imag(),
                           expected.imag(), 1e-9);
     }
 }
 
-NOVA_TEST(thermo_optic_reports_nonconvergence_and_rejects_bad_cell_data) {
+TOXAL_TEST(thermo_optic_reports_nonconvergence_and_rejects_bad_cell_data) {
     const auto base = plate(0.6, 100.0);
     auto problem = thermo_optic_problem(base);
     problem.max_iterations = 1;
     const auto incomplete = solve_thermo_optic_3d(problem, accurate_optical_options());
-    NOVA_REQUIRE(!incomplete.converged);
-    NOVA_REQUIRE(incomplete.history.size() == 1);
-    NOVA_REQUIRE(incomplete.history.front().relative_absorbed_power_change > 0.0);
+    TOXAL_REQUIRE(!incomplete.converged);
+    TOXAL_REQUIRE(incomplete.history.size() == 1);
+    TOXAL_REQUIRE(incomplete.history.front().relative_absorbed_power_change > 0.0);
 
     problem.d_relative_permittivity_d_temperature.pop_back();
     bool rejected = false;
@@ -139,11 +139,11 @@ NOVA_TEST(thermo_optic_reports_nonconvergence_and_rejects_bad_cell_data) {
     } catch (const std::invalid_argument&) {
         rejected = true;
     }
-    NOVA_REQUIRE(rejected);
+    TOXAL_REQUIRE(rejected);
 }
 
 
-NOVA_TEST(thermo_optic_manufactured_nonzero_temperature_shift_matches_exact_absorption) {
+TOXAL_TEST(thermo_optic_manufactured_nonzero_temperature_shift_matches_exact_absorption) {
     const auto box = make_box_mesh_3d(0,1,0,1,0,1,2,2,2);
     Photothermal3DProblem base;
     base.thermal.mesh = box.mesh;
@@ -180,41 +180,41 @@ NOVA_TEST(thermo_optic_manufactured_nonzero_temperature_shift_matches_exact_abso
     problem.max_iterations = 4;
 
     const auto result = solve_thermo_optic_3d(problem, accurate_optical_options());
-    NOVA_REQUIRE(result.converged);
-    NOVA_REQUIRE(result.history.size() == 2);
-    NOVA_REQUIRE(result.history.front().relative_absorbed_power_change > 0.99);
-    NOVA_REQUIRE_NEAR(result.history.back().relative_absorbed_power_change, 0.0, 1e-12);
+    TOXAL_REQUIRE(result.converged);
+    TOXAL_REQUIRE(result.history.size() == 2);
+    TOXAL_REQUIRE(result.history.front().relative_absorbed_power_change > 0.99);
+    TOXAL_REQUIRE_NEAR(result.history.back().relative_absorbed_power_change, 0.0, 1e-12);
 
     const double expected_density =
         0.5 * k0 * c * eps0 * epsilon_target.imag() * amplitude * amplitude;
-    NOVA_REQUIRE_NEAR(result.photothermal.total_absorbed_power_watts,
+    TOXAL_REQUIRE_NEAR(result.photothermal.total_absorbed_power_watts,
                       expected_density, 1e-7);
-    NOVA_REQUIRE_NEAR(result.photothermal.thermal_balance.generated_heat,
+    TOXAL_REQUIRE_NEAR(result.photothermal.thermal_balance.generated_heat,
                       expected_density, 1e-7);
-    NOVA_REQUIRE_NEAR(result.photothermal.thermal_balance.constraint_outward_heat,
+    TOXAL_REQUIRE_NEAR(result.photothermal.thermal_balance.constraint_outward_heat,
                       expected_density, 1e-6);
-    NOVA_REQUIRE_NEAR(result.photothermal.thermal_balance.signed_balance_defect,
+    TOXAL_REQUIRE_NEAR(result.photothermal.thermal_balance.signed_balance_defect,
                       0.0, 1e-6);
 
-    NOVA_REQUIRE(result.photothermal.thermal_solution.values.size() == box.mesh.nodes.size());
+    TOXAL_REQUIRE(result.photothermal.thermal_solution.values.size() == box.mesh.nodes.size());
     for (double temperature : result.photothermal.thermal_solution.values) {
-        NOVA_REQUIRE_NEAR(temperature, 320.0, 1e-12);
+        TOXAL_REQUIRE_NEAR(temperature, 320.0, 1e-12);
     }
     for (std::size_t cell = 0; cell < box.mesh.elements.size(); ++cell) {
         const double volume = make_nedelec_tetrahedron_3d(box.mesh, cell).volume;
-        NOVA_REQUIRE_NEAR(result.optical_materials[cell].relative_permittivity.real(),
+        TOXAL_REQUIRE_NEAR(result.optical_materials[cell].relative_permittivity.real(),
                           epsilon_target.real(), 1e-12);
-        NOVA_REQUIRE_NEAR(result.optical_materials[cell].relative_permittivity.imag(),
+        TOXAL_REQUIRE_NEAR(result.optical_materials[cell].relative_permittivity.imag(),
                           epsilon_target.imag(), 1e-12);
-        NOVA_REQUIRE_NEAR(result.photothermal.absorbed_power_density[cell],
+        TOXAL_REQUIRE_NEAR(result.photothermal.absorbed_power_density[cell],
                           expected_density, 1e-7);
-        NOVA_REQUIRE_NEAR(result.photothermal.absorbed_power_per_cell[cell],
+        TOXAL_REQUIRE_NEAR(result.photothermal.absorbed_power_per_cell[cell],
                           expected_density * volume, 1e-7);
     }
 }
 
 
-NOVA_TEST(thermo_optic_material_closure_prevents_premature_convergence) {
+TOXAL_TEST(thermo_optic_material_closure_prevents_premature_convergence) {
     const auto base = plate(0.6, 100.0);
     auto problem = thermo_optic_problem(base);
     problem.d_relative_permittivity_d_temperature.assign(
@@ -226,21 +226,21 @@ NOVA_TEST(thermo_optic_material_closure_prevents_premature_convergence) {
     problem.max_iterations = 1;
 
     const auto incomplete = solve_thermo_optic_3d(problem, accurate_optical_options());
-    NOVA_REQUIRE(!incomplete.converged);
-    NOVA_REQUIRE(incomplete.history.size() == 1);
-    NOVA_REQUIRE(incomplete.history.back().max_temperature_residual_kelvin <=
+    TOXAL_REQUIRE(!incomplete.converged);
+    TOXAL_REQUIRE(incomplete.history.size() == 1);
+    TOXAL_REQUIRE(incomplete.history.back().max_temperature_residual_kelvin <=
                  problem.temperature_tolerance_kelvin);
-    NOVA_REQUIRE(incomplete.history.back().relative_absorbed_power_change <=
+    TOXAL_REQUIRE(incomplete.history.back().relative_absorbed_power_change <=
                  problem.relative_absorbed_power_tolerance);
-    NOVA_REQUIRE(incomplete.history.back().max_permittivity_residual >
+    TOXAL_REQUIRE(incomplete.history.back().max_permittivity_residual >
                  problem.permittivity_tolerance);
 
     problem.relaxation_factor = 0.5;
     problem.max_iterations = 100;
     const auto result = solve_thermo_optic_3d(problem, accurate_optical_options());
-    NOVA_REQUIRE(result.converged);
-    NOVA_REQUIRE(result.history.size() > 1);
-    NOVA_REQUIRE(result.history.back().max_permittivity_residual <=
+    TOXAL_REQUIRE(result.converged);
+    TOXAL_REQUIRE(result.history.size() > 1);
+    TOXAL_REQUIRE(result.history.back().max_permittivity_residual <=
                  problem.permittivity_tolerance);
     double independent_defect = 0.0;
     for (std::size_t cell = 0; cell < base.thermal.mesh.elements.size(); ++cell) {
@@ -254,12 +254,12 @@ NOVA_TEST(thermo_optic_material_closure_prevents_premature_convergence) {
         independent_defect = std::max(independent_defect,
             std::abs(expected - result.optical_materials[cell].relative_permittivity));
     }
-    NOVA_REQUIRE(independent_defect <= problem.permittivity_tolerance);
-    NOVA_REQUIRE_NEAR(independent_defect,
+    TOXAL_REQUIRE(independent_defect <= problem.permittivity_tolerance);
+    TOXAL_REQUIRE_NEAR(independent_defect,
                       result.history.back().max_permittivity_residual, 1e-14);
 }
 
-NOVA_TEST(thermo_optic_rejects_nonpositive_material_closure_tolerance) {
+TOXAL_TEST(thermo_optic_rejects_nonpositive_material_closure_tolerance) {
     auto problem = thermo_optic_problem(plate(0.6, 100.0));
     problem.permittivity_tolerance = 0.0;
     bool rejected = false;
@@ -268,7 +268,7 @@ NOVA_TEST(thermo_optic_rejects_nonpositive_material_closure_tolerance) {
     } catch (const std::invalid_argument&) {
         rejected = true;
     }
-    NOVA_REQUIRE(rejected);
+    TOXAL_REQUIRE(rejected);
 }
 
 
@@ -357,97 +357,97 @@ void check_affine_heterogeneous_patch(bool allow_feedback, std::size_t intervals
     }
     const auto result = solve_thermo_optic_3d(problem, optical);
 
-    NOVA_REQUIRE(result.converged);
+    TOXAL_REQUIRE(result.converged);
     if (allow_feedback) {
-        NOVA_REQUIRE(result.history.size() > 2);
+        TOXAL_REQUIRE(result.history.size() > 2);
         // The initial heat-only solution differs measurably from the coupled one.
-        NOVA_REQUIRE(result.history.front().max_temperature_residual_kelvin > 1e-3);
-        NOVA_REQUIRE(result.history.back().max_temperature_residual_kelvin <=
+        TOXAL_REQUIRE(result.history.front().max_temperature_residual_kelvin > 1e-3);
+        TOXAL_REQUIRE(result.history.back().max_temperature_residual_kelvin <=
                      problem.temperature_tolerance_kelvin);
-        NOVA_REQUIRE(result.history.back().max_permittivity_residual <=
+        TOXAL_REQUIRE(result.history.back().max_permittivity_residual <=
                      problem.permittivity_tolerance);
     } else {
-        NOVA_REQUIRE(result.history.size() == 2);
+        TOXAL_REQUIRE(result.history.size() == 2);
     }
-    NOVA_REQUIRE(result.optical_materials.size() == n);
-    NOVA_REQUIRE(result.photothermal.absorbed_power_density.size() == n);
-    NOVA_REQUIRE_NEAR(result.photothermal.total_absorbed_power_watts, expected_total, 1e-7);
+    TOXAL_REQUIRE(result.optical_materials.size() == n);
+    TOXAL_REQUIRE(result.photothermal.absorbed_power_density.size() == n);
+    TOXAL_REQUIRE_NEAR(result.photothermal.total_absorbed_power_watts, expected_total, 1e-7);
     const double expected_net_heat = allow_feedback ? 0.0 : expected_total;
-    NOVA_REQUIRE_NEAR(result.photothermal.thermal_balance.generated_heat,
+    TOXAL_REQUIRE_NEAR(result.photothermal.thermal_balance.generated_heat,
                       expected_net_heat, 1e-7);
-    NOVA_REQUIRE_NEAR(result.photothermal.thermal_balance.constraint_outward_heat,
+    TOXAL_REQUIRE_NEAR(result.photothermal.thermal_balance.constraint_outward_heat,
                       expected_net_heat, 1e-6);
-    NOVA_REQUIRE_NEAR(result.photothermal.thermal_balance.signed_balance_defect, 0.0, 1e-6);
-    NOVA_REQUIRE(result.photothermal.thermal_solution.values.size() == box.mesh.nodes.size());
+    TOXAL_REQUIRE_NEAR(result.photothermal.thermal_balance.signed_balance_defect, 0.0, 1e-6);
+    TOXAL_REQUIRE(result.photothermal.thermal_solution.values.size() == box.mesh.nodes.size());
     for (std::size_t node = 0; node < box.mesh.nodes.size(); ++node) {
         const auto& p = box.mesh.nodes[node];
-        NOVA_REQUIRE_NEAR(result.photothermal.thermal_solution.values[node],
+        TOXAL_REQUIRE_NEAR(result.photothermal.thermal_solution.values[node],
                           temperature(p.x,p.y,p.z), 1e-12);
     }
     for (std::size_t cell = 0; cell < n; ++cell) {
-        NOVA_REQUIRE_NEAR(result.optical_materials[cell].relative_permittivity.real(),
+        TOXAL_REQUIRE_NEAR(result.optical_materials[cell].relative_permittivity.real(),
                           expected_materials[cell].real(), 1e-12);
-        NOVA_REQUIRE_NEAR(result.optical_materials[cell].relative_permittivity.imag(),
+        TOXAL_REQUIRE_NEAR(result.optical_materials[cell].relative_permittivity.imag(),
                           expected_materials[cell].imag(), 1e-12);
-        NOVA_REQUIRE_NEAR(result.photothermal.absorbed_power_density[cell],
+        TOXAL_REQUIRE_NEAR(result.photothermal.absorbed_power_density[cell],
                           expected_density[cell], 1e-7);
-        NOVA_REQUIRE(problem.photothermal.optical_materials[cell].relative_permittivity ==
+        TOXAL_REQUIRE(problem.photothermal.optical_materials[cell].relative_permittivity ==
                      base.optical_materials[cell].relative_permittivity);
     }
 }
 } // namespace
 
-NOVA_TEST(thermo_optic_affine_temperature_heterogeneous_cell_patch) {
+TOXAL_TEST(thermo_optic_affine_temperature_heterogeneous_cell_patch) {
     check_affine_heterogeneous_patch(false);
 }
 
-NOVA_TEST(thermo_optic_heterogeneous_two_way_feedback_matches_manufactured_field) {
+TOXAL_TEST(thermo_optic_heterogeneous_two_way_feedback_matches_manufactured_field) {
     check_affine_heterogeneous_patch(true);
 }
 
 
-NOVA_TEST(thermo_optic_heterogeneous_two_way_feedback_refined_mesh_matches_reference) {
+TOXAL_TEST(thermo_optic_heterogeneous_two_way_feedback_refined_mesh_matches_reference) {
     check_affine_heterogeneous_patch(true, 4);
 }
 
 // The optical field remains of ordinary magnitude; only dielectric loss
 // is tiny. This isolates the outer convergence criterion from Krylov scaling.
-NOVA_TEST(thermo_optic_weak_absorption_requires_relative_power_convergence) {
+TOXAL_TEST(thermo_optic_weak_absorption_requires_relative_power_convergence) {
     const auto base = plate(1e-45, 100.0);
     auto problem = thermo_optic_problem(base);
     problem.max_iterations = 1;
     const auto incomplete = solve_thermo_optic_3d(problem, accurate_optical_options());
 
     const double power = incomplete.photothermal.total_absorbed_power_watts;
-    NOVA_REQUIRE(power > 0.0);
-    NOVA_REQUIRE(power < 1e-38);
-    NOVA_REQUIRE(incomplete.history.size() == 1);
-    NOVA_REQUIRE(incomplete.history.front().max_temperature_residual_kelvin <=
+    TOXAL_REQUIRE(power > 0.0);
+    TOXAL_REQUIRE(power < 1e-38);
+    TOXAL_REQUIRE(incomplete.history.size() == 1);
+    TOXAL_REQUIRE(incomplete.history.front().max_temperature_residual_kelvin <=
                  problem.temperature_tolerance_kelvin);
-    NOVA_REQUIRE_NEAR(incomplete.history.front().relative_absorbed_power_change,
+    TOXAL_REQUIRE_NEAR(incomplete.history.front().relative_absorbed_power_change,
                       1.0, 1e-14);
-    NOVA_REQUIRE(!incomplete.converged);
+    TOXAL_REQUIRE(!incomplete.converged);
 
     problem.max_iterations = 2;
     const auto complete = solve_thermo_optic_3d(problem, accurate_optical_options());
-    NOVA_REQUIRE(complete.converged);
-    NOVA_REQUIRE(complete.history.size() == 2);
-    NOVA_REQUIRE_NEAR(complete.history.back().relative_absorbed_power_change,
+    TOXAL_REQUIRE(complete.converged);
+    TOXAL_REQUIRE(complete.history.size() == 2);
+    TOXAL_REQUIRE_NEAR(complete.history.back().relative_absorbed_power_change,
                       0.0, 1e-14);
     constexpr double c = 299792458.0;
     constexpr double eps0 = 8.8541878128e-12;
     const double expected = 0.5 * base.vacuum_wavenumber * c * eps0 *
         1e-45 * 100.0 * 100.0;
-    NOVA_REQUIRE_NEAR(complete.photothermal.total_absorbed_power_watts / expected,
+    TOXAL_REQUIRE_NEAR(complete.photothermal.total_absorbed_power_watts / expected,
                       1.0, 1e-8);
 }
 
-NOVA_TEST(thermo_optic_exact_zero_absorption_has_zero_relative_change) {
+TOXAL_TEST(thermo_optic_exact_zero_absorption_has_zero_relative_change) {
     auto problem = thermo_optic_problem(plate(0.0, 100.0));
     problem.max_iterations = 1;
     const auto result = solve_thermo_optic_3d(problem, accurate_optical_options());
-    NOVA_REQUIRE(result.converged);
-    NOVA_REQUIRE(result.history.size() == 1);
-    NOVA_REQUIRE(result.photothermal.total_absorbed_power_watts == 0.0);
-    NOVA_REQUIRE(result.history.front().relative_absorbed_power_change == 0.0);
+    TOXAL_REQUIRE(result.converged);
+    TOXAL_REQUIRE(result.history.size() == 1);
+    TOXAL_REQUIRE(result.photothermal.total_absorbed_power_watts == 0.0);
+    TOXAL_REQUIRE(result.history.front().relative_absorbed_power_change == 0.0);
 }

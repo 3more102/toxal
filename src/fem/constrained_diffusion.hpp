@@ -1,11 +1,11 @@
 #pragma once
 
-#include "nova/linalg/csr_matrix.hpp"
-#include "nova/linalg/solver_types.hpp"
+#include "toxal/linalg/csr_matrix.hpp"
+#include "toxal/linalg/solver_types.hpp"
 
 #include <optional>
 
-namespace nova::fem::detail {
+namespace toxal::fem::detail {
 
 // Consumes the assembled triplets and RHS. Prescribed identity rows receive
 // their exact values in the initial guess, including zero-valued gauge pins.
@@ -14,4 +14,4 @@ namespace nova::fem::detail {
     const std::vector<std::optional<double>>& prescribed, const linalg::SolverOptions& options
 );
 
-} // namespace nova::fem::detail
+} // namespace toxal::fem::detail

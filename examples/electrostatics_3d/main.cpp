@@ -1,4 +1,4 @@
-#include "nova/physics/electrostatics_3d.hpp"
+#include "toxal/physics/electrostatics_3d.hpp"
 
 #include <algorithm>
 #include <iomanip>
@@ -6,7 +6,7 @@
 #include <stdexcept>
 
 int main() {
-    using namespace nova;
+    using namespace toxal;
     const auto box = fem::make_box_mesh_3d(
         0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 2, 2, 2
     );
@@ -35,7 +35,7 @@ int main() {
         throw std::runtime_error("Electrostatic P1 CG solver did not converge.");
     }
     std::cout << std::setprecision(12)
-              << "NOVA 3D electrostatic parallel-plate demonstration\n"
+              << "TOXAL 3D electrostatic parallel-plate demonstration\n"
               << "Tetrahedra: " << p.mesh.elements.size() << '\n'
               << "Stored electric energy [J]: " << result.stored_energy_joules << '\n'
               << "Exact capacitor energy [J]: 100\n";

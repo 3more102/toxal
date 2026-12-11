@@ -27,11 +27,11 @@ endurance, Windows, other physics, or commercial-product performance.
 
 ## Reproduction
 
-Build the Release `nova_core` static target on Linux (this run used
+Build the Release `toxal_core` static target on Linux (this run used
 GCC 14.2 and an Intel Xeon Platinum 8573C). From the checkout:
 
 ```bash
-TOXAL_M1_CORE_ARCHIVE=/absolute/build/libnova_core.a \
+TOXAL_M1_CORE_ARCHIVE=/absolute/build/libtoxal_core.a \
 TOXAL_M1_DURABLE_DIR=/absolute/new-compact-proof-directory \
 TOXAL_M1_TRACE=bounded TOXAL_M1_EARLY_RELEASE=1 \
 TOXAL_M1_VA_CAP_MIB=6500 TOXAL_M1_MODE=full TOXAL_M1_FULL_STEPS=34 \

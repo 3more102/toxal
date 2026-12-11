@@ -8,7 +8,7 @@ independently computed affine piecewise temperature and signed flux on
 every face. The solver must satisfy its true-residual tolerance as well
 as the independent temperature, power and conservation checks.
 
-Use `nova_fvm_layered_orthotropic_heat_3d 48 mg --fingerprint --profile`
+Use `toxal_fvm_layered_orthotropic_heat_3d 48 mg --fingerprint --profile`
 to report CG time, setup and preconditioner time, and time/call count
 pairs for initial, direction and true-residual matrix products. Timing
 is opt-in. The terminal-failure control verifies no convergence and no

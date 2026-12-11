@@ -1,6 +1,6 @@
 # Experimental 3D nonlinear stationary electrothermal feedback
 
-Public API: `nova/physics/nonlinear_electrothermal_3d.hpp`,
+Public API: `toxal/physics/nonlinear_electrothermal_3d.hpp`,
 `solve_nonlinear_electrothermal_3d`.
 
 This builds on the separately merged, one-way electrical/Joule/thermal FEM
@@ -85,12 +85,12 @@ On nonconvergence, the full history is returned with `converged=false`.
 Example:
 
 ```cpp
-nova::physics::NonlinearElectrothermal3DOptions opts;
+toxal::physics::NonlinearElectrothermal3DOptions opts;
 opts.max_iterations = 60;
 opts.relaxation = 0.7;
 opts.adaptive_relaxation = true;
 opts.minimum_relaxation = 0.1;
-auto result = nova::physics::solve_nonlinear_electrothermal_3d(p, opts);
+auto result = toxal::physics::solve_nonlinear_electrothermal_3d(p, opts);
 for (const auto& step : result.history) {
     // step.iteration, step.max_normalized_residual,
     // step.relaxation_applied, step.total_joule_power_watts
@@ -100,9 +100,9 @@ for (const auto& step : result.history) {
 ## C++ usage
 
 ```cpp
-#include "nova/physics/nonlinear_electrothermal_3d.hpp"
+#include "toxal/physics/nonlinear_electrothermal_3d.hpp"
 
-nova::physics::NonlinearElectrothermal3DProblem p;
+toxal::physics::NonlinearElectrothermal3DProblem p;
 p.base = existing_one_way_problem; // electrical + thermal, identical mesh
 // The electrical reference material must be a complete per-cell array:
 p.base.electrical.diffusivity = {};
@@ -120,7 +120,7 @@ p.base.thermal.cell_diffusivity.assign(
 p.thermal_conductivity_scale = [](double t_kelvin) {
     return 1.0 + 0.01 * (t_kelvin - 300.0);
 };
-const auto result = nova::physics::solve_nonlinear_electrothermal_3d(p);
+const auto result = toxal::physics::solve_nonlinear_electrothermal_3d(p);
 if (!result.converged) {
     // Inspect result.iterations and result.max_fixed_point_residual_kelvin.
 }

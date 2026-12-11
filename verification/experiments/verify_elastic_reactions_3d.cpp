@@ -1,4 +1,4 @@
-#include "nova/physics/linear_elasticity_3d.hpp"
+#include "toxal/physics/linear_elasticity_3d.hpp"
 
 #include <algorithm>
 #include <bit>
@@ -12,7 +12,7 @@
 #include <vector>
 
 int main(int argc,char** argv) {
-    using namespace nova;
+    using namespace toxal;
     bool scale=false, large=false, sliding=false, settlement=false;
     for (int i=1;i<argc;++i) {
         const std::string_view arg=argv[i];

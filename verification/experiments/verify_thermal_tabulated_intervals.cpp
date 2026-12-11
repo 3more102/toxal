@@ -1,4 +1,4 @@
-#include "nova/model/tabulated_thermal_material_3d.hpp"
+#include "toxal/model/tabulated_thermal_material_3d.hpp"
 
 #include <algorithm>
 #include <array>
@@ -76,8 +76,8 @@ auto table(std::size_t n, bool grouped, bool extreme=false) {
         text<<temperature<<' '<<capacity<<' '<<4+i%13<<' '<<8+i%7<<' '<<12+i%5<<" 0.75 -0.5 0.25\n";
     }
     std::istringstream input(text.str());
-    auto law=grouped ? nova::model::read_tabulated_thermal_material_3d_grouped(input)
-                     : nova::model::read_tabulated_thermal_material_3d(input);
+    auto law=grouped ? toxal::model::read_tabulated_thermal_material_3d_grouped(input)
+                     : toxal::model::read_tabulated_thermal_material_3d(input);
     return std::pair{std::move(nodes),std::move(law)};
 }
 
@@ -144,7 +144,7 @@ int main(int argc,char** argv) try {
     const bool benchmark=mode=="--benchmark" || mode=="--benchmark-grouped" || mode=="--benchmark-sequential";
     const bool extended=grouped || mode=="--benchmark-sequential";
     require(argc<=2 || benchmark || compare,
-            "Usage: nova_thermal_tabulated_intervals [rows [--benchmark|--benchmark-sequential|"
+            "Usage: toxal_thermal_tabulated_intervals [rows [--benchmark|--benchmark-sequential|"
             "--benchmark-grouped|--compare-grouped]]");
     const auto [nodes,law]=table(n,grouped);
     if (compare) {

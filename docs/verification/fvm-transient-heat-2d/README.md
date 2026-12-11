@@ -1,6 +1,6 @@
 # Fixed-step conservative transient finite-volume heat
 
-`nova::fvm::solve_transient_heat_2d` uses the existing Cartesian
+`toxal::fvm::solve_transient_heat_2d` uses the existing Cartesian
 two-point face geometry with positive per-cell volumetric capacity
 in J/(m³ K). Conductivity, imposed flux, temperature/ambient, film
 coefficient and source values are constant in time. The initial
@@ -87,9 +87,9 @@ convergence test, not a 2.28e-13 K accuracy claim for the continuum.
 ```bash
 c++ -O3 -DNDEBUG -std=c++20 -Iinclude \
   verification/experiments/verify_fvm_transient_scale.cpp \
-  /path/to/build/libnova_core.a -o /tmp/nova-fvm-transient
+  /path/to/build/libtoxal_core.a -o /tmp/toxal-fvm-transient
 for trial in 1 2 3; do
-  for n in 128 256 384; do taskset -c 0 /tmp/nova-fvm-transient "$n"; done
+  for n in 128 256 384; do taskset -c 0 /tmp/toxal-fvm-transient "$n"; done
 done
 ```
 

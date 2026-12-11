@@ -1,6 +1,6 @@
-#include "nova/fem/adaptive_diffusion_3d.hpp"
+#include "toxal/fem/adaptive_diffusion_3d.hpp"
 
-#include "nova/fem/p1_flux_3d.hpp"
+#include "toxal/fem/p1_flux_3d.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -12,7 +12,7 @@
 #include <utility>
 #include <vector>
 
-namespace nova::fem {
+namespace toxal::fem {
 namespace {
 
 [[nodiscard]] BoundaryFace3D canonical_face(BoundaryFace3D face) {
@@ -348,4 +348,4 @@ AdaptiveDiffusionRun3D solve_adaptive_diffusion_3d(
     return result;
 }
 
-} // namespace nova::fem
+} // namespace toxal::fem

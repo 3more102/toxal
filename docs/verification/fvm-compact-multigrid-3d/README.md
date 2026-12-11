@@ -29,7 +29,7 @@ a portable golden value or a substitute for numerical checks.
 
 Build both revisions in Release with the same compiler/configuration. Link
 `verification/experiments/verify_fvm_transient_3d_scale.cpp` from the optimized
-revision against each build's `libnova_core.a`. On Linux, pin both programs
+revision against each build's `libtoxal_core.a`. On Linux, pin both programs
 to the same logical CPU, and repeat `./benchmark 96 --fingerprint` and
 `./benchmark 128 --fingerprint` in alternating order. Record solver time and
 child peak RSS. Virtual address-space caps, where reported, use RLIMIT_AS

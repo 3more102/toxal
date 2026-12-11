@@ -1,8 +1,8 @@
-#include "nova/fem/transient_heat_3d.hpp"
-#include "nova/fem/p1_flux_3d.hpp"
-#include "nova/io/gmsh_tetrahedral.hpp"
-#include "nova/io/vtk_legacy_3d.hpp"
-#include "nova/io/vtk_series.hpp"
+#include "toxal/fem/transient_heat_3d.hpp"
+#include "toxal/fem/p1_flux_3d.hpp"
+#include "toxal/io/gmsh_tetrahedral.hpp"
+#include "toxal/io/vtk_legacy_3d.hpp"
+#include "toxal/io/vtk_series.hpp"
 
 #include <algorithm>
 #include <charconv>
@@ -26,16 +26,16 @@
 
 namespace {
 namespace fs = std::filesystem;
-using namespace nova::fem;
+using namespace toxal::fem;
 
 constexpr const char* usage =
-    "Usage: nova_gmsh_transient_heat_3d mesh.msh --material VOL k [--material VOL k ...]\n"
+    "Usage: toxal_gmsh_transient_heat_3d mesh.msh --material VOL k [--material VOL k ...]\n"
     "       --capacity VOL C [--capacity VOL C ...] --initial T0 --dt seconds\n"
     "       --steps N [--scheme be|cn] [--material-tensor VOL xx yy zz xy xz yz]\n"
     "       [--temperature SURF T] [--flux SURF q_out] [--convection SURF h T_inf]\n"
     "       [--source Q] [--heat-source VOL Q] [--vtk final.vtk | --vtk-series result.pvd]\n"
     "       [--energy-csv budget.csv] [--phase-timings] [--quality-report] [--min-mean-ratio q]\n"
-    "   or: nova_gmsh_transient_heat_3d mesh.msh --check-mesh [--min-mean-ratio q]\n"
+    "   or: toxal_gmsh_transient_heat_3d mesh.msh --check-mesh [--min-mean-ratio q]\n"
     "       VOL and SURF accept numeric Gmsh physical tags or matching physical names.";
 
 template<class T>
@@ -55,7 +55,7 @@ T number(std::string_view token) {
 }
 
 int physical_tag(std::string_view text, int dimension,
-                 const nova::io::GmshTetrahedralMesh3D& mesh) {
+                 const toxal::io::GmshTetrahedralMesh3D& mesh) {
     int tag{};
     const auto parsed = std::from_chars(text.data(), text.data() + text.size(), tag);
     if (parsed.ec == std::errc{} && parsed.ptr == text.data() + text.size()) {
@@ -101,7 +101,7 @@ struct Settings {
 };
 
 Settings read_settings(int argc, char** argv,
-                       const nova::io::GmshTetrahedralMesh3D& imported) {
+                       const toxal::io::GmshTetrahedralMesh3D& imported) {
     Settings settings;
     int index = 2;
     const auto next = [&]() -> std::string_view {
@@ -244,7 +244,7 @@ void require_known_tags(const std::map<int, T>& selected, const std::vector<int>
     }
 }
 
-TransientHeat3DProblem bind_problem(nova::io::GmshTetrahedralMesh3D& imported,
+TransientHeat3DProblem bind_problem(toxal::io::GmshTetrahedralMesh3D& imported,
                                    const Settings& settings) {
     require_known_tags(settings.materials, imported.volume_physical_tags, "volume");
     require_known_tags(settings.tensor_materials, imported.volume_physical_tags, "volume");
@@ -330,7 +330,7 @@ void export_vtk(
     } cleanup{frame, temporary};
     std::ofstream output(frame);
     if (!output) throw std::runtime_error("Cannot open VTK result output.");
-    nova::io::write_legacy_vtk_conduction_3d(
+    toxal::io::write_legacy_vtk_conduction_3d(
         output, p.mesh, temperature, volume_tags, flux, generation);
     output.close();
     if (!output) throw std::runtime_error("Unable to complete VTK result output.");
@@ -383,7 +383,7 @@ void write_series_frame(
     } cleanup{staged, temporary};
     std::ofstream output(staged);
     if (!output) throw std::runtime_error("Cannot open staged VTK frame.");
-    nova::io::write_legacy_vtk_conduction_3d(
+    toxal::io::write_legacy_vtk_conduction_3d(
         output, problem.diffusion.mesh, temperature, volume_tags, flux, generation);
     output.close();
     if (!output) throw std::runtime_error("Cannot finish staged VTK frame.");
@@ -392,7 +392,7 @@ void write_series_frame(
 
 void write_series_collection(
     const fs::path& destination,
-    const std::vector<nova::io::VtkTimeSeriesEntry>& frames
+    const std::vector<toxal::io::VtkTimeSeriesEntry>& frames
 ) {
     fs::path temporary;
     bool created = false;
@@ -417,7 +417,7 @@ void write_series_collection(
     } cleanup{staged, temporary};
     std::ofstream output(staged);
     if (!output) throw std::runtime_error("Cannot open staged PVD collection.");
-    nova::io::write_pvd_collection(output, frames);
+    toxal::io::write_pvd_collection(output, frames);
     output.close();
     if (!output) throw std::runtime_error("Cannot finish staged PVD collection.");
     fs::rename(staged, destination);
@@ -532,7 +532,7 @@ int main(int argc, char** argv) {
         const auto begin = Clock::now();
         std::ifstream file(argv[1]);
         if (!file) throw std::runtime_error("Cannot open Gmsh mesh: " + std::string(argv[1]));
-        auto imported = nova::io::read_gmsh_tetrahedra(file);
+        auto imported = toxal::io::read_gmsh_tetrahedra(file);
         const auto mesh_ready = Clock::now();
         const auto settings = read_settings(argc, argv, imported);
         if (settings.quality_report) {
@@ -542,7 +542,7 @@ int main(int argc, char** argv) {
                 [](const auto& a, const auto& b) { return a.mean_ratio < b.mean_ratio; });
             const auto worst_index = static_cast<std::size_t>(worst - quality.elements.begin());
             std::cout << std::setprecision(17)
-                      << "NOVA Gmsh transient tetrahedral mesh quality\n"
+                      << "TOXAL Gmsh transient tetrahedral mesh quality\n"
                       << "Mesh nodes: " << imported.mesh.nodes.size() << '\n'
                       << "Mesh tetrahedra: " << quality.elements.size() << '\n'
                       << "Total tetrahedral volume [m^3]: " << quality.total_volume << '\n'
@@ -609,9 +609,9 @@ int main(int argc, char** argv) {
         options.steps = *settings.steps;
         options.solver_options.relative_tolerance = 1e-11;
         options.solver_options.absolute_tolerance = 0.0;
-        options.solver_options.preconditioner = nova::linalg::PreconditionerType::Jacobi;
+        options.solver_options.preconditioner = toxal::linalg::PreconditionerType::Jacobi;
         options.retain_step_solutions = false; // The CLI only needs the final field and diagnostics.
-        std::vector<nova::io::VtkTimeSeriesEntry> frames;
+        std::vector<toxal::io::VtkTimeSeriesEntry> frames;
         if (settings.vtk_series) {
             frames.reserve(*settings.steps + 1U);
             options.on_step = [&](std::size_t step, double time,
@@ -647,7 +647,7 @@ int main(int argc, char** argv) {
             max_balance = std::max(max_balance, std::abs(step.balance_residual));
         }
         std::cout << std::setprecision(17)
-                  << "NOVA Gmsh transient 3D heat study\n"
+                  << "TOXAL Gmsh transient 3D heat study\n"
                   << "steps " << options.steps << " final_time " << result.final_time
                   << " min_temperature " << *min_temp << " max_temperature " << *max_temp << "\n"
                   << "max_abs_energy_balance_residual " << max_balance << "\n";

@@ -1,13 +1,13 @@
-#include "nova/fem/error_norms_3d.hpp"
+#include "toxal/fem/error_norms_3d.hpp"
 
-#include "nova/fem/tetrahedron_h1.hpp"
+#include "toxal/fem/tetrahedron_h1.hpp"
 
 #include <array>
 #include <cmath>
 #include <limits>
 #include <stdexcept>
 
-namespace nova::fem {
+namespace toxal::fem {
 namespace {
 
 struct GaussPoint1D {
@@ -140,4 +140,4 @@ ErrorNorms3D compute_error_norms_3d(
     return {l2, semi, checked_norm(l2_squared + h1_seminorm_squared)};
 }
 
-} // namespace nova::fem
+} // namespace toxal::fem

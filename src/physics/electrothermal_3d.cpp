@@ -1,7 +1,7 @@
-#include "nova/physics/electrothermal_3d.hpp"
+#include "toxal/physics/electrothermal_3d.hpp"
 
-#include "nova/fem/p1_flux_3d.hpp"
-#include "nova/fem/tetrahedron_h1.hpp"
+#include "toxal/fem/p1_flux_3d.hpp"
+#include "toxal/fem/tetrahedron_h1.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -9,7 +9,7 @@
 #include <stdexcept>
 #include <utility>
 
-namespace nova::physics {
+namespace toxal::physics {
 namespace {
 
 void require_same_mesh(const fem::TetrahedralMesh3D& a,
@@ -143,4 +143,4 @@ Electrothermal3DResult solve_one_way_electrothermal_3d(
     return result;
 }
 
-} // namespace nova::physics
+} // namespace toxal::physics

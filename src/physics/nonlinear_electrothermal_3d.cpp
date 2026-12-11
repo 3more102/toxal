@@ -1,4 +1,4 @@
-#include "nova/physics/nonlinear_electrothermal_3d.hpp"
+#include "toxal/physics/nonlinear_electrothermal_3d.hpp"
 
 #include <algorithm>
 #include <array>
@@ -6,7 +6,7 @@
 #include <stdexcept>
 #include <utility>
 
-namespace nova::physics {
+namespace toxal::physics {
 namespace {
 
 void validate_options(const NonlinearElectrothermal3DProblem& problem,
@@ -222,4 +222,4 @@ NonlinearElectrothermal3DResult solve_nonlinear_electrothermal_3d(
     return result;
 }
 
-} // namespace nova::physics
+} // namespace toxal::physics

@@ -1,5 +1,5 @@
-#include "nova/fvm/transient_heat_3d.hpp"
-#include "nova/physics/cartesian_optical_heat_3d.hpp"
+#include "toxal/fvm/transient_heat_3d.hpp"
+#include "toxal/physics/cartesian_optical_heat_3d.hpp"
 
 #include <exception>
 #include <iomanip>
@@ -10,12 +10,12 @@
 #include <vector>
 
 int main(int argc,char** argv) {
-    using namespace nova;
+    using namespace toxal;
     const std::string_view output=argc>1?argv[1]:"ledger";
     const std::string_view optical=argc>2?argv[2]:"lit";
     if (argc>3 || (output!="ledger" && output!="profile") ||
         (optical!="lit" && optical!="dark")) {
-        std::cerr<<"Usage: nova_cartesian_photothermal_3d [ledger|profile] [lit|dark]\n";
+        std::cerr<<"Usage: toxal_cartesian_photothermal_3d [ledger|profile] [lit|dark]\n";
         return 2;
     }
     try {

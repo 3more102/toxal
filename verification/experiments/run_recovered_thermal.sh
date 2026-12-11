@@ -10,12 +10,12 @@ here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 mkdir "$3"
 cd "$3"
 unset TOXAL_STATIC_MATERIALS TOXAL_CAPACITY_MEMORY_CSV
-"${CXX:-c++}" -O3 -DNDEBUG -std=c++20 -DNOVA_WITNESS_CHECKPOINT_V2 -I"$restored/include" \
-    "$here/verify_main_dynamic_capacity_3d.cpp" "$restored/build/libnova_core.a" -o solve
+"${CXX:-c++}" -O3 -DNDEBUG -std=c++20 -DTOXAL_WITNESS_CHECKPOINT_V2 -I"$restored/include" \
+    "$here/verify_main_dynamic_capacity_3d.cpp" "$restored/build/libtoxal_core.a" -o solve
 "${CXX:-c++}" -O3 -DNDEBUG -std=c++20 -I"$previous/include" \
-    "$here/verify_main_checkpoint_v2_3d.cpp" "$previous/build/libnova_core.a" -o old-inspect
+    "$here/verify_main_checkpoint_v2_3d.cpp" "$previous/build/libtoxal_core.a" -o old-inspect
 "${CXX:-c++}" -O3 -DNDEBUG -std=c++20 -I"$restored/include" \
-    "$here/verify_main_checkpoint_v2_3d.cpp" "$restored/build/libnova_core.a" -o new-inspect
+    "$here/verify_main_checkpoint_v2_3d.cpp" "$restored/build/libtoxal_core.a" -o new-inspect
 
 # Recreate a small, exact verified restart without copying the lost 760 MB file.
 ./solve 100000000 moving wide wide.full.trace 2 --save-v2 wide.chk wide.full.ledger 1 >wide.full.csv
