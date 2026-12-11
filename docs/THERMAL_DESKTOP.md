@@ -68,4 +68,19 @@ field and cell flux to VTK to visualize the unstructured mesh in ParaView.
 Changing any input, cancellation, or a failed solve disables imported-result
 export until a fresh successful solve. This dialog does not edit, save or
 replace the open box project or its accepted result. No native CAD import,
-meshing, or imported-study project-bundle replay is provided by this dialog.
+meshing, or conversion to a structured project is provided by this dialog.
+
+**Export reproducible study ZIP…** saves the exact accepted mesh snapshot,
+boundary tags and temperatures, conductivity, raw solver summary, VTK field,
+and a versioned SHA-256 manifest. Verify the archive and repeat the solve locally:
+
+```sh
+python -m toxal_desktop.mesh_bundle imported-study.zip --runner /path/to/toxal-run
+```
+
+The command requires a trusted installed runner selected by the user. It
+validates the archived entries before running the solver, and succeeds only
+if both regenerated outputs match exactly. Use the same build and platform
+for bitwise repeatability; a mismatch on another platform is not a tolerance-
+based physics comparison. The manifest detects accidental changes, not who
+created an archive. The tool never executes a program named by the archive.

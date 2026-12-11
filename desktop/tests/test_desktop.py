@@ -19,6 +19,7 @@ from PySide6.QtWidgets import QApplication, QFileDialog, QToolBar
 from toxal_desktop.app import Window, configure_application
 from toxal_desktop.field import NodalField
 from toxal_desktop.mesh_inspection import MeshInspection
+from toxal_desktop.mesh_bundle import replay
 from toxal_desktop.mesh_result import MeshField, MeshSummary
 from toxal_desktop.mesh_study import MeshStudyDialog
 
@@ -186,6 +187,56 @@ class DesktopWorkflow(unittest.TestCase):
         self.assertFalse(dialog.export_to(target))
         self.assertEqual(target.read_bytes(), snapshot)
         self.assertIs(self.win.view.canvas.field, structured)
+
+    def test_imported_mesh_bundle_exact_replay_and_corruption_refusal(self):
+        dialog = self.imported_dialog()
+        original_mesh = dialog.source.read_bytes()
+        self.assertTrue(self.wait_for_import(dialog, dialog.start))
+        dialog.source.write_bytes(b"external input has changed after the accepted run")
+        bundle = self.directory / "study.zip"
+        second = self.directory / "deterministic.zip"
+        self.assertTrue(dialog.bundle_to(bundle))
+        self.assertTrue(dialog.bundle_to(second))
+        self.assertEqual(bundle.read_bytes(), second.read_bytes())
+        with ZipFile(bundle) as archive:
+            self.assertEqual(archive.read("input.msh"), original_mesh)
+            self.assertEqual(archive.read("solver-result.txt"), dialog.accepted_output)
+            self.assertEqual(archive.read("solution.vtk"), dialog.vtk.read_bytes())
+            payloads = {name: archive.read(name) for name in archive.namelist()}
+        expected = hashlib.sha256(payloads["solution.vtk"]).hexdigest()
+        self.assertEqual(replay(bundle, Path(RUNNER)), expected)
+        proc = subprocess.run([sys.executable, "-m", "toxal_desktop.mesh_bundle",
+                               str(bundle), "--runner", RUNNER], capture_output=True,
+                              check=True, timeout=30)
+        self.assertIn(expected, proc.stdout.decode("ascii"))
+        self.assertEqual(replay(bundle, Path(RUNNER)), expected)
+        manifest = json.loads(payloads["manifest.json"])
+        altered_settings = json.loads(payloads["manifest.json"])
+        altered_settings["settings"]["temperature_a"] = "450"
+        for name, altered, message in (
+            ("mesh digest", dict(payloads, **{"input.msh": b"X" + original_mesh[1:]}),
+             "digest mismatch"),
+            ("trailing entry", dict(payloads, **{"unknown.txt": b"x"}), "unexpected"),
+            ("solver settings", dict(payloads, **{"manifest.json": json.dumps(altered_settings)}),
+             "summary differs"),
+            ("duplicate keys", dict(payloads, **{"manifest.json": b'{"version":1,"version":1}'}),
+             "duplicate field"),
+        ):
+            with self.subTest(case=name):
+                bad = self.directory / "rejected.zip"
+                with ZipFile(bad, "w") as archive:
+                    for entry, content in altered.items():
+                        archive.writestr(entry, content)
+                with self.assertRaisesRegex(ValueError, "(?i)" + message):
+                    replay(bad, Path(RUNNER))
+        self.assertEqual(manifest["entries"]["solution.vtk"]["sha256"], expected)
+        old = bundle.read_bytes()
+        dialog.vtk.write_bytes(payloads["solution.vtk"] + b"\n")
+        self.assertFalse(dialog.bundle_to(bundle))
+        self.assertEqual(bundle.read_bytes(), old)
+        dialog.t_a.setText("500")
+        self.assertFalse(dialog.bundle.isEnabled())
+        self.assertFalse(dialog.bundle_to(bundle))
 
     def test_imported_mesh_cancel_and_validation(self):
         dialog = self.imported_dialog()
