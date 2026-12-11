@@ -1,6 +1,7 @@
 """Exercise the installed Qt desktop through real widgets and the installed solver."""
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import subprocess
@@ -239,6 +240,52 @@ class DesktopWorkflow(unittest.TestCase):
         self.assertFalse(dialog.bundle.isEnabled())
         self.assertFalse(dialog.bundle_to(bundle))
 
+    def convert_step(self, dialog, cancel=False):
+        loop = QEventLoop()
+        results = []
+
+        def done(ok):
+            results.append(ok)
+            loop.quit()
+
+        timer = QTimer()
+        timer.setSingleShot(True)
+        timer.timeout.connect(loop.quit)
+        dialog.converted.connect(done)
+        try:
+            timer.start(80000)
+            QTest.mouseClick(dialog.convert, Qt.MouseButton.LeftButton)
+            if cancel:
+                dialog.cancel()
+            if not results:
+                loop.exec()
+            self.assertEqual(len(results), 1, "Timed out waiting for STEP conversion.")
+            return results[0]
+        finally:
+            timer.stop()
+            dialog.converted.disconnect(done)
+
+    def step_caps(self, converted, axis, planes):
+        # Identify tags and constrained nodes from the triangle coordinates.
+        rows = converted.decode("ascii").splitlines()
+        i = rows.index("$Nodes")
+        nodes = {int(cols[0]): float(cols[axis + 1]) for cols in
+                 (row.split() for row in rows[i + 2:rows.index("$EndNodes")])}
+        i = rows.index("$Elements")
+        ends = {plane: set() for plane in planes}
+        fixed = set()
+        for row in rows[i + 2:rows.index("$EndElements")]:
+            _, kind, count, *fields = map(int, row.split())
+            if kind == 2:
+                for plane, found in ends.items():
+                    if all(abs(nodes[uid] - plane) < 1e-12 for uid in fields[count:]):
+                        found.add(fields[0])
+                        fixed.update(fields[count:])
+        self.assertTrue(all(len(ids) == 1 for ids in ends.values()))
+        tags = tuple(str(next(iter(ends[plane]))) for plane in planes)
+        self.assertEqual(len(set(tags)), 2)
+        return tags, len(nodes) - len(fixed)
+
     @unittest.skipUnless(os.environ.get("TOXAL_TEST_GMSH"), "Optional real Gmsh executable not supplied.")
     def test_real_step_dialog_converts_then_solves(self):
         gmsh = Path(os.environ["TOXAL_TEST_GMSH"]).resolve(strict=True)
@@ -255,55 +302,19 @@ class DesktopWorkflow(unittest.TestCase):
         self.addCleanup(dialog.close)
         dialog.show()
 
-        def run_convert(cancel=False):
-            loop = QEventLoop()
-            results = []
-            def done(ok):
-                results.append(ok)
-                loop.quit()
-            timer = QTimer()
-            timer.setSingleShot(True)
-            timer.timeout.connect(loop.quit)
-            dialog.converted.connect(done)
-            try:
-                timer.start(80000)
-                QTest.mouseClick(dialog.convert, Qt.MouseButton.LeftButton)
-                if cancel:
-                    dialog.cancel()
-                if not results:
-                    loop.exec()
-                self.assertEqual(len(results), 1, "Timed out waiting for STEP conversion.")
-                return results[0]
-            finally:
-                timer.stop()
-                dialog.converted.disconnect(done)
-
-        self.assertFalse(run_convert(cancel=True))
+        self.assertFalse(self.convert_step(dialog, cancel=True))
         self.assertFalse(dialog.solve.isEnabled())
         self.assertFalse(dialog.export.isEnabled())
         self.assertIn("cancelled", dialog.status.toPlainText().lower())
-        self.assertTrue(run_convert())
+        self.assertTrue(self.convert_step(dialog))
         self.assertIn("to (0.1, 0.06, 0.04) · m", dialog.status.toPlainText())
         self.assertTrue(dialog.solve.isEnabled())
         converted = dialog.mesh.read_bytes()
         study = dialog.load_study()
         self.assertIsNotNone(study)
+        study.show()
         try:
-            # Derive the tags from triangle coordinates rather than mesher numbering.
-            rows = converted.decode("ascii").splitlines()
-            i = rows.index("$Nodes")
-            nodes = {int(cols[0]): float(cols[1]) for cols in
-                     (row.split() for row in rows[i + 2:rows.index("$EndNodes")])}
-            i = rows.index("$Elements")
-            ends = {0.0: set(), 0.1: set()}
-            for row in rows[i + 2:rows.index("$EndElements")]:
-                _, kind, count, *fields = map(int, row.split())
-                if kind == 2:
-                    for x, found in ends.items():
-                        if all(abs(nodes[uid] - x) < 1e-12 for uid in fields[count:]):
-                            found.add(fields[0])
-            self.assertTrue(all(len(ids) == 1 for ids in ends.values()))
-            group_a, group_b = (str(next(iter(ends[x]))) for x in (0.0, 0.1))
+            (group_a, group_b), _ = self.step_caps(converted, 0, (0.0, 0.1))
             for widget, value in zip(study.inputs, ("2", group_a, "400", group_b, "300")):
                 widget.setText(value)
             self.assertTrue(self.wait_for_import(study, study.start))
@@ -318,9 +329,57 @@ class DesktopWorkflow(unittest.TestCase):
         self.assertIs(structured, self.win.view.canvas.field)
         dialog.size.setText("0.00001")
         self.assertIsNone(dialog.load_study())
-        self.assertFalse(run_convert())
+        self.assertFalse(self.convert_step(dialog))
         self.assertEqual(dialog.mesh.read_bytes(), converted)
         self.assertFalse(dialog.export.isEnabled())
+
+    @unittest.skipUnless(os.environ.get("TOXAL_TEST_GMSH"), "Optional real Gmsh executable not supplied.")
+    def test_real_step_annulus_refines_axial_heat(self):
+        gmsh = Path(os.environ["TOXAL_TEST_GMSH"]).resolve(strict=True)
+        script = self.directory / "annulus.geo"
+        script.write_text(
+            'SetFactory("OpenCASCADE");\n'
+            'Cylinder(1)={0,0,0,0,0,1000,500};\n'
+            'Cylinder(2)={0,0,0,0,0,1000,250};\n'
+            'BooleanDifference{Volume{1}; Delete;}{Volume{2}; Delete;}\n'
+            'Save "annulus.step";\n', encoding="ascii")
+        subprocess.run([str(gmsh), str(script), "-0", "-v", "2", "-nopopup", "-nt", "1"],
+                       cwd=self.directory, check=True, capture_output=True, timeout=20)
+        source = self.directory / "annulus.step"
+        original = source.read_bytes()
+        dialog = StepStudyDialog(self.win, RUNNER, gmsh, source, self.win._atomic_export)
+        self.addCleanup(dialog.close)
+        dialog.show()
+        measured = []
+        for spacing, rms_limit in (("0.18", 0.035), ("0.09", 0.015)):
+            dialog.size.setText(spacing)
+            self.assertTrue(self.convert_step(dialog), dialog.status.toPlainText())
+            (hot, cold), free = self.step_caps(dialog.mesh.read_bytes(), 2, (0.0, 1.0))
+            study = dialog.load_study()
+            self.assertIsNotNone(study)
+            study.show()
+            try:
+                for widget, value in zip(study.inputs, ("2", hot, "400", cold, "300")):
+                    widget.setText(value)
+                self.assertTrue(self.wait_for_import(study, study.start))
+                errors = []
+                for i in range(study.summary.nodes):
+                    (_, _, z), temperature = study.field.probe(i)
+                    errors.append((temperature - (400 - 100*z)) ** 2)
+                rms = math.sqrt(math.fsum(errors) / len(errors))
+                self.assertLess(rms, rms_limit)
+                self.assertLess(abs(study.summary.balance_defect_w), 1e-8)
+                self.assertGreater(free, 0)
+                measured.append((study.summary.tetrahedra, free, rms))
+                print(f"STEP annulus h={spacing} m: {study.summary.tetrahedra} tetrahedra, "
+                      f"{study.summary.nodes} nodes, {free} free DOF, RMS={rms:.8g} K, "
+                      f"balance={study.summary.balance_defect_w:.8g} W.")
+            finally:
+                study.close()
+        self.assertGreater(measured[1][0], measured[0][0])
+        self.assertGreater(measured[1][1], measured[0][1])
+        self.assertLess(measured[1][2], measured[0][2])
+        self.assertEqual(source.read_bytes(), original)
 
     def test_imported_mesh_cancel_and_validation(self):
         dialog = self.imported_dialog()

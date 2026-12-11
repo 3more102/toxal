@@ -145,3 +145,11 @@ To run the optional real STEP desktop test locally, set `TOXAL_TEST_GMSH` to
 the trusted Gmsh executable before running the desktop tests. CI provisions
 a version- and hash-pinned official binary for Linux and Windows and runs
 that same test.
+
+With the pinned Gmsh executable installed, desktop CI also converts a hollow
+cylinder from STEP on two mesh spacings (0.18 m and 0.09 m). The test finds the
+two end caps by their coordinates, applies 400 K and 300 K, and compares every
+node with the analytical axial solution `T(z) = 400 − 100 z` K. It checks that
+refinement lowers RMS error and that the steady energy imbalance is below
+(10^{-8}) W. This is a check of a curved single solid with insulated side
+walls, not a verification of arbitrary CAD or nonlinear physics.
