@@ -131,15 +131,34 @@ mark() {
     printf 'phase=%s,%s\n' "$phase" "$(date -u +%FT%TZ)" >>status.txt
 }
 mark preflight
-python3 - "$space_mib" >>status.txt <<'PYCODE'
+python3 - "$space_mib" "$durable" >>status.txt <<'PYCODE'
+import os
 import shutil
 import sys
 
 required = int(sys.argv[1])
-available = shutil.disk_usage(".").free // (1024 * 1024)
+durable = sys.argv[2]
+mib = 1024 * 1024
+# When raw evidence is on a different volume, verify that the durable
+# logs and manifests have their own headroom. Reserve the same amount
+# on the shared volume if both paths consume the same free space.
+durable_reserve = 32
+if durable and os.stat(".").st_dev == os.stat(durable).st_dev:
+    required += durable_reserve
+    print(f"combined_required_disk_mib={required}")
+available = shutil.disk_usage(".").free // mib
 print(f"available_disk_mib={available}")
 if available < required:
     raise SystemExit(f"Only {available} MiB free; need {required} MiB for endurance evidence.")
+if durable:
+    durable_available = shutil.disk_usage(durable).free // mib
+    print(f"required_durable_disk_mib={durable_reserve}")
+    print(f"available_durable_disk_mib={durable_available}")
+    if durable_available < durable_reserve:
+        raise SystemExit(
+            f"Only {durable_available} MiB free on the durable evidence volume; "
+            f"need {durable_reserve} MiB before launching the solver."
+        )
 PYCODE
 if [[ "$preflight_only" == 1 ]]; then
     mark preflight_only

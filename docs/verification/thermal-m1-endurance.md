@@ -784,6 +784,11 @@ bash verification/experiments/run_thermal_m1_endurance.sh . ./new-preflight-outp
 ```
 
 The launcher writes the available and required scratch MiB and then stops.
+With a separate durable evidence directory, the launcher also requires a
+32 MiB reserve for the logs and manifests before it builds or launches the
+witness. When both output paths share a filesystem, it checks the combined
+raw requirement and durable reserve against the same free space. The
+reserve is a preflight guard, not a quota or a promise of future space.
 A successful result is classified as `preflight_only` by the rollup, with
 zero fields, steps and solver seconds. It cannot count as an endurance
 pass and does not demonstrate allocation headroom, uninterrupted host
