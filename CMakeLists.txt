@@ -689,6 +689,9 @@ if(TOXAL_BUILD_TESTS)
         add_test(NAME toxal_thermal_project_anisotropic
             COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/verification/verify_thermal_project.py"
             anisotropic "$<TARGET_FILE:toxal-run>" "${CMAKE_CURRENT_SOURCE_DIR}/examples/projects/anisotropic_wall.toxal")
+        add_test(NAME toxal_thermal_project_two_film
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/verification/verify_thermal_project.py"
+            two-film "$<TARGET_FILE:toxal-run>" "${CMAKE_CURRENT_SOURCE_DIR}/examples/projects/anisotropic_wall.toxal")
     endif()
     add_executable(toxal_optics_reference_tests tests/test_optics_reference.cpp)
     target_link_libraries(toxal_optics_reference_tests PRIVATE TOXAL::Core)

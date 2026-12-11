@@ -108,3 +108,21 @@ fluxes, the opposing thermal reactions and net energy balance. The absolute
 thresholds are 2e-8 K for temperatures, 2e-8 W/m² for vector flux error, and
 2e-8 W for integrated powers. These manufactured cases exercise serialization,
 assembly and postprocessing for a homogeneous tensor on a box.
+
+### Independent two-film tensor reference
+
+Run the installed CLI against the independent analytical resistance oracle:
+
+```sh
+python verification/verify_thermal_project.py two-film /path/to/toxal-run examples/projects/anisotropic_wall.toxal
+```
+
+The test anchors the model with unequal Robin films (7 and 19 W/(m²·K)),
+without prescribed temperatures. Each of three affine temperature profiles
+selects a different column of the same conductivity tensor. Prescribed lateral
+fluxes retain the off-diagonal components. The test checks every node, the
+complete exported cell flux vectors, and the separately reconstructed
+inward/outward film powers. A zero signed net power alone is not sufficient.
+At the baseline Linux Release run over 48 and 384 tetrahedra per axis, the
+largest errors were `8.24e-12 K` and `5.47e-10 W/m²`, respectively. This is a
+steady, constant-coefficient solution check, not a transient or endurance test.

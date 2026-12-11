@@ -140,6 +140,57 @@ def anisotropic(runner, fixture, work):
         check_tensor_wall(runner, project, work / "anisotropic.vtk", axis, flux, lengths[axis], area)
 
 
+def two_film(runner, fixture, work):
+    # No prescribed-temperature face: two unequal films anchor each exact affine
+    # solution. The lateral faces carry the off-diagonal Fourier components.
+    lengths = (0.5, 0.25, 0.125)
+    columns = ((2., .25, -.15), (.25, 3., .10), (-.15, .10, 4.))
+    h_in, h_out, hot, cold = 7., 19., 415., 285.
+    model, boundary, _ = fixture.read_text(encoding="ascii").partition("boundary ")
+    require(boundary, "Expected boundary records in the distributed wall project")
+    for axis, column in enumerate(columns):
+        length, k = lengths[axis], column[axis]
+        normal_flux = (hot - cold) / (1 / h_in + length / k + 1 / h_out)
+        surface_hot = hot - normal_flux / h_in
+        flux = tuple(c * normal_flux / k for c in column)
+        faces = []
+        for index, name in enumerate("xyz"):
+            if index == axis:
+                lower, upper = f"convection {h_in} {hot}", f"convection {h_out} {cold}"
+            else:
+                lower, upper = f"outward_flux {-flux[index]:.17g}", f"outward_flux {flux[index]:.17g}"
+            faces.extend((f"boundary steady wall {name}min {lower}",
+                          f"boundary steady wall {name}max {upper}"))
+        project = work / "two-film.toxal"
+        vtk = work / "two-film.vtk"
+        for n in (2, 4):
+            model_n = model.replace("structured_tet 6 2 1", f"structured_tet {n} {n} {n}")
+            require(model_n != model, "Expected template mesh")
+            project.write_text(model_n + "\n".join([*faces, "end", ""]), encoding="ascii")
+            metrics, (points, cells, temperatures, fluxes) = solve(runner, project, vtk)
+            require(len(points) == (n + 1) ** 3 and len(cells) == 6 * n ** 3, "Unexpected structured mesh")
+            error_t = max(abs(t - (surface_hot - normal_flux / k * p[axis]))
+                          for p, t in zip(points, temperatures))
+            error_f = max(math.dist(actual, flux) for actual in fluxes)
+            # Reconstruct each film's power from the exported surface temperatures;
+            # aggregate balance alone cannot distinguish a zero-transfer result.
+            area = math.prod(d for i, d in enumerate(lengths) if i != axis)
+            low = [t for p, t in zip(points, temperatures) if p[axis] == 0.]
+            high = [t for p, t in zip(points, temperatures) if p[axis] == length]
+            require(len(low) == len(high) == (n + 1) ** 2, "Missing film-face nodes")
+            rate_in = h_in * area * (hot - math.fsum(low) / len(low))
+            rate_out = h_out * area * (math.fsum(high) / len(high) - cold)
+            near(error_t, 0, 2e-8, "Dual-Robin temperature [K]")
+            near(error_f, 0, 2e-7, "Dual-Robin full Fourier flux [W/m^2]")
+            near(rate_in, area * normal_flux, 2e-8, "Inward film power [W]")
+            near(rate_out, area * normal_flux, 2e-8, "Outward film power [W]")
+            for field in ("convection_out_W", "fixed_out_W", "neumann_out_W", "balance_defect_W"):
+                near(metrics[field], 0, 2e-8, f"Signed net {field}")
+            print(f"two-film axis={'xyz'[axis]} n={n} nodes={len(points)} tets={len(cells)} "
+                  f"max_T_error_K={error_t:.6g} max_q_error_W_m2={error_f:.6g} "
+                  f"in_W={rate_in:.9g} out_W={rate_out:.9g}")
+
+
 def generated(runner, fixture, work):
     # -kT''=Q, T(0)=400 and -kT'(L)=g. The box has insulated lateral faces.
     length, k, source, g = 0.5, 2.0, 240.0, 40.0
@@ -409,7 +460,7 @@ def persistence(runner, fixture, work):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("suite", choices=("wall", "generated", "cube", "persistence", "anisotropic"))
+    parser.add_argument("suite", choices=("wall", "generated", "cube", "persistence", "anisotropic", "two-film"))
     parser.add_argument("runner", type=Path)
     parser.add_argument("fixture", type=Path)
     parser.add_argument("--scipy", action="store_true", help="Also solve the cube with SciPy finite differences")
@@ -421,4 +472,6 @@ if __name__ == "__main__":
         if args.suite == "cube":
             cube(*inputs, check_scipy=args.scipy)
         else:
-            {"wall": wall, "generated": generated, "persistence": persistence, "anisotropic": anisotropic}[args.suite](*inputs)
+            suites = {"wall": wall, "generated": generated, "persistence": persistence,
+                      "anisotropic": anisotropic, "two-film": two_film}
+            suites[args.suite](*inputs)
