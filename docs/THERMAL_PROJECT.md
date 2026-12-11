@@ -126,3 +126,11 @@ inward/outward film powers. A zero signed net power alone is not sufficient.
 At the baseline Linux Release run over 48 and 384 tetrahedra per axis, the
 largest errors were `8.24e-12 K` and `5.47e-10 W/m²`, respectively. This is a
 steady, constant-coefficient solution check, not a transient or endurance test.
+
+The negative control replaces prescribed lateral fluxes with insulation, leaving
+the two films, tensor, and 384-tetrahedron mesh unchanged. On Linux Release the
+three controls still balanced globally within `6.15e-12 W` but changed nodal
+temperature by up to `3.31 K` and cell heat-flux vectors by up to
+`42.49 W/m²` compared with the prescribed-load reference. The check verifies
+both the global balance and a detectable field mismatch, so energy closure
+alone cannot make this incorrect-load case pass the reference validation.

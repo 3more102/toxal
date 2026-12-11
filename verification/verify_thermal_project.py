@@ -189,6 +189,29 @@ def two_film(runner, fixture, work):
             print(f"two-film axis={'xyz'[axis]} n={n} nodes={len(points)} tets={len(cells)} "
                   f"max_T_error_K={error_t:.6g} max_q_error_W_m2={error_f:.6g} "
                   f"in_W={rate_in:.9g} out_W={rate_out:.9g}")
+        # Deliberately remove the balanced pairwise lateral loads, without
+        # changing the material, mesh or films. Net balance can still pass.
+        insulated = [
+            face.split("outward_flux ", 1)[0] + "outward_flux 0"
+            if "outward_flux " in face else face
+            for face in faces
+        ]
+        control = work / "two-film-missing-lateral-flux.toxal"
+        control.write_text(model_n + "\n".join([*insulated, "end", ""]), encoding="ascii")
+        residuals, (control_points, control_cells, temperatures, fluxes) = solve(
+            runner, control, work / "two-film-missing-lateral-flux.vtk"
+        )
+        require((control_points, control_cells) == (points, cells),
+                "Negative control changed the reference mesh")
+        control_t = max(abs(t - (surface_hot - normal_flux / k * p[axis]))
+                        for p, t in zip(points, temperatures))
+        control_f = max(math.dist(actual, flux) for actual in fluxes)
+        near(residuals["balance_defect_W"], 0, 2e-8, "Negative control global energy balance [W]")
+        require(control_t > 0.01 and control_f > 1.,
+                "Dual-Robin oracle failed to distinguish the missing lateral heat flux")
+        print(f"two-film negative axis={'xyz'[axis]} tets={6 * n ** 3} "
+              f"max_T_difference_K={control_t:.6g} max_q_difference_W_m2={control_f:.6g} "
+              f"balance_defect_W={residuals['balance_defect_W']:.6g}")
 
 
 def generated(runner, fixture, work):
