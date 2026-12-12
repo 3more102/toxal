@@ -64,6 +64,64 @@ def check_result(result):
         require(abs(float(values[metric])) < 1e-9, values)
 
 
+def verify_rotated_wall(runner, original, root):
+    """Check world-space covariance on a translated 2 × 3 × 0.5 m wall."""
+    basis = ((1/3, 2/3, 2/3), (2/3, 1/3, -2/3), (-2/3, 2/3, -1/3))
+    origin = (11, -7, 4)
+    length, width, height = 2, 3, .5
+    records = original.splitlines()
+    start = records.index("$Nodes") + 2
+    stop = records.index("$EndNodes")
+    for row in range(start, stop):
+        node, x, y, z = records[row].split()
+        local = (float(x)*length, float(y)*width, float(z)*height)
+        world = (o + math.fsum(u*e[j] for u, e in zip(local, basis))
+                 for j, o in enumerate(origin))
+        records[row] = " ".join([node, *(format(v, ".17g") for v in world)])
+    mesh = root / "rotated asymmetric wall.msh"
+    vtk = root / "rotated asymmetric wall.vtk"
+    mesh.write_text("\n".join(records) + "\n", encoding="ascii")
+    run = solve(runner, mesh, vtk, "101", "102", "2", "--report-surface-flux")
+    require(run.returncode == 0 and not run.stderr, run)
+    values = vtk.read_text(encoding="ascii").split()
+    points = values.index("POINTS")
+    n = int(values[points+1])
+    require(n == 12 and values[points+2] == "double", values[points:points+3])
+    xyz = [tuple(map(float, values[j:j+3])) for j in range(points+3, points+3+3*n, 3)]
+    field = values.index("POINT_DATA")
+    require(values[field:field+8] == [
+        "POINT_DATA", str(n), "SCALARS", "temperature", "double", "1", "LOOKUP_TABLE", "default",
+    ], values[field:field+8])
+    temperature = tuple(map(float, values[field+8:field+8+n]))
+    axial = [math.fsum((x-o)*e for x, o, e in zip(p, origin, basis[0])) for p in xyz]
+    temperature_error = max(abs(t-(400-50*x)) for t, x in zip(temperature, axial))
+    require(temperature_error < 1e-9, temperature_error)
+
+    flux_start = values.index("VECTORS")
+    require(values[flux_start:flux_start+3] == ["VECTORS", "heat_flux", "double"],
+            values[flux_start:flux_start+3])
+    flux = tuple(map(float, values[flux_start+3:]))
+    require(len(flux) == 36, len(flux))
+    flux_error = max(abs(v-100*basis[0][i % 3]) for i, v in enumerate(flux))
+    require(flux_error < 1e-8, flux_error)
+
+    lines = run.stdout.splitlines()
+    require(lines[:1] == ["TOXAL_MESH_RESULT 1"], lines)
+    surface_rows = [line.split() for line in lines[9:]]
+    # Caps each have 3 × 0.5 m². Outward q at hot is negative.
+    require(len(surface_rows) == 3, surface_rows)
+    power_errors = []
+    for row, (tag, count, area, watts) in zip(surface_rows, [
+            (0, 16, 14, 0), (101, 2, 1.5, -150), (102, 2, 1.5, 150)]):
+        require(len(row) == 5 and row[:3] == ["raw_p1_surface_flux", str(tag), str(count)]
+                and abs(float(row[3])-area) < 1e-12 and abs(float(row[4])-watts) < 1e-8,
+                row)
+        power_errors.append(abs(float(row[4])-watts))
+    print(f"Rotated wall: max temperature {temperature_error:.3g} K, "
+          f"vector flux component {flux_error:.3g} W/m², "
+          f"group heat rate {max(power_errors):.3g} W errors.")
+
+
 def verify(runner, fixture):
     with tempfile.TemporaryDirectory(prefix="toxal-mesh-reference-") as directory:
         root = Path(directory)
@@ -193,6 +251,7 @@ def verify(runner, fixture):
         require(malformed.returncode != 0 and not malformed.stdout
                 and vtk.read_bytes() == preexisting, malformed)
         require(same.read_text(encoding="ascii") == original, "Mesh input was changed.")
+        verify_rotated_wall(runner, original, root)
     print("Installed mesh solver matched all affine temperatures/fluxes, preserved tags and rejected invalid cases.")
 
 
