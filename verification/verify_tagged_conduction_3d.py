@@ -11,7 +11,7 @@ import tempfile
 import time
 
 
-def write_wall(path, nx, ny, nz):
+def write_wall(path, nx, ny, nz, all_faces=False):
     """Conforming cube with shared interface vertices, sparse IDs and mixed windings."""
     def node(i, j, k):
         return 10 + 7 * (i + (nx + 1) * (j + (ny + 1) * k))
@@ -19,11 +19,21 @@ def write_wall(path, nx, ny, nz):
     points = [(node(i, j, k), i / nx, j / ny, k / nz)
               for k in range(nz + 1) for j in range(ny + 1) for i in range(nx + 1)]
     elements = []
-    for i, tag in ((0, 101), (nx, 102)):
-        for j, k in itertools.product(range(ny), range(nz)):
-            a, b = node(i, j, k), node(i, j + 1, k)
-            c, d = node(i, j + 1, k + 1), node(i, j, k + 1)
-            elements.extend(((2, tag, (a, b, c)), (2, tag, (a, c, d))))
+    sizes = (nx, ny, nz)
+    for axis in range(3 if all_faces else 1):
+        first, second = [other for other in range(3) if other != axis]
+        for side, face_index in enumerate((0, sizes[axis])):
+            tag = 101 + 2 * axis + side
+            for u, v in itertools.product(range(sizes[first]), range(sizes[second])):
+                def at(du, dv):
+                    grid = [0, 0, 0]
+                    grid[axis] = face_index
+                    grid[first] = u + du
+                    grid[second] = v + dv
+                    return node(*grid)
+
+                a, b, c, d = at(0, 0), at(1, 0), at(1, 1), at(0, 1)
+                elements.extend(((2, tag, (a, b, c)), (2, tag, (a, c, d))))
     for k, j, i in itertools.product(range(nz), range(ny), range(nx)):
         tag = 11 if 2 * i < nx else 22
         for axes in itertools.permutations(range(3)):
@@ -150,16 +160,9 @@ def read_balance(stdout):
     return fields
 
 
-def check_wall(exe, mesh, vtk, materials=MATERIALS):
-    execution = run(exe, mesh, vtk, materials + HOT + ROBIN + ["--flux-report", "--balance-report"])
-    energy = read_balance(execution.stdout)
-    measure("FEM wall generation [W]", energy["source"], 0, 2e-8)
-    measure("FEM wall Robin heat [W]", energy["robin"], 240, 2e-7)
-    measure("FEM wall Dirichlet reaction [W]", energy["constraint"], -240, 2e-7)
-    measure("FEM wall energy-balance defect [W]", energy["defect"], 0, 2e-7)
-    measure("FEM wall maximum free residual [W]", energy["free"], 0, 2e-7)
+def read_boundary_reports(stdout):
     reported = {}
-    for line in execution.stdout.splitlines():
+    for line in stdout.splitlines():
         if line.startswith("  physical tag "):
             label, rest = line.strip().split(": faces=", 1)
             count, rest = rest.split(" area_m2=", 1)
@@ -168,6 +171,18 @@ def check_wall(exe, mesh, vtk, materials=MATERIALS):
             if tag in reported:
                 raise ValueError("Duplicate boundary-report tag")
             reported[tag] = (int(count), float(area), float(rate))
+    return reported
+
+
+def check_wall(exe, mesh, vtk, materials=MATERIALS):
+    execution = run(exe, mesh, vtk, materials + HOT + ROBIN + ["--flux-report", "--balance-report"])
+    energy = read_balance(execution.stdout)
+    measure("FEM wall generation [W]", energy["source"], 0, 2e-8)
+    measure("FEM wall Robin heat [W]", energy["robin"], 240, 2e-7)
+    measure("FEM wall Dirichlet reaction [W]", energy["constraint"], -240, 2e-7)
+    measure("FEM wall energy-balance defect [W]", energy["defect"], 0, 2e-7)
+    measure("FEM wall maximum free residual [W]", energy["free"], 0, 2e-7)
+    reported = read_boundary_reports(execution.stdout)
     if set(reported) != {0, 101, 102}:
         raise ValueError(f"Missing or unexpected boundary tags: {reported}")
     if reported[101][0] != 2 or reported[102][0] != 2:
@@ -331,6 +346,53 @@ def check_tagged_sources(exe, directory):
         raise ValueError("Tagged internal-heating fine-grid errors exceed limits")
 
 
+def check_rotated_tensor(exe, directory):
+    """Affine manufactured solution on six Gmsh physical surfaces."""
+    mesh, vtk = directory / "rotated-tensor.msh", directory / "rotated-tensor.vtk"
+    # T = 400 - 24*x K, q = -K grad(T) = (48, 24, -12) W/m².
+    tensor = ["2", "9", "4", "1", "-0.5", "0.25"]
+    common = ["--material-tensor", "11", *tensor, "--material-tensor", "22", *tensor,
+              "--temperature", "101", "400", "--temperature", "102", "376",
+              "--flux", "105", "12", "--flux", "106", "-12",
+              "--flux-report", "--balance-report"]
+    y_flux = ["--flux", "103", "-24", "--flux", "104", "24"]
+    expected = dict(zip(range(101, 107), (-48, 48, -24, 24, 12, -12)))
+
+    def temperature_error(fields):
+        points, _, temperatures, _ = fields
+        return max(abs(temp - (400 - 24 * point[0]))
+                   for point, temp in zip(points, temperatures))
+
+    for n in (2, 4, 8):
+        write_wall(mesh, n, n, n, all_faces=True)
+        result = run(exe, mesh, vtk, common + y_flux)
+        fields = read_fields(vtk)
+        measure(f"rotated tensor n={n} max nodal error [K]",
+                temperature_error(fields), 0, 2e-7)
+        flux_error = max(abs(value - target) for element in fields[-1]
+                         for value, target in zip(element, (48, 24, -12)))
+        measure(f"rotated tensor n={n} max flux error [W/m2]", flux_error, 0, 2e-6)
+        reports = read_boundary_reports(result.stdout)
+        if set(reports) != set(expected):
+            raise ValueError("Missing physical surface in rotated tensor report")
+        for tag, target in expected.items():
+            count, area, power = reports[tag]
+            if count != 2 * n * n:
+                raise ValueError(f"Unexpected triangle count on physical surface {tag}")
+            measure(f"rotated tensor {tag} area [m2]", area, 1, 1e-12)
+            measure(f"rotated tensor {tag} outward power [W]", power, target, 2e-6)
+        measure("rotated tensor signed balance [W]", read_balance(result.stdout)["defect"], 0, 2e-7)
+
+    # A missing opposite pair has zero net power, but changes the solution.
+    negative = run(exe, mesh, vtk, common)
+    measure("omitted y-flux pair signed balance [W]",
+            read_balance(negative.stdout)["defect"], 0, 2e-7)
+    error = temperature_error(read_fields(vtk))
+    if not math.isfinite(error) or error < 0.1:
+        raise ValueError("Manufactured solution did not expose the omitted y-flux pair")
+    print(f"omitted y-flux pair detected by nodal error {error:.6g} K despite energy balance")
+
+
 def check_invalid_cases(exe, mesh, vtk):
     # Reverse the material assignments without changing connectivity. The total
     # resistance stays fixed while the interface temperature moves by 40 K.
@@ -407,5 +469,6 @@ if __name__ == "__main__":
         check_invalid_cases(args.exe.resolve(), private_fixture, output)
         check_refinement(args.exe.resolve(), root)
         check_tagged_sources(args.exe.resolve(), root)
+        check_rotated_tensor(args.exe.resolve(), root)
         if args.benchmark:
             benchmark(args.exe.resolve(), root)

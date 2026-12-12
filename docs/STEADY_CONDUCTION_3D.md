@@ -248,6 +248,20 @@ only when the option is requested.
 
 ## Analytical verification
 
+The six-tag anisotropic regression also imposes the manufactured affine field
+`T(x) = 400 - 24x` K on the unit cube. The constant symmetric tensor has
+diagonal `(2, 9, 4)` and off-diagonal `(Kxy, Kxz, Kyz) = (1, -0.5, 0.25)`
+W/(m·K), so its analytical flux is `(48, 24, -12)` W/m². Both x faces
+prescribe temperature and the four remaining tags prescribe the signed
+outward flux. On 48, 384 and 3,072 tetrahedra the verification checks nodal
+temperature, all exported cell flux components, face counts and areas,
+all six signed integrated powers and the signed energy balance. An
+independent negative control omits both y-face fluxes: their sum is zero,
+so a small global balance defect does not excuse the resulting large
+temperature error. This is an affine reproduction test, not a measured
+convergence rate or experimental calibration.
+
+
 The supplied 1 m wall has unit cross section and two 0.5 m layers. The hot surface
 is 400 K. The cold surface exchanges heat with 300 K ambient at 12 W/(m²·K).
 The series resistance per unit area is `0.5/2 + 0.5/6 + 1/12`. This gives an
