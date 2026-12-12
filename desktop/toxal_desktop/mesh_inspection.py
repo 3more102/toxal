@@ -10,8 +10,11 @@ _FIELDS = {
 }
 
 
+_REAL_TOKEN = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
+
+
 def _uint(token):
-    if not re.fullmatch(r"[0-9]{1,20}", token):
+    if len(token) > 20 or not token.isascii() or not token.isdecimal():
         raise ValueError("Invalid mesh inspection count or tag.")
     return int(token)
 
@@ -20,8 +23,7 @@ def _reals(text, count):
     tokens = text.split()
     if len(tokens) != count:
         raise ValueError("Invalid mesh inspection geometry record.")
-    if not all(re.fullmatch(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?", token)
-               for token in tokens):
+    if not all(map(_REAL_TOKEN.fullmatch, tokens)):
         raise ValueError("Invalid mesh inspection numeric token.")
     values = tuple(map(float, tokens))
     if not all(map(math.isfinite, values)):

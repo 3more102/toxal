@@ -13,6 +13,22 @@ from zipfile import ZipFile
 
 import test_desktop as harness
 from toxal_desktop.mesh_bundle import replay
+from toxal_desktop.mesh_inspection import _reals, _uint
+
+
+class MeshNumericGrammar(unittest.TestCase):
+    def test_counts_are_bounded_ascii_decimals(self):
+        self.assertEqual(_uint("00042"), 42)
+        self.assertEqual(_uint("9" * 20), 10**20 - 1)
+        for token in ("", "0" * 21, "-1", "+1", " 1", "1\n", "1_0", "１", "١", "²"):
+            with self.subTest(token=token), self.assertRaises(ValueError):
+                _uint(token)
+
+    def test_reals_require_finite_values_and_the_full_token(self):
+        self.assertEqual(_reals(" +2.E-3  -.25 17 ", 3), (.002, -.25, 17.0))
+        for text in ("", "1 2", "1_000", "1.2.3", "NaN", "-Inf", "1e309", "１"):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                _reals(text, 1)
 
 
 class TensorStudy(harness.DesktopWorkflow):
@@ -219,6 +235,7 @@ if __name__ == "__main__":
     name = "toxal-run.exe" if os.name == "nt" else "toxal-run"
     harness.RUNNER = str((Path(sys.argv.pop(1)) / name).resolve(strict=True))
     unittest.main(verbosity=2, defaultTest=[
+        "MeshNumericGrammar",
         "TensorStudy.test_tensor_conductivity_in_gui_and_version_three_replay",
         "TensorStudy.test_oblique_tensor_wall_power_and_replay",
         "TensorStudy.test_real_step_annulus_with_tensor_and_exact_replay",
