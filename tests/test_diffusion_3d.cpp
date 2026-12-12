@@ -675,3 +675,44 @@ TOXAL_TEST(diffusion_3d_two_layer_manufactured_source_energy_convergence) {
     TOXAL_REQUIRE(energy_error_squared[0] / energy_error_squared[1] > 1.5);
     TOXAL_REQUIRE(energy_error_squared[1] / energy_error_squared[2] > 1.5);
 }
+
+TOXAL_TEST(diffusion_3d_reuses_cell_gram_without_changing_load_sampling) {
+    using namespace toxal::fem;
+    const auto box = make_box_mesh_3d(0., 1., 0., 1., 0., 1., 2, 2, 2);
+    const SymmetricTensor3D tensor{2., 3., 4., .25, -.125, .5};
+    for (const bool anisotropic : {false, true}) {
+        ScalarDiffusion3DProblem spatial, cell;
+        spatial.mesh = box.mesh;
+        cell.mesh = box.mesh;
+        for (const auto& face : box.boundary_faces) {
+            if (face_on_x(box.mesh, face, 0.) || face_on_x(box.mesh, face, 1.)) {
+                const auto value = [](double x, double, double) { return 300. + x; };
+                spatial.dirichlet_faces.push_back({face, value});
+                cell.dirichlet_faces.push_back({face, value});
+            }
+        }
+        std::vector<std::array<double, 3>> spatial_points, cell_points;
+        spatial.source = [&](double x, double y, double z) {
+            spatial_points.push_back({x, y, z});
+            return 1. + x + 2.*y - z;
+        };
+        cell.source = [&](double x, double y, double z) {
+            cell_points.push_back({x, y, z});
+            return 1. + x + 2.*y - z;
+        };
+        if (anisotropic) {
+            spatial.diffusivity_tensor = [tensor](double, double, double) { return tensor; };
+            cell.cell_diffusivity_tensors.assign(box.mesh.elements.size(), tensor);
+        } else {
+            spatial.diffusivity = [](double, double, double) { return 2.; };
+            cell.cell_diffusivity.assign(box.mesh.elements.size(), 2.);
+        }
+        const auto a = solve_scalar_diffusion_3d(spatial);
+        const auto b = solve_scalar_diffusion_3d(cell);
+        TOXAL_REQUIRE(a.linear_solver.converged && b.linear_solver.converged);
+        TOXAL_REQUIRE(spatial_points.size() == 4*box.mesh.elements.size());
+        TOXAL_REQUIRE(spatial_points == cell_points);
+        TOXAL_REQUIRE(a.values == b.values);
+        TOXAL_REQUIRE(a.linear_solver.iterations == b.linear_solver.iterations);
+    }
+}

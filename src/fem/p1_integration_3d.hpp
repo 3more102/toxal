@@ -110,11 +110,38 @@ template<class VolumeTerm>
     P1Matrix3D stiffness{};
     const double jacobian = std::abs(basis.signed_jacobian_determinant);
     const double sqrt_jacobian = std::sqrt(jacobian);
-    for (const auto& q : tetrahedron_degree_two_quadrature) {
-        const auto point = simplex_point(mesh, cell, q.shape);
-        add_conductivity_sample(stiffness, material, point, basis.gradients,
-                                sqrt_jacobian * std::sqrt(q.weight));
-        volume_term(point, q.shape, jacobian * q.weight);
+    constexpr auto& quadrature = tetrahedron_degree_two_quadrature;
+    static_assert(std::ranges::all_of(quadrature, [](const auto& q) {
+        return q.weight == tetrahedron_degree_two_quadrature.front().weight;
+    }));
+    if (material.constant || material.constant_tensor) {
+        // P1 gradients, a cell-constant material, and the four rule weights
+        // are identical at each point. Compute the Gram contribution once.
+        // Keep the original per-point additions, overflow checks and load
+        // callbacks rather than folding all four weights into a single one.
+        P1Matrix3D sample{};
+        add_conductivity_sample(sample, material, {}, basis.gradients,
+                                sqrt_jacobian * std::sqrt(quadrature.front().weight));
+        for (const auto& q : quadrature) {
+            for (std::size_t i = 0; i < 4; ++i) {
+                for (std::size_t j = 0; j <= i; ++j) {
+                    stiffness[i][j] += sample[i][j];
+                    if (!std::isfinite(stiffness[i][j])) {
+                        throw std::overflow_error(
+                            "3D element stiffness exceeds the supported numeric range.");
+                    }
+                }
+            }
+            const auto point = simplex_point(mesh, cell, q.shape);
+            volume_term(point, q.shape, jacobian * q.weight);
+        }
+    } else {
+        for (const auto& q : quadrature) {
+            const auto point = simplex_point(mesh, cell, q.shape);
+            add_conductivity_sample(stiffness, material, point, basis.gradients,
+                                    sqrt_jacobian * std::sqrt(q.weight));
+            volume_term(point, q.shape, jacobian * q.weight);
+        }
     }
     for (std::size_t i = 0; i < 4; ++i) {
         for (std::size_t j = 0; j < i; ++j) {
