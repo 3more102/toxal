@@ -393,6 +393,14 @@ if(TOXAL_BUILD_TESTS)
     add_test(NAME toxal_thermal_m2_enthalpy COMMAND toxal_thermal_m2_enthalpy)
     set_tests_properties(toxal_thermal_m2_enthalpy PROPERTIES LABELS thermal_m2 TIMEOUT 120)
 
+    add_executable(toxal_nonlinear_tensor_shape_3d
+        verification/experiments/verify_nonlinear_tensor_shape_3d.cpp)
+    target_link_libraries(toxal_nonlinear_tensor_shape_3d PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_nonlinear_tensor_shape_3d)
+    toxal_assert_unique_target_sources(toxal_nonlinear_tensor_shape_3d)
+    add_test(NAME toxal_nonlinear_tensor_shape_3d COMMAND toxal_nonlinear_tensor_shape_3d)
+    set_tests_properties(toxal_nonlinear_tensor_shape_3d PROPERTIES LABELS thermal_m2 TIMEOUT 120)
+
     add_executable(toxal_adaptive_mixed_tensor_heat_3d
         verification/experiments/verify_adaptive_mixed_tensor_heat_3d.cpp)
     target_link_libraries(toxal_adaptive_mixed_tensor_heat_3d PRIVATE TOXAL::Core)
