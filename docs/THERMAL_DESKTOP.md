@@ -140,6 +140,13 @@ export until a fresh successful solve. This dialog does not edit, save or
 replace the open box project or its accepted result. No native CAD import,
 meshing, or conversion to a structured project is provided by this dialog.
 
+**Export nodal temperatures to CSV…** writes one row per accepted mesh node,
+with its zero-based result index, coordinates in metres and temperature in
+kelvin. These are native nodal values, not a plane slice, interpolation or
+cell flux. Start another solve or edit the settings and export is disabled
+until there is a fresh successful result. Use the study ZIP for provenance
+and replay, or VTK for connectivity and cell heat flux.
+
 **Export reproducible study ZIP…** saves the exact accepted mesh snapshot,
 boundary tags and temperatures, conductivity, raw solver summary, VTK field,
 and a versioned SHA-256 manifest. Two-surface ZIPs retain version 1; studies

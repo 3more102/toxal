@@ -1,5 +1,6 @@
 """An isolated desktop study for a tagged Gmsh mesh and steady heat."""
 
+import csv
 import hashlib
 from pathlib import Path
 import tempfile
@@ -55,6 +56,7 @@ class MeshStudyDialog(QDialog):
                              "All other surfaces are insulated. One homogeneous material; no heat source.")
         description.setTextFormat(Qt.TextFormat.PlainText)
         description.setWordWrap(True)
+        description.setMinimumHeight(3 * description.fontMetrics().lineSpacing() + 4)
         layout.addRow(description)
         self.k, self.t_a, self.t_b = (QLineEdit() for _ in range(3))
         if inspected_groups is None:
@@ -113,14 +115,18 @@ class MeshStudyDialog(QDialog):
         self.solve = QPushButton("Solve imported mesh")
         self.cancel_solve = QPushButton("Cancel solve")
         self.export = QPushButton("Export this result to VTK…")
+        self.node_csv = QPushButton("Export nodal temperatures to CSV…")
         self.bundle = QPushButton("Export reproducible study ZIP…")
         self.close_button = QPushButton("Close")
         for widget, callback in ((self.solve, self.start), (self.cancel_solve, self.cancel),
-                                 (self.export, self.export_dialog), (self.bundle, self.bundle_dialog),
+                                 (self.export, self.export_dialog), (self.node_csv, self.export_nodes_dialog),
+                                 (self.bundle, self.bundle_dialog),
                                  (self.close_button, self.reject)):
             layout.addRow(widget)
             widget.clicked.connect(callback)
         self.status = QLabel()
+        self.status.setMinimumHeight(4 * self.status.fontMetrics().lineSpacing() + 4)
+        self.status.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.probe = QSpinBox()
         self.probe_text = QLabel()
         self.probe.setEnabled(False)
@@ -190,6 +196,7 @@ class MeshStudyDialog(QDialog):
         self.cancel_solve.setEnabled(not idle and not self.cancelled)
         self.export.setEnabled(idle and self.field is not None)
         self.bundle.setEnabled(self.export.isEnabled())
+        self.node_csv.setEnabled(self.export.isEnabled())
         self.probe.setEnabled(idle and self.field is not None)
         self.cell_probe.setEnabled(self.probe.isEnabled())
 
@@ -273,7 +280,7 @@ class MeshStudyDialog(QDialog):
                     f"{info.nodes:,} nodes · {info.tetrahedra:,} tetrahedra · "
                     f"{info.iterations:,} CG iterations\n"
                     f"{info.min_k:.8g} to {info.max_k:.8g} K · balance defect {info.balance_defect_w:.4g} W\n"
-                    f"Mesh SHA-256: {self.input_hash}"
+                    f"Mesh SHA-256:\n{self.input_hash}"
                 )
                 ok = True
         except (ValueError, OSError) as error:
@@ -315,6 +322,41 @@ class MeshStudyDialog(QDialog):
                     ))):
                 raise ValueError("Choose a separate regular .vtk destination.")
             self.atomic_export(self.vtk, path, expected=self.accepted_vtk)
+        except (OSError, ValueError) as error:
+            self.status.setText(str(error))
+            return False
+        return True
+
+    def export_nodes_dialog(self):
+        if not self.node_csv.isEnabled():
+            return
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Export imported nodal temperatures", "imported-temperature-nodes.csv", "CSV table (*.csv)"
+        )
+        if path:
+            self.export_nodes_to(Path(path if path.lower().endswith(".csv") else path + ".csv"))
+
+    def export_nodes_to(self, destination):
+        if not self.node_csv.isEnabled():
+            return False
+        try:
+            if destination.suffix.lower() != ".csv" or destination.is_symlink() or (
+                    destination.exists() and (not destination.is_file() or any(
+                        original.exists() and destination.samefile(original)
+                        for original in (self.source, self.input, self.vtk)
+                    ))):
+                raise ValueError("Choose a separate regular .csv destination.")
+            # Stream the accepted, read-only nodal field. Do not reread a
+            # mutable scratch VTK or substitute interpolated values.
+            field = self.field
+            with tempfile.TemporaryDirectory(prefix="nodal-", dir=self.workspace.name) as stage:
+                path = Path(stage) / "nodes.csv"
+                with path.open("w", encoding="ascii", newline="") as stream:
+                    writer = csv.writer(stream, lineterminator="\n")
+                    writer.writerow(("node_index", "x_m", "y_m", "z_m", "temperature_K"))
+                    writer.writerows((i, *field.xyz[3*i:3*i+3], temperature)
+                                     for i, temperature in enumerate(field.temperature))
+                self.atomic_export(path, destination)
         except (OSError, ValueError) as error:
             self.status.setText(str(error))
             return False

@@ -218,6 +218,57 @@ class DesktopWorkflow(unittest.TestCase):
         self.assertEqual(target.read_bytes(), snapshot)
         self.assertIs(self.win.view.canvas.field, structured)
 
+    def test_imported_nodal_csv_uses_accepted_mesh_field_and_invalidates_on_edit(self):
+        dialog = self.imported_dialog()
+        target = self.directory / "عقد الحرارة.csv"
+        self.assertFalse(dialog.node_csv.isEnabled())
+        self.assertFalse(dialog.export_nodes_to(target))
+        self.assertFalse(target.exists())
+        self.assertTrue(self.wait_for_import(dialog, dialog.start), dialog.status.text())
+        self.assertTrue(dialog.node_csv.isEnabled())
+
+        original_mesh = dialog.source.read_bytes()
+        destination_alias = self.directory / "alias.csv"
+        if os.name != "nt":
+            os.link(dialog.source, destination_alias)
+            self.assertFalse(dialog.export_nodes_to(destination_alias))
+            self.assertEqual(dialog.source.read_bytes(), original_mesh)
+            destination_alias.unlink()
+            destination_alias.symlink_to(dialog.source)
+            self.assertFalse(dialog.export_nodes_to(destination_alias))
+        self.assertFalse(dialog.export_nodes_to(self.directory / "nodes.vtk"))
+        self.assertFalse(dialog.export_nodes_to(self.directory / "missing" / "nodes.csv"))
+
+        with patch.object(QFileDialog, "getSaveFileName", return_value=(str(target.with_suffix("")), "")):
+            QTest.mouseClick(dialog.node_csv, Qt.MouseButton.LeftButton)
+        with target.open(encoding="ascii", newline="") as stream:
+            rows = list(csv.reader(stream))
+        self.assertEqual(rows[0], ["node_index", "x_m", "y_m", "z_m", "temperature_K"])
+        self.assertEqual(len(rows), dialog.summary.nodes + 1)
+        for i, row in enumerate(rows[1:]):
+            self.assertEqual(int(row[0]), i)
+            position, value = dialog.field.probe(i)
+            self.assertEqual(tuple(map(float, row[1:])), (*position, value))
+            self.assertAlmostEqual(value, 400 - 100*position[0], delta=1e-9)
+
+        before = target.read_bytes()
+        # The CSV represents the validated in-memory field, not a reread of
+        # the native scratch file or a measurement at an arbitrary position.
+        dialog.vtk.write_bytes(b"replaced scratch result")
+        self.assertTrue(dialog.export_nodes_to(target))
+        self.assertEqual(target.read_bytes(), before)
+        dialog.t_b.setText("350")
+        self.assertFalse(dialog.node_csv.isEnabled())
+        self.assertFalse(dialog.export_nodes_to(target))
+        self.assertEqual(target.read_bytes(), before)
+        self.assertTrue(self.wait_for_import(dialog, dialog.start), dialog.status.text())
+        self.assertTrue(dialog.export_nodes_to(target))
+        with target.open(encoding="ascii", newline="") as stream:
+            rows = list(csv.reader(stream))[1:]
+        for row in rows:
+            self.assertAlmostEqual(float(row[4]), 400 - 50*float(row[1]), delta=1e-9)
+        self.assertEqual(dialog.source.read_bytes(), original_mesh)
+
     def test_imported_mesh_bundle_exact_replay_and_corruption_refusal(self):
         dialog = self.imported_dialog()
         original_mesh = dialog.source.read_bytes()
@@ -495,10 +546,18 @@ class DesktopWorkflow(unittest.TestCase):
                 self.assertEqual(study.tag_a.count(), 5)
                 self.select_step_surfaces(study, hot, cold)
                 self.assertTrue(self.wait_for_import(study, study.start))
+                nodes = self.directory / f"annulus-{spacing}.csv"
+                self.assertTrue(study.export_nodes_to(nodes), study.status.text())
                 errors = []
-                for i in range(study.summary.nodes):
-                    (_, _, z), temperature = study.field.probe(i)
-                    errors.append((temperature - (400 - 100*z)) ** 2)
+                with nodes.open(encoding="ascii", newline="") as stream:
+                    rows = csv.reader(stream)
+                    self.assertEqual(next(rows), ["node_index", "x_m", "y_m", "z_m", "temperature_K"])
+                    for i, (node, x, y, z, temperature) in enumerate(rows):
+                        self.assertEqual(int(node), i)
+                        point, accepted = study.field.probe(i)
+                        self.assertEqual((tuple(map(float, (x, y, z))), float(temperature)), (point, accepted))
+                        errors.append((float(temperature) - (400 - 100*float(z))) ** 2)
+                self.assertEqual(len(errors), study.summary.nodes)
                 rms = math.sqrt(math.fsum(errors) / len(errors))
                 self.assertLess(rms, rms_limit)
                 self.assertLess(abs(study.summary.balance_defect_w), 1e-8)
