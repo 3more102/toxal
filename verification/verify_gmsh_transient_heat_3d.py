@@ -253,6 +253,50 @@ def verify_physical_names(executable, source, root):
     ])
 
 
+def verify_boundary_limited_equilibrium(exe, mesh, directory):
+    # Series resistance of two 0.5 m layers is 2/3 m² K/W. Anchored at 350 K
+    # with 12 W/m² outward on the opposite face, the exact temperatures at
+    # x=0, 0.5, 1 m are 350, 344, 342 K. A film h=4, T_inf=339 gives the
+    # same outward flux. Reverse prescribed flux inverts the gradient.
+    dt, steps = 0.5, 200
+    common = ("--material", 11, 1, "--material", 22, 3,
+              "--capacity", 11, 2, "--capacity", 22, 5,
+              "--initial", 350, "--temperature", 101, 350,
+              "--dt", dt, "--steps", steps, "--scheme", "be")
+    for name, boundary, direction, energy_key in (
+        ("outward", ("--flux", 102, 12), 1, "neumann_energy_J"),
+        ("inward", ("--flux", 102, -12), -1, "neumann_energy_J"),
+        ("film", ("--convection", 102, 4, 339), 1, "robin_energy_J"),
+    ):
+        vtk = directory / (name + "-equilibrium.vtk")
+        ledger = directory / (name + "-equilibrium.csv")
+        report = invoke(exe, mesh, *common, *boundary, "--vtk", vtk, "--energy-csv", ledger)
+        assert report_number(report, "final_time") == steps * dt
+        assert report_number(report, "max_abs_energy_balance_residual") < 1e-7
+        text = vtk.read_text(encoding="utf-8")
+        points = re.search(r"POINTS\s+(\d+)\s+\w+\s+", text)
+        assert points is not None and int(points[1]) == 12
+        xyz = [float(x) for x in text[points.end():].split()[:36]]
+        field = temperatures(vtk)
+        assert len(field) == 12
+        error = max(abs(t - (350 - direction *
+                            (12 * min(x, 0.5) + 4 * max(x - 0.5, 0))))
+                    for t, x in zip(field, xyz[::3]))
+        assert error < 1e-7, (name, error)
+        with ledger.open("r", encoding="utf-8", newline="") as stream:
+            rows = list(csv.DictReader(stream))
+        assert len(rows) == steps
+        last = rows[-1]
+        assert float(last["time_s"]) == steps * dt
+        assert abs(float(last[energy_key]) + direction * 12 * dt) < 1e-7
+        assert abs(float(last["dirichlet_energy_J"]) - direction * 12 * dt) < 1e-7
+        assert abs(float(last["source_energy_J"])) < 1e-8
+        unused = "robin_energy_J" if energy_key == "neumann_energy_J" else "neumann_energy_J"
+        assert abs(float(last[unused])) < 1e-8
+        print(f"Layered {name}: final max error {error:.9g} K, "
+              f"boundary exchange {float(last[energy_key]):.9g} J.")
+
+
 def main():
     exe, mesh = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
     with tempfile.TemporaryDirectory(prefix="toxal-gmsh-transient-") as temp:
@@ -270,6 +314,7 @@ def main():
         assert paired_series.is_file() and paired_csv.is_file()
         verify_series(exe, mesh, args, pvd)
         verify_layer_specific_heating(exe, mesh, directory)
+        verify_boundary_limited_equilibrium(exe, mesh, directory)
         verify_physical_names(exe, mesh, directory)
 
         final_vtk = directory / "uniform_final.vtk"
