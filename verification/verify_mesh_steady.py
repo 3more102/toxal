@@ -20,6 +20,14 @@ def solve(runner, mesh, vtk, tag_a="101", tag_b="102", k="2", *extra):
     ], capture_output=True, text=True, check=False, timeout=30)
 
 
+def solve_many(runner, mesh, vtk, temperatures, *extra):
+    options = [part for tag, value in temperatures for part in ("--temperature", tag, value)]
+    return subprocess.run([
+        str(runner), "solve-mesh", str(mesh), "--conductivity", "2",
+        *options, "--vtk", str(vtk), *extra,
+    ], capture_output=True, text=True, check=False, timeout=30)
+
+
 def check_field(path):
     fields = path.read_text(encoding="ascii").split()
     i = fields.index("POINTS")
@@ -98,6 +106,36 @@ def verify(runner, fixture):
         ).replace("$Elements\n16\n", "$Elements\n17\n").replace(
             "$EndElements", "17 4 2 33 1 200 201 202 203\n$EndElements",
         ), encoding="ascii")
+        split = root / "split hot face.msh"
+        split.write_text(named.read_text(encoding="utf-8").replace(
+            '$PhysicalNames\n3\n', '$PhysicalNames\n4\n2 103 "Second hot face"\n',
+        ).replace("2 2 2 101 1 10 73 52", "2 2 2 103 1 10 73 52"), encoding="utf-8")
+        for tags in (
+            [("Hot side", "400"), ("Café cold", "300"), ("Second hot face", "400")],
+            [("103", "400"), ("102", "300"), ("101", "400")],
+        ):
+            multi = solve_many(runner, split, vtk, tags, "--min-mean-ratio", "0.1")
+            require(multi.returncode == 0 and multi.stdout == result.stdout
+                    and vtk.read_bytes() == preexisting,
+                    "Splitting a face or reordering prescriptions changed the solution.")
+        separate = root / "third component surface.msh"
+        separate.write_text(floating.read_text(encoding="ascii").replace(
+            "$Elements\n17\n", "$Elements\n18\n",
+        ).replace("$EndElements", "18 2 2 103 1 200 201 202\n$EndElements"),
+            encoding="ascii")
+        distinct_vtk = root / "three temperatures.vtk"
+        distinct = solve_many(runner, separate, distinct_vtk,
+                              [("101", "400"), ("102", "300"), ("103", "350")])
+        require(distinct.returncode == 0 and not distinct.stderr, distinct)
+        values = distinct_vtk.read_text(encoding="ascii").split()
+        start = values.index("POINT_DATA")
+        require(values[start+1] == "16", "Missing nodes in the third-temperature solve.")
+        temps = [float(v) for v in values[start+8:start+24]]
+        points = values.index("POINTS")
+        xs = [float(values[points+3+3*j]) for j in range(16)]
+        require(max(abs(t-(350 if x >= 2 else 400-100*x)) for x,t in zip(xs,temps)) < 1e-9,
+                temps)
+
         conflicting = root / "conflicting.msh"
         conflicting.write_text(original.replace(
             "3 2 2 102 1 24 45 87", "3 2 2 102 1 10 17 38",
@@ -115,12 +153,27 @@ def verify(runner, fixture):
             (solve(runner, mesh, vtk, "101", "102", "nan"), "finite and positive"),
             (solve(runner, mesh, vtk, "101", "102", "1e308"), "overflow"),
             (solve(runner, mesh, vtk, "101", "102", "2", "--min-mean-ratio", "1"), "quality gate"),
+            (solve_many(runner, split, vtk, [("101", "400"), ("102", "300"), ("Hot side", "400")]),
+             "distinct temperature"),
+            (solve_many(runner, split, vtk, [("101", "400"), ("102", "300"), ("999", "400")]),
+             "select exterior"),
+            (solve_many(runner, split, vtk, [("101", "400"), ("102", "300"), ("103", "390")]),
+             "Conflicting Dirichlet values"),
+            (solve_many(runner, split, vtk, [("101", "400"), ("102", "300"), ("103", "nan")]),
+             "finite and positive"),
             (solve(runner, floating, vtk), "Unanchored thermal component"),
             (solve(runner, conflicting, vtk), "Conflicting Dirichlet values"),
             (solve(runner, same, same), "distinct from the input mesh"),
         ):
             require(failure.returncode == 1 and not failure.stdout and diagnostic.casefold() in failure.stderr.casefold(), failure)
             require(vtk.read_bytes() == preexisting, "Failed solve replaced the previous VTK.")
+        malformed = subprocess.run([
+            str(runner), "solve-mesh", str(split), "--conductivity", "2",
+            "--temperature", "101", "400", "--temperature", "102", "300",
+            "--temperature", "103", "--vtk", str(vtk),
+        ], capture_output=True, text=True, check=False, timeout=30)
+        require(malformed.returncode != 0 and not malformed.stdout
+                and vtk.read_bytes() == preexisting, malformed)
         require(same.read_text(encoding="ascii") == original, "Mesh input was changed.")
     print("Installed mesh solver matched all affine temperatures/fluxes, preserved tags and rejected invalid cases.")
 

@@ -98,9 +98,12 @@ for example `--temperature "Hot side" 400`. Names are case-sensitive and may
 contain spaces or UTF-8 characters. Use a numeric tag if two surfaces have
 the same name. Volume group names are not temperature boundaries.
 
-Supply coordinates in metres, conductivity in W/(m·K), and both temperatures
-in kelvin. The two positive physical tags must be distinct and present on
-exterior triangles; faces without a temperature assignment are insulated.
+Supply coordinates in metres, conductivity in W/(m·K), and temperatures
+in kelvin. Supply at least two `--temperature TAG_OR_NAME T` entries;
+repeat the option before `--vtk` to prescribe additional surfaces. The
+resolved positive physical tags must be distinct and present on exterior
+triangles; faces without a temperature assignment are insulated. Adjacent
+surfaces can share vertices if their assigned temperatures agree.
 There is no heat source, and the conductivity is a single constant, regardless
 of original volume tags. Every connected component must have a prescribed
 temperature. Conflicting values on shared vertices are rejected.
@@ -112,5 +115,5 @@ original volume IDs) and prints the versioned `TOXAL_MESH_RESULT 1` summary:
 node and tetrahedron counts, iteration count, linear residual, temperature
 bounds in K, assembled balance defect, and maximum free-equation residual.
 It does not attach the mesh to a native project or to the desktop. Source terms,
-mixed materials, general boundary assignments, and native CAD are not part of
+mixed materials, other boundary types, and native CAD are not part of
 this reference workflow.

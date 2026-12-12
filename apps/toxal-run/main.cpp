@@ -34,7 +34,8 @@ constexpr std::string_view usage =
     "       toxal-run solve PROJECT [--vtk OUTPUT.vtk]\n"
     "       toxal-run inspect-mesh MESH [--min-mean-ratio VALUE]\n"
     "       toxal-run solve-mesh MESH --conductivity K --temperature TAG_OR_NAME T\n"
-    "          --temperature TAG_OR_NAME T --vtk OUTPUT.vtk [--min-mean-ratio VALUE]\n";
+    "          --temperature TAG_OR_NAME T [--temperature TAG_OR_NAME T ...]\n"
+    "          --vtk OUTPUT.vtk [--min-mean-ratio VALUE]\n";
 
 // Bound memory read from the selected regular file even if it grows after stat.
 constexpr std::uintmax_t mesh_byte_limit = 16U * 1024U * 1024U;
@@ -160,19 +161,41 @@ int temperature_surface_tag(const fs::path& argument,
     return *match;
 }
 
+struct TaggedTemperature {
+    const fs::path* selector;
+    double kelvin;
+};
+
 int solve_mesh(std::span<const fs::path> args) {
+    if (args.size() < 13U || args[3] != "--conductivity")
+        throw std::invalid_argument("Provide conductivity, at least two temperature boundaries and a VTK destination.");
     const auto conductivity = positive_number(args[4], "Conductivity");
-    const auto temperature_a = positive_number(args[7], "Temperature");
-    const auto temperature_b = positive_number(args[10], "Temperature");
-    const auto& output = args[12];
+    std::vector<TaggedTemperature> temperatures;
+    std::size_t next = 5U;
+    while (args.size() - next >= 3U && args[next] == "--temperature") {
+        temperatures.push_back({&args[next+1U], positive_number(args[next+2U], "Temperature")});
+        next += 3U;
+    }
+    const auto remaining = args.size() - next;
+    if (temperatures.size() < 2U || (remaining != 2U && remaining != 4U) ||
+        args[next] != "--vtk" || (remaining == 4U && args[next+2U] != "--min-mean-ratio")) {
+        throw std::invalid_argument("Expected at least two complete --temperature entries followed by --vtk and optional --min-mean-ratio.");
+    }
+    const auto& output = args[next+1U];
     if (output.extension() != ".vtk" || (fs::exists(output) && fs::equivalent(args[2], output))) {
         throw std::invalid_argument("VTK destination must be a .vtk file distinct from the input mesh.");
     }
-    const auto threshold = args.size() == 15U ? std::optional(mesh_threshold(args[14])) : std::nullopt;
+    const auto threshold = remaining == 4U ? std::optional(mesh_threshold(args[next+3U])) : std::nullopt;
     auto imported = load_bounded_mesh(args[2]);
-    const int tag_a = temperature_surface_tag(args[6], imported);
-    const int tag_b = temperature_surface_tag(args[9], imported);
-    if (tag_a == tag_b) throw std::invalid_argument("Choose two distinct temperature boundary tags.");
+    // Resolve first, so aliases for the same physical tag cannot overwrite a
+    // previous prescription even if both temperatures happen to agree.
+    struct Prescription { double kelvin; std::size_t faces{}; };
+    std::map<int, Prescription> prescriptions;
+    for (const auto& entry : temperatures) {
+        const auto tag = temperature_surface_tag(*entry.selector, imported);
+        if (!prescriptions.emplace(tag, Prescription{entry.kelvin}).second)
+            throw std::invalid_argument("Choose distinct temperature boundary tags.");
+    }
     constexpr std::size_t max_tetrahedra = 196608U;
     if (imported.mesh.elements.size() > max_tetrahedra) {
         throw std::invalid_argument("Mesh solve exceeds the 196608 tetrahedra limit.");
@@ -186,18 +209,18 @@ int solve_mesh(std::span<const fs::path> args) {
     problem.mesh = std::move(imported.mesh);
     problem.diffusivity = [conductivity](double, double, double) { return conductivity; };
     problem.require_anchored_components = true;
-    std::size_t faces_a = 0U, faces_b = 0U;
     for (std::size_t i = 0U; i < imported.exterior_faces.size(); ++i) {
-        const auto tag = imported.exterior_physical_tags[i];
-        if (tag != tag_a && tag != tag_b) continue;
-        const auto temperature = tag == tag_a ? temperature_a : temperature_b;
-        ++(tag == tag_a ? faces_a : faces_b);
+        const auto assigned = prescriptions.find(imported.exterior_physical_tags[i]);
+        if (assigned == prescriptions.end()) continue;
+        const auto temperature = assigned->second.kelvin;
+        ++assigned->second.faces;
         problem.dirichlet_faces.push_back({
             imported.exterior_faces[i], [temperature](double, double, double) { return temperature; }
         });
     }
-    if (!faces_a || !faces_b) {
-        throw std::invalid_argument("Both temperature tags must select exterior mesh faces.");
+    for (const auto& [tag, prescription] : prescriptions) {
+        if (prescription.faces == 0U)
+            throw std::invalid_argument("Temperature tag " + std::to_string(tag) + " must select exterior mesh faces.");
     }
     toxal::linalg::SolverOptions options;
     options.preconditioner = toxal::linalg::PreconditionerType::Jacobi;
@@ -252,11 +275,7 @@ int run(std::span<const fs::path> args) {
     if (command == "inspect-mesh" && (argc == 3 || (argc == 5 && args[3] == "--min-mean-ratio"))) {
         return inspect_mesh(args[2], argc == 5 ? std::optional(mesh_threshold(args[4])) : std::nullopt);
     }
-    if (command == "solve-mesh" && (argc == 13 || (argc == 15 && args[13] == "--min-mean-ratio")) &&
-        args[3] == "--conductivity" && args[5] == "--temperature" &&
-        args[8] == "--temperature" && args[11] == "--vtk") {
-        return solve_mesh(args);
-    }
+    if (command == "solve-mesh") return solve_mesh(args);
     const bool check = command == "check" && argc == 3;
     const bool show = command == "show" && argc == 3;
     const bool save = command == "save-as" && argc == 4;
