@@ -1,5 +1,6 @@
 """Exercise the imported tensor workflow with Qt and the installed solver."""
 from collections import Counter
+import csv
 import hashlib
 from itertools import combinations
 import json
@@ -191,6 +192,15 @@ class TensorStudy(harness.DesktopWorkflow):
         material_start = data.index("SCALARS material_id int 1") + 2
         tags = [int(line) for line in data[material_start:material_start + 12]]
         self.assertTrue(dialog.field.material.readonly and dialog.field.heat_flux.readonly)
+        exported = self.directory / "oblique-flux.csv"
+        self.assertTrue(dialog.export_cells_to(exported), dialog.status.text())
+        with exported.open(encoding="ascii", newline="") as stream:
+            table = list(csv.reader(stream))[1:]
+        self.assertEqual([(int(row[0]), int(row[1]), tuple(map(float, row[2:]))) for row in table],
+                         [(i, tag, vector) for i, (tag, vector) in enumerate(zip(tags, flux))])
+        for row in table:
+            for value, axis in zip(row[2:], u):
+                self.assertAlmostEqual(float(value), 200*axis, delta=1e-8)
         for i, exact in enumerate(flux):
             dialog.cell_probe.setValue(i)
             material, vector = dialog.field.probe_cell(i)
@@ -280,7 +290,19 @@ class TensorStudy(harness.DesktopWorkflow):
                 self.assertLess(rms, rms_limit)
                 self.assertLess(abs(study.summary.balance_defect_w), 1e-8)
                 vtk = study.vtk.read_text(encoding="ascii").splitlines()
-                caps = harness.annulus_cap_fluxes(vtk, study.summary.nodes, study.summary.tetrahedra)
+                result_csv = self.directory / f"tensor-annulus-cell-flux-{spacing}.csv"
+                self.assertTrue(study.export_cells_to(result_csv), study.status.text())
+                count = study.summary.tetrahedra
+                tag_start = vtk.index("SCALARS material_id int 1") + 2
+                flux_start = vtk.index("VECTORS heat_flux double") + 1
+                with result_csv.open(encoding="ascii", newline="") as stream:
+                    rows = list(csv.reader(stream))[1:]
+                self.assertEqual(len(rows), count)
+                for i, row in enumerate(rows):
+                    self.assertEqual(int(row[0]), i)
+                    self.assertEqual(int(row[1]), int(vtk[tag_start+i]))
+                    self.assertEqual(tuple(map(float, row[2:])), tuple(map(float, vtk[flux_start+i].split())))
+                caps = harness.annulus_cap_fluxes(vtk, study.summary.nodes, count)
                 for (area, power), sign in zip(caps, (-1, 1)):
                     self.assertAlmostEqual(area, 3*math.pi/16, delta=0.01)
                     self.assertAlmostEqual(power / (400 * area), sign, delta=0.002)

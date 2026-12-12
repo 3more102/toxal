@@ -145,7 +145,13 @@ with its zero-based result index, coordinates in metres and temperature in
 kelvin. These are native nodal values, not a plane slice, interpolation or
 cell flux. Start another solve or edit the settings and export is disabled
 until there is a fresh successful result. Use the study ZIP for provenance
-and replay, or VTK for connectivity and cell heat flux.
+and replay, or VTK for mesh connectivity.
+
+**Export cell heat flux to CSV…** writes the zero-based tetrahedron index,
+original physical volume tag and signed Cartesian heat-flux components in
+W/m². The indices refer to the same cell order as the result probe and VTK.
+This is the native vector field, not a surface-integrated heat flow in
+watts. Like the node CSV, it is available only for the accepted result.
 
 **Export reproducible study ZIP…** saves the exact accepted mesh snapshot,
 boundary tags and temperatures, conductivity, raw solver summary, VTK field,

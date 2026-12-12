@@ -116,14 +116,23 @@ class MeshStudyDialog(QDialog):
         self.cancel_solve = QPushButton("Cancel solve")
         self.export = QPushButton("Export this result to VTK…")
         self.node_csv = QPushButton("Export nodal temperatures to CSV…")
+        self.cell_csv = QPushButton("Export cell heat flux to CSV…")
+        self.node_csv.clicked.connect(self.export_nodes_dialog)
+        self.cell_csv.clicked.connect(self.export_cells_dialog)
+        tables = QWidget()
+        table_row = QHBoxLayout(tables)
+        table_row.setContentsMargins(0, 0, 0, 0)
+        table_row.addWidget(self.node_csv, 1)
+        table_row.addWidget(self.cell_csv, 1)
         self.bundle = QPushButton("Export reproducible study ZIP…")
         self.close_button = QPushButton("Close")
         for widget, callback in ((self.solve, self.start), (self.cancel_solve, self.cancel),
-                                 (self.export, self.export_dialog), (self.node_csv, self.export_nodes_dialog),
+                                 (self.export, self.export_dialog), (tables, None),
                                  (self.bundle, self.bundle_dialog),
                                  (self.close_button, self.reject)):
             layout.addRow(widget)
-            widget.clicked.connect(callback)
+            if callback is not None:
+                widget.clicked.connect(callback)
         self.status = QLabel()
         self.status.setMinimumHeight(4 * self.status.fontMetrics().lineSpacing() + 4)
         self.status.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
@@ -197,6 +206,7 @@ class MeshStudyDialog(QDialog):
         self.export.setEnabled(idle and self.field is not None)
         self.bundle.setEnabled(self.export.isEnabled())
         self.node_csv.setEnabled(self.export.isEnabled())
+        self.cell_csv.setEnabled(self.export.isEnabled())
         self.probe.setEnabled(idle and self.field is not None)
         self.cell_probe.setEnabled(self.probe.isEnabled())
 
@@ -339,6 +349,30 @@ class MeshStudyDialog(QDialog):
     def export_nodes_to(self, destination):
         if not self.node_csv.isEnabled():
             return False
+        field = self.field
+        rows = ((i, *field.xyz[3*i:3*i+3], temperature)
+                for i, temperature in enumerate(field.temperature))
+        return self._export_field_csv(destination, ("node_index", "x_m", "y_m", "z_m", "temperature_K"), rows)
+
+    def export_cells_dialog(self):
+        if not self.cell_csv.isEnabled():
+            return
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Export imported cell heat flux", "imported-cell-heat-flux.csv", "CSV table (*.csv)"
+        )
+        if path:
+            self.export_cells_to(Path(path if path.lower().endswith(".csv") else path + ".csv"))
+
+    def export_cells_to(self, destination):
+        if not self.cell_csv.isEnabled():
+            return False
+        field = self.field
+        rows = ((i, tag, *field.heat_flux[3*i:3*i+3]) for i, tag in enumerate(field.material))
+        return self._export_field_csv(
+            destination, ("cell_index", "volume_tag", "qx_W_m2", "qy_W_m2", "qz_W_m2"), rows
+        )
+
+    def _export_field_csv(self, destination, header, rows):
         try:
             if destination.suffix.lower() != ".csv" or destination.is_symlink() or (
                     destination.exists() and (not destination.is_file() or any(
@@ -346,16 +380,14 @@ class MeshStudyDialog(QDialog):
                         for original in (self.source, self.input, self.vtk)
                     ))):
                 raise ValueError("Choose a separate regular .csv destination.")
-            # Stream the accepted, read-only nodal field. Do not reread a
-            # mutable scratch VTK or substitute interpolated values.
-            field = self.field
-            with tempfile.TemporaryDirectory(prefix="nodal-", dir=self.workspace.name) as stage:
-                path = Path(stage) / "nodes.csv"
+            # Stream the accepted in-memory field instead of rereading a
+            # mutable scratch VTK; commit the new file only after writing it.
+            with tempfile.TemporaryDirectory(prefix="field-table-", dir=self.workspace.name) as stage:
+                path = Path(stage) / "field.csv"
                 with path.open("w", encoding="ascii", newline="") as stream:
                     writer = csv.writer(stream, lineterminator="\n")
-                    writer.writerow(("node_index", "x_m", "y_m", "z_m", "temperature_K"))
-                    writer.writerows((i, *field.xyz[3*i:3*i+3], temperature)
-                                     for i, temperature in enumerate(field.temperature))
+                    writer.writerow(header)
+                    writer.writerows(rows)
                 self.atomic_export(path, destination)
         except (OSError, ValueError) as error:
             self.status.setText(str(error))

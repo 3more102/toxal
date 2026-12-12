@@ -269,6 +269,37 @@ class DesktopWorkflow(unittest.TestCase):
             self.assertAlmostEqual(float(row[4]), 400 - 50*float(row[1]), delta=1e-9)
         self.assertEqual(dialog.source.read_bytes(), original_mesh)
 
+    def test_imported_cell_csv_exports_flux_in_native_cell_order(self):
+        dialog = self.imported_dialog()
+        target = self.directory / "فيض حراري.csv"
+        self.assertFalse(dialog.cell_csv.isEnabled())
+        self.assertFalse(dialog.export_cells_to(target))
+        self.assertTrue(self.wait_for_import(dialog, dialog.start), dialog.status.text())
+        self.assertTrue(dialog.cell_csv.isEnabled())
+        with patch.object(QFileDialog, "getSaveFileName", return_value=(str(target.with_suffix("")), "")):
+            QTest.mouseClick(dialog.cell_csv, Qt.MouseButton.LeftButton)
+        with target.open(encoding="ascii", newline="") as stream:
+            rows = list(csv.reader(stream))
+        self.assertEqual(rows[0], ["cell_index", "volume_tag", "qx_W_m2", "qy_W_m2", "qz_W_m2"])
+        self.assertEqual(len(rows), 13)
+        self.assertEqual(sorted(int(row[1]) for row in rows[1:]), [11] * 6 + [22] * 6)
+        for i, row in enumerate(rows[1:]):
+            tag, flux = dialog.field.probe_cell(i)
+            self.assertEqual((int(row[0]), int(row[1]), tuple(map(float, row[2:]))), (i, tag, flux))
+            for actual, expected in zip(flux, (200, 0, 0)):
+                self.assertAlmostEqual(actual, expected, delta=1e-9)
+
+        previous = target.read_bytes()
+        dialog.k.setText("4")
+        self.assertFalse(dialog.cell_csv.isEnabled())
+        self.assertFalse(dialog.export_cells_to(target))
+        self.assertEqual(target.read_bytes(), previous)
+        self.assertTrue(self.wait_for_import(dialog, dialog.start), dialog.status.text())
+        self.assertTrue(dialog.export_cells_to(target))
+        with target.open(encoding="ascii", newline="") as stream:
+            for row in list(csv.reader(stream))[1:]:
+                self.assertAlmostEqual(float(row[2]), 400, delta=1e-9)
+
     def test_imported_mesh_bundle_exact_replay_and_corruption_refusal(self):
         dialog = self.imported_dialog()
         original_mesh = dialog.source.read_bytes()
