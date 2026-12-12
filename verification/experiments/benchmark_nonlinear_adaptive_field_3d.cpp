@@ -12,9 +12,9 @@ int main(int argc,char** argv) {
     using namespace toxal::fem;
     using Clock=std::chrono::steady_clock;
     const std::string_view size=argc==2 ? argv[1] : "";
-    const unsigned n=size=="16" ? 16 : size=="32" ? 32 : size=="48" ? 48 : 0;
+    const unsigned n=size=="16" ? 16 : size=="32" ? 32 : size=="48" ? 48 : size=="64" ? 64 : 0;
     if (n==0) {
-        std::cerr<<"usage: benchmark_nonlinear_adaptive_field_3d <16|32|48>\n";
+        std::cerr<<"usage: benchmark_nonlinear_adaptive_field_3d <16|32|48|64>\n";
         return 64;
     }
     TransientHeat3DProblem problem;

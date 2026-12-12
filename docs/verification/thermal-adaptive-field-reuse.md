@@ -31,7 +31,7 @@ c++ -O3 -std=c++20 -I "$source/include" \
 sha256sum science.bin
 ```
 
-Use 16, 32, or 48 cells on each axis. The native FEM controller solves one
+Use 16, 32, 48, or 64 cells on each axis. The native FEM controller solves one
 adaptive macro-step (three successful sub-solves) on a synthetic unit cube with
 uniform 16 W/m³ heating, 4 J/(m³·K) capacity and insulated walls. The expected
 temperature is 300.5 K at 0.125 s. The fixture checks analytical accuracy and
@@ -61,3 +61,25 @@ balance residual was 8.2310e-11 J. The matched scientific SHA-256 was
 `88da718255628d4b898ea7f61fc38baf5875039d917f7dc4e895c626d97f6e39`.
 The native unit executable passed 671 cases, and three additional CTests
 passed for manufactured nonlinear tensor and conductivity cases.
+
+## 64³-cell scale check
+
+Separate fresh builds of the baseline (`d01acff0`) and candidate
+(`0b16f717`) used the same benchmark source with the 64 option enabled.
+The compiler, hardware class, equations and acceptance gates above were
+unchanged. This run advanced one macro-step to 0.125 s on **1,572,864
+tetrahedra and 274,625 temperature unknowns** in each invocation.
+
+| Metric | Baseline (median, range) | Candidate (median, range) |
+|---|---:|---:|
+| Solver wall time | 25.898 s (25.658–25.928) | 25.595 s (25.418–26.166) |
+| Peak process RSS | 582,012 KiB (581,988–582,132) | 466,652 KiB (466,624–466,740) |
+
+Three runs per build were interleaved. Median peak memory fell **19.8%**
+(about 112.7 MiB lower); the elapsed-time ranges overlap. All six scientific
+outputs matched byte for byte, with SHA-256
+`11bb9b32fdaaf1a832ef19e7e81a9e707cc8bf931ba90903d9a4e5ad5ab73e97`.
+Maximum nodal error was 2.263e-11 K, and the largest absolute balance
+residual of either accepted half-step was 5.025e-11 J (rounded upward).
+This is a completed PDE timestep, not a topology-only test or a continuous
+endurance run.
