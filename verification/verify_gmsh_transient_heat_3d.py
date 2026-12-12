@@ -420,6 +420,75 @@ $EndElements
         print(f"Transient cross terms {scheme}: apex_K={finals}")
 
 
+def verify_disconnected_insulated_bodies(exe, directory):
+    # Equal unit tetrahedra with distinct physical tags and no shared
+    # nodes or boundary exchange. Their heat loads cancel globally, so
+    # checking total energy alone would miss a dropped or misplaced load.
+    mesh = directory / "two-insulated-bodies.msh"
+    mesh.write_text("""$MeshFormat
+2.2 0 8
+$EndMeshFormat
+$Nodes
+8
+1 0 0 0
+2 1 0 0
+3 0 1 0
+4 0 0 1
+5 3 0 0
+6 4 0 0
+7 3 1 0
+8 3 0 1
+$EndNodes
+$Elements
+2
+1 4 2 11 11 1 2 3 4
+2 4 2 22 22 5 6 7 8
+$EndElements
+""", encoding="ascii")
+    dt, steps = .125, 12
+    for scheme in ("be", "cn"):
+        pvd = directory / f"insulated-{scheme}.pvd"
+        ledger = pvd.with_suffix(".csv")
+        report = invoke(
+            exe, mesh, "--material", 11, 1, "--material", 22, 3,
+            "--capacity", 11, 20, "--capacity", 22, 40,
+            "--heat-source", 11, 120, "--heat-source", 22, -120,
+            "--initial", 300, "--dt", dt, "--steps", steps, "--scheme", scheme,
+            "--vtk-series", pvd, "--energy-csv", ledger,
+        )
+        assert abs(report_number(report, "final_time") - steps * dt) < 1e-12
+        assert report_number(report, "max_abs_energy_balance_residual") < 1e-8
+        frames = ET.parse(pvd).getroot().findall("./Collection/DataSet")
+        assert len(frames) == steps + 1
+        max_nodal_error = 0.
+        max_body_energy_error = 0.
+        for i, frame in enumerate(frames):
+            time = i * dt
+            assert float(frame.attrib["timestep"]) == time
+            values = temperatures(directory / frame.attrib["file"])
+            assert len(values) == 8
+            for body, (start, rate, capacity) in enumerate(((0, 6., 20.), (4, -3., 40.))):
+                nodal = values[start:start + 4]
+                error = max(abs(t - (300 + rate*time)) for t in nodal)
+                max_nodal_error = max(max_nodal_error, error)
+                assert error < 1e-9, (scheme, i, body, error)
+                # The integral of linear P1 temperature on a tet equals
+                # its four-node mean times the element volume of 1/6 m³.
+                energy_change = capacity / 6 * (sum(nodal) / 4 - 300)
+                energy_error = abs(energy_change - (20. if body == 0 else -20.) * time)
+                max_body_energy_error = max(max_body_energy_error, energy_error)
+                assert energy_error < 1e-8
+        with ledger.open(encoding="utf-8", newline="") as stream:
+            rows = list(csv.DictReader(stream))
+        assert len(rows) == steps
+        for row in rows:
+            assert abs(float(row["heat_content_J"]) - 3000.) < 1e-8
+            assert all(abs(float(row[f"{term}_energy_J"])) < 1e-9
+                       for term in ("source", "neumann", "robin", "dirichlet"))
+        print(f"Disconnected insulated bodies {scheme}: final_K={values[0], values[4]}, "
+              f"max_error_K={max_nodal_error:.3g}, max_body_energy_error_J={max_body_energy_error:.3g}")
+
+
 def main():
     exe, mesh = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
     with tempfile.TemporaryDirectory(prefix="toxal-gmsh-transient-") as temp:
@@ -438,6 +507,7 @@ def main():
         verify_series(exe, mesh, args, pvd)
         verify_time_orders(exe, directory)
         verify_transient_tensor_cross_terms(exe, directory)
+        verify_disconnected_insulated_bodies(exe, directory)
         verify_layer_specific_heating(exe, mesh, directory)
         verify_boundary_limited_equilibrium(exe, mesh, directory)
         verify_physical_names(exe, mesh, directory)
