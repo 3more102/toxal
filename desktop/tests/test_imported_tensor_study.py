@@ -5,6 +5,7 @@ from itertools import combinations
 import json
 import math
 import os
+import subprocess
 from pathlib import Path
 import sys
 import unittest
@@ -145,6 +146,73 @@ class TensorStudy(harness.DesktopWorkflow):
         print(f"Oblique GUI tensor: 12 tets, {temperature_error:.3g} K max error, "
               f"{component_error:.3g} W/m² max flux error, cap W={powers}; exact replay.")
 
+    @unittest.skipUnless(os.environ.get("TOXAL_TEST_GMSH"), "Optional real Gmsh executable not supplied.")
+    def test_real_step_annulus_with_tensor_and_exact_replay(self):
+        gmsh = Path(os.environ["TOXAL_TEST_GMSH"]).resolve(strict=True)
+        script = self.directory / "tensor-annulus.geo"
+        script.write_text(
+            'SetFactory("OpenCASCADE");\n'
+            'Cylinder(1)={0,0,0,0,0,1000,500};\n'
+            'Cylinder(2)={0,0,0,0,0,1000,250};\n'
+            'BooleanDifference{Volume{1}; Delete;}{Volume{2}; Delete;}\n'
+            'Save "tensor-annulus.step";\n', encoding="ascii")
+        subprocess.run([str(gmsh), str(script), "-0", "-v", "2", "-nopopup", "-nt", "1"],
+                       cwd=self.directory, check=True, capture_output=True, timeout=20)
+        source = self.directory / "tensor-annulus.step"
+        original = source.read_bytes()
+        dialog = harness.StepStudyDialog(self.win, harness.RUNNER, gmsh, source, self.win._atomic_export)
+        self.addCleanup(dialog.close)
+        dialog.show()
+        # In-plane eigenvalues are 4 ± sqrt(2); the axial eigenvalue is 4.
+        # Therefore T=400-100z yields q=(0,0,400) even on insulated walls.
+        components = ["3", "5", "4", "1", "0", "0"]
+        measured = []
+        for spacing, rms_limit in (("0.18", 0.04), ("0.09", 0.015)):
+            dialog.size.setText(spacing)
+            self.assertTrue(self.convert_step(dialog), dialog.status.toPlainText())
+            (hot, cold), free = self.step_caps(dialog.mesh.read_bytes(), 2, (0.0, 1.0))
+            study = dialog.load_study()
+            self.assertIsNotNone(study)
+            study.show()
+            try:
+                self.select_step_surfaces(study, hot, cold)
+                study.material_kind.setCurrentIndex(1)
+                for widget, value in zip(study.tensor_fields, components):
+                    widget.setText(value)
+                self.assertTrue(self.wait_for_import(study, study.start), study.status.text())
+                errors = []
+                for j in range(study.summary.nodes):
+                    (_, _, z), temperature = study.field.probe(j)
+                    errors.append((temperature - (400 - 100*z)) ** 2)
+                rms = math.sqrt(math.fsum(errors) / len(errors))
+                self.assertLess(rms, rms_limit)
+                self.assertLess(abs(study.summary.balance_defect_w), 1e-8)
+                vtk = study.vtk.read_text(encoding="ascii").splitlines()
+                caps = harness.annulus_cap_fluxes(vtk, study.summary.nodes, study.summary.tetrahedra)
+                for (area, power), sign in zip(caps, (-1, 1)):
+                    self.assertAlmostEqual(area, 3*math.pi/16, delta=0.01)
+                    self.assertAlmostEqual(power / (400 * area), sign, delta=0.002)
+                bundle = self.directory / f"tensor-annulus-{spacing}.zip"
+                self.assertTrue(study.bundle_to(bundle), study.status.text())
+                with ZipFile(bundle) as archive:
+                    manifest = json.loads(archive.read("manifest.json"))
+                self.assertEqual(manifest["version"], 3)
+                self.assertEqual(manifest["settings"]["conductivity_tensor"], components)
+                expected = hashlib.sha256(study.vtk.read_bytes()).hexdigest()
+                self.assertEqual(replay(bundle, Path(harness.RUNNER)), expected)
+                self.assertGreater(free, 0)
+                measured.append((study.summary.tetrahedra, free, rms))
+                print(f"Tensor STEP h={spacing} m: {study.summary.tetrahedra} tets, {free} free DOF, "
+                      f"RMS={rms:.8g} K, balance={study.summary.balance_defect_w:.8g} W, "
+                      f"cap (m², W)={caps}; exact replay.")
+            finally:
+                study.close()
+        for index in (0, 1):
+            self.assertGreater(measured[1][index], measured[0][index])
+        self.assertLess(measured[1][2], measured[0][2])
+        self.assertEqual(source.read_bytes(), original)
+
+
 if __name__ == "__main__":
     if len(sys.argv) != 2:
         raise SystemExit("Usage: python test_imported_tensor_study.py INSTALLED_SOLVER_BIN_DIR")
@@ -153,4 +221,5 @@ if __name__ == "__main__":
     unittest.main(verbosity=2, defaultTest=[
         "TensorStudy.test_tensor_conductivity_in_gui_and_version_three_replay",
         "TensorStudy.test_oblique_tensor_wall_power_and_replay",
+        "TensorStudy.test_real_step_annulus_with_tensor_and_exact_replay",
     ])
