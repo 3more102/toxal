@@ -640,6 +640,10 @@ if(TOXAL_BUILD_TESTS)
             COMMAND "${Python3_EXECUTABLE}" -B
                 "${CMAKE_CURRENT_SOURCE_DIR}/verification/experiments/test_summarize_thermal_m1_runs.py")
         set_tests_properties(toxal_thermal_m1_evidence_rollup PROPERTIES LABELS thermal_m1 TIMEOUT 30)
+        add_test(NAME toxal_thermal_scale30_evidence
+            COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/verification/experiments/test_verify_scale30_repeat.py")
+        set_tests_properties(toxal_thermal_scale30_evidence PROPERTIES LABELS thermal_scale TIMEOUT 30)
         add_test(NAME toxal_thermal_m2_analytical_oracle
             COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/verification/experiments/check_thermal_m2_reference.py")

@@ -7,6 +7,8 @@ are the archived final headers/ledger for the 2026-12-08 04:34 UTC control.
 import csv, hashlib, json, subprocess, sys
 from pathlib import Path
 
+from check_thermal_m1_progress import inspect_ledger, inspect_memory, inspect_progress
+
 if not __debug__ or len(sys.argv) != 2:
     raise SystemExit("Usage: python3 verify_scale30_repeat.py COMPLETED_RUN_DIR (without -O)")
 raw = Path(sys.argv[1])
@@ -16,14 +18,28 @@ expected = {'SCALE_PROBE_MULTI_STEP_PASS', 'steps=4',
 assert expected.issubset(status), status
 if 'recovery=1' not in status:
     assert 'exit_code=0' in status, status
-with (raw/'scale.progress').open() as f:
-    rows = list(csv.DictReader(f))
-assert [r['type'] for r in rows] == ['field']*5+['return']
-assert [int(r['index']) for r in rows] == [0,1,2,3,4,4]
-assert len((raw/'scale.ledger').read_text().splitlines()) == 4
+steps = 4
+cap_mib = 7800
 frame = 129*129*307*8
 trace = raw/'scale.trace'
-assert trace.stat().st_size == 5*frame
+ledger = raw/'scale.ledger'
+try:
+    # Reapply the live run's numerical gates to the archived files before
+    # spending time hashing data. A matching prefix proves only that prefix.
+    with (raw/'scale.progress').open(newline="") as f:
+        lines = f.readlines()
+    if lines and not lines[-1].endswith("\n"):
+        raise ValueError("Truncated final progress line")
+    frames_count, solver_seconds, _ = inspect_progress(
+        csv.reader(lines), trace.stat().st_size, frame, steps=steps, minimum=0)
+    with ledger.open(newline="") as f:
+        inspect_ledger(csv.reader(f), steps, full=True)
+    with (raw/'scale.memory').open(newline="") as f:
+        peak_rss, peak_virtual = inspect_memory(
+            csv.reader(f), frames_count, full=True, cap_kib=cap_mib*1024)
+except (OSError, ValueError) as error:
+    raise SystemExit(f"Invalid scale evidence: {error}") from error
+rows = list(csv.DictReader(lines))
 with trace.open('rb') as f:
     prefix = hashlib.sha256()
     frames = []
@@ -38,15 +54,11 @@ with trace.open('rb') as f:
                 prefix.update(chunk)
             left -= len(chunk)
         frames.append(h.hexdigest())
-assert prefix.hexdigest() == '168adb436dae516ea18685824b5c97ea74ecf61cb867f7f96f370a0915afac44'
+assert prefix.hexdigest() == '168adb436dae516ea18685824b5c97ea74ecf61cb867f7f96f370a0915afac44', (
+    'Archived field prefix differs from the established two-step trajectory')
 ledger_prefix = b''.join((raw/'scale.ledger').read_bytes().splitlines(keepends=True)[:2])
 ledger_hash = hashlib.sha256(ledger_prefix).hexdigest()
 assert ledger_hash == '407619f930b2dfc44caa2a1b06e4b706fe284da01e660ac5c4427832f555b683'
-with (raw/'scale.memory').open() as f:
-    mem = list(csv.DictReader(f))
-assert len(mem) == 5
-v = max(int(r['peak_virtual_kib']) for r in mem)
-assert v <= 7800*1024
 start = [x.split('=', 1)[1] for x in status if x.startswith('started=')][0]
 finish = [x.split('=', 1)[1] for x in status if x.startswith('finished=')][0]
 out = {
@@ -56,13 +68,13 @@ out = {
     'free_dof':128*129*307,
     'started':start,
     'finished':finish,
-    'accepted_steps':4,
-    'solver_seconds':float(rows[-1]['solver_seconds']),
+    'accepted_steps':steps,
+    'solver_seconds':solver_seconds,
     'max_field_error_K':max(float(r['field_max_error']) for r in rows),
     'max_wall_energy_error_J':max(float(r['wall_energy_error']) for r in rows),
-    'peak_rss_kib':max(int(r['peak_rss_kib']) for r in mem),
-    'peak_virtual_kib':v,
-    'virtual_cap_mib':7800,
+    'peak_rss_kib':peak_rss,
+    'peak_virtual_kib':peak_virtual,
+    'virtual_cap_mib':cap_mib,
     'prior_two_step_field_prefix_sha256':prefix.hexdigest(),
     'prior_two_step_ledger_prefix_sha256':ledger_hash,
     'five_frame_sha256':frames
