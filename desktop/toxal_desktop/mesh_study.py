@@ -314,9 +314,7 @@ class MeshStudyDialog(QDialog):
                         for original in (self.source, self.input, self.vtk)
                     ))):
                 raise ValueError("Choose a separate regular .vtk destination.")
-            if field_digest(self.vtk) != self.accepted_vtk:
-                raise ValueError("VTK differs from the accepted field.")
-            self.atomic_export(self.vtk, path)
+            self.atomic_export(self.vtk, path, expected=self.accepted_vtk)
         except (OSError, ValueError) as error:
             self.status.setText(str(error))
             return False

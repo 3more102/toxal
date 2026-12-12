@@ -32,6 +32,36 @@ class MeshNumericGrammar(unittest.TestCase):
 
 
 class TensorStudy(harness.DesktopWorkflow):
+    def test_atomic_export_checks_the_bytes_actually_copied(self):
+        dialog = self.imported_dialog()
+        self.assertTrue(self.wait_for_import(dialog, dialog.start), dialog.status.text())
+        original = dialog.vtk.read_bytes()
+        self.assertGreater(len(original), 1)
+        path = self.directory / "last-result.vtk"
+        path.write_bytes(b"previous export")
+        real_export = dialog.atomic_export
+
+        # Model a local write or damaged solver output at copy time, not
+        # before a separate validation pass. Preserve both name and size.
+        def interleaved_export(source, destination, **kwargs):
+            source.write_bytes(original[:-1] + b"x")
+            return real_export(source, destination, **kwargs)
+
+        dialog.atomic_export = interleaved_export
+        self.assertFalse(dialog.export_to(path))
+        self.assertEqual(path.read_bytes(), b"previous export")
+        self.assertIn("differs from the accepted field", dialog.status.text())
+
+        dialog.atomic_export = real_export
+        for data in (original[:-1], original + b"x"):
+            dialog.vtk.write_bytes(data)
+            self.assertFalse(dialog.export_to(path))
+            self.assertEqual(path.read_bytes(), b"previous export")
+
+        dialog.vtk.write_bytes(original)
+        self.assertTrue(dialog.export_to(path), dialog.status.text())
+        self.assertEqual(path.read_bytes(), original)
+
     def test_tensor_conductivity_in_gui_and_version_three_replay(self):
         dialog = self.imported_dialog()
         self.assertFalse(dialog.tensor_panel.isVisible())
@@ -255,6 +285,7 @@ if __name__ == "__main__":
     harness.RUNNER = str((Path(sys.argv.pop(1)) / name).resolve(strict=True))
     unittest.main(verbosity=2, defaultTest=[
         "MeshNumericGrammar",
+        "TensorStudy.test_atomic_export_checks_the_bytes_actually_copied",
         "TensorStudy.test_tensor_conductivity_in_gui_and_version_three_replay",
         "TensorStudy.test_oblique_tensor_wall_power_and_replay",
         "TensorStudy.test_real_step_annulus_with_tensor_and_exact_replay",

@@ -1,6 +1,7 @@
 """Toxal desktop front end for the versioned thermal solver process."""
 import argparse
 import os
+import hashlib
 from pathlib import Path
 import shutil
 import subprocess
@@ -400,15 +401,25 @@ class Window(QMainWindow):
                 raise ValueError("Result destination is an input project or the accepted result.")
 
     @staticmethod
-    def _atomic_export(source, path):
+    def _atomic_export(source, path, *, expected=None):
         target = QSaveFile(str(path))
         if not target.open(QIODevice.OpenModeFlag.WriteOnly):
             raise OSError(target.errorString())
         try:
+            digest = hashlib.sha256() if expected is not None else None
+            transferred = 0
             with source.open("rb") as stream:
                 while chunk := stream.read(65536):
+                    if digest is not None:
+                        transferred += len(chunk)
+                        if transferred > expected["bytes"]:
+                            raise ValueError("VTK differs from the accepted field.")
+                        digest.update(chunk)
                     if target.write(chunk) != len(chunk):
                         raise OSError(target.errorString())
+            if digest is not None and (transferred != expected["bytes"] or
+                                      digest.hexdigest() != expected["sha256"]):
+                raise ValueError("VTK differs from the accepted field.")
             if not target.commit():
                 raise OSError(target.errorString())
         except BaseException:
