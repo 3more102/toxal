@@ -261,6 +261,75 @@ def two_film(runner, fixture, work, *, large=False):
               f"balance_defect_W={residuals['balance_defect_W']:.6g}")
 
 
+def heated_films(runner, _fixture, work):
+    # A rectangular solid with insulated sides and two distinct convective
+    # caps, with no imposed temperatures. Derive powers from the continuous
+    # solution, not from the discrete solver's aggregate energy report.
+    length, area, conductivity, source = .5, .25 * .125, 2., 128.
+    def exact_t(x):
+        return 330 + 4*x - 32*x*x
+
+    def exact_q(x):
+        return -8 + 128*x
+
+    films = ((4., 328.), (8., 317.))
+    reference_powers = (-exact_q(0) * area, exact_q(length) * area)
+    path, vtk = work / "heated-films.toxal", work / "heated-films.vtk"
+
+    def run(n, boundary_films):
+        path.write_text(f"""TOXAL_PROJECT 1
+project film-reference
+geometry sample box {length} 0.25 0.125
+mesh grid sample structured_tet {n} {n} {n}
+material solid isotropic {conductivity}
+study steady steady_heat grid solid
+source steady {source}
+solver steady cg ic0 2000 1e-12 1e-14
+boundary steady sample xmin convection {boundary_films[0][0]} {boundary_films[0][1]}
+boundary steady sample xmax convection {boundary_films[1][0]} {boundary_films[1][1]}
+end
+""", encoding="ascii")
+        metrics, (points, cells, temperatures, fluxes) = solve(runner, path, vtk)
+        low, high = integrate_two_film_caps(points, cells, temperatures, 0, length, n, area)
+        powers = tuple(h * (integral - ambient * area)
+                       for (h, ambient), integral in zip(boundary_films, (low, high)))
+        expected_generation = source * area * length
+        near(metrics["generated_W"], expected_generation, 2e-8, "Volumetric heat [W]")
+        near(metrics["convection_out_W"], expected_generation, 2e-8, "Net film power [W]")
+        near(math.fsum(powers), expected_generation, 2e-8, "Integrated cap power [W]")
+        near(metrics["balance_defect_W"], 0, 2e-8, "Heat balance [W]")
+        near(metrics["fixed_out_W"], 0, 2e-8, "No fixed-temperature reactions [W]")
+        return metrics, points, cells, temperatures, fluxes, powers
+
+    previous = None
+    for n in (4, 8, 16):
+        metrics, points, cells, temperatures, fluxes, powers = run(n, films)
+        require(len(points) == (n+1)**3 and len(cells) == 6*n**3, "Unexpected film mesh")
+        e_t, e_q = [], []
+        for cell, flux in zip(cells, fluxes):
+            x = math.fsum(points[i][0] for i in cell) / 4
+            e_t.append((math.fsum(temperatures[i] for i in cell) / 4 - exact_t(x))**2)
+            e_q.append(math.dist(flux, (exact_q(x), 0., 0.))**2)
+        errors = tuple(math.sqrt(math.fsum(e) / len(cells)) for e in (e_t, e_q))
+        print(f"n={n} tets={len(cells)} T_rms={errors[0]:.9g} K q_rms={errors[1]:.9g} W/m2 "
+              f"film_powers={powers} W balance={metrics['balance_defect_W']:.9g} W")
+        if previous is not None:
+            orders = [math.log2(a/b) for a, b in zip(previous, errors)]
+            require(orders[0] > 1.6 and orders[1] > .8, f"Refinement orders {orders}")
+            print(f"refinement orders T={orders[0]:.5f} q={orders[1]:.5f}")
+        previous = errors
+    for actual, reference in zip(powers, reference_powers):
+        near(actual, reference, 2e-8, "Individual analytical film power [W]")
+
+    # Swapping films is a genuinely different, also balanced case. An
+    # aggregate-only test cannot distinguish it from the intended model.
+    _, _, _, _, _, swapped = run(16, films[::-1])
+    for actual, reference in zip(swapped, reference_powers[::-1]):
+        near(actual, reference, 2e-8, "Swapped analytical film power [W]")
+    require(abs(swapped[0] - powers[0]) > 1.4, "Swapping films did not change the first cap power")
+    print(f"swapped film_powers={swapped} W; analytical original={reference_powers} W")
+
+
 def generated(runner, fixture, work):
     # -kT''=Q, T(0)=400 and -kT'(L)=g. The box has insulated lateral faces.
     length, k, source, g = 0.5, 2.0, 240.0, 40.0
@@ -542,7 +611,7 @@ def persistence(runner, fixture, work):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("suite", choices=("wall", "generated", "cube", "persistence", "anisotropic", "two-film"))
+    parser.add_argument("suite", choices=("wall", "generated", "cube", "persistence", "anisotropic", "two-film", "heated-films"))
     parser.add_argument("runner", type=Path)
     parser.add_argument("fixture", type=Path)
     parser.add_argument("--scipy", action="store_true", help="Also solve the cube with SciPy finite differences")
@@ -561,5 +630,5 @@ if __name__ == "__main__":
             two_film(*inputs, large=args.large_two_film)
         else:
             suites = {"wall": wall, "generated": generated, "persistence": persistence,
-                      "anisotropic": anisotropic}
+                      "anisotropic": anisotropic, "heated-films": heated_films}
             suites[args.suite](*inputs)
