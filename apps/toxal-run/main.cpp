@@ -1,5 +1,6 @@
 #include "atomic_file.hpp"
 #include "toxal/fem/energy_balance_3d.hpp"
+#include "toxal/fem/tagged_boundary_flux_3d.hpp"
 #include "toxal/io/gmsh_tetrahedral.hpp"
 #include "toxal/io/thermal_project.hpp"
 #include "toxal/io/vtk_legacy_3d.hpp"
@@ -35,7 +36,7 @@ constexpr std::string_view usage =
     "       toxal-run inspect-mesh MESH [--min-mean-ratio VALUE]\n"
     "       toxal-run solve-mesh MESH --conductivity K --temperature TAG_OR_NAME T\n"
     "          --temperature TAG_OR_NAME T [--temperature TAG_OR_NAME T ...]\n"
-    "          --vtk OUTPUT.vtk [--min-mean-ratio VALUE]\n";
+    "          --vtk OUTPUT.vtk [--min-mean-ratio VALUE] [--report-surface-flux]\n";
 
 // Bound memory read from the selected regular file even if it grows after stat.
 constexpr std::uintmax_t mesh_byte_limit = 16U * 1024U * 1024U;
@@ -176,16 +177,23 @@ int solve_mesh(std::span<const fs::path> args) {
         temperatures.push_back({&args[next+1U], positive_number(args[next+2U], "Temperature")});
         next += 3U;
     }
-    const auto remaining = args.size() - next;
-    if (temperatures.size() < 2U || (remaining != 2U && remaining != 4U) ||
-        args[next] != "--vtk" || (remaining == 4U && args[next+2U] != "--min-mean-ratio")) {
-        throw std::invalid_argument("Expected at least two complete --temperature entries followed by --vtk and optional --min-mean-ratio.");
-    }
+    if (temperatures.size() < 2U || args.size() - next < 2U || args[next] != "--vtk")
+        throw std::invalid_argument("Expected at least two complete --temperature entries followed by --vtk.");
     const auto& output = args[next+1U];
     if (output.extension() != ".vtk" || (fs::exists(output) && fs::equivalent(args[2], output))) {
         throw std::invalid_argument("VTK destination must be a .vtk file distinct from the input mesh.");
     }
-    const auto threshold = remaining == 4U ? std::optional(mesh_threshold(args[next+3U])) : std::nullopt;
+    std::optional<double> threshold;
+    bool report_surface_flux = false;
+    for (next += 2U; next < args.size(); ++next) {
+        if (args[next] == "--min-mean-ratio" && !threshold && args.size()-next > 1U) {
+            threshold = mesh_threshold(args[++next]);
+        } else if (args[next] == "--report-surface-flux" && !report_surface_flux) {
+            report_surface_flux = true;
+        } else {
+            throw std::invalid_argument("Unknown, repeated or incomplete mesh diagnostic option.");
+        }
+    }
     auto imported = load_bounded_mesh(args[2]);
     // Resolve first, so aliases for the same physical tag cannot overwrite a
     // previous prescription even if both temperatures happen to agree.
@@ -244,6 +252,11 @@ int solve_mesh(std::span<const fs::path> args) {
         })) {
         throw std::overflow_error("Mesh solve produced a non-finite energy or heat flux.");
     }
+    std::vector<toxal::fem::TaggedBoundaryFlux3D> surface_powers;
+    if (report_surface_flux) {
+        surface_powers = toxal::fem::evaluate_tagged_boundary_flux_3d(
+            problem.mesh, imported.exterior_faces, imported.exterior_physical_tags, fluxes);
+    }
     toxal::io::detail::write_atomic_file(output, [&](std::ostream& stream) {
         toxal::io::write_legacy_vtk_conduction_3d(
             stream, problem.mesh, result.values, imported.volume_physical_tags, fluxes);
@@ -258,6 +271,10 @@ int solve_mesh(std::span<const fs::path> args) {
               << "\nmin_K " << *cold << "\nmax_K " << *hot
               << "\nbalance_defect_W " << balance.signed_balance_defect
               << "\nmax_free_residual_W " << balance.max_free_equation_residual << '\n';
+    for (const auto& group : surface_powers) {
+        std::cout << "raw_p1_surface_flux " << group.physical_tag << ' ' << group.face_count
+                  << ' ' << group.area << ' ' << group.outward_heat_rate << '\n';
+    }
     return 0;
 }
 

@@ -114,6 +114,16 @@ solve atomically writes a VTK field (temperature, cell-averaged heat flux and
 original volume IDs) and prints the versioned `TOXAL_MESH_RESULT 1` summary:
 node and tetrahedron counts, iteration count, linear residual, temperature
 bounds in K, assembled balance defect, and maximum free-equation residual.
+Pass `--report-surface-flux` after the VTK path to append sorted rows
+`raw_p1_surface_flux TAG TRIANGLES AREA_M2 OUTWARD_W` to the success summary.
+Tag 0 collects untagged exterior triangles. Positive power leaves the domain
+and negative power enters it. These heat rates integrate the raw P1 flux of
+each adjacent tetrahedron over its exterior triangle; they are not nodal
+reactions or equilibrated fluxes. In a coarse or nonaffine problem, their
+sum need not match the assembled energy balance, and raw values on nominally
+insulated surfaces need not be exactly zero. The default summary and VTK
+output are unchanged when the option is omitted.
+
 It does not attach the mesh to a native project or to the desktop. Source terms,
 mixed materials, other boundary types, and native CAD are not part of
 this reference workflow.

@@ -118,6 +118,22 @@ def verify(runner, fixture):
             require(multi.returncode == 0 and multi.stdout == result.stdout
                     and vtk.read_bytes() == preexisting,
                     "Splitting a face or reordering prescriptions changed the solution.")
+        report = solve_many(runner, split, vtk, [
+            ("Hot side", "400"), ("Café cold", "300"), ("Second hot face", "400"),
+        ], "--report-surface-flux", "--min-mean-ratio", "0.1")
+        require(report.returncode == 0 and not report.stderr, report)
+        require(report.stdout.startswith(result.stdout) and vtk.read_bytes() == preexisting,
+                "The optional report changed the temperature result.")
+        rows = [row.split() for row in report.stdout[len(result.stdout):].splitlines()]
+        expected = [(0, 16, 4, 0), (101, 1, .5, -100), (102, 2, 1, 200),
+                    (103, 1, .5, -100)]
+        require(len(rows) == len(expected), rows)
+        for row, (tag, count, area, power) in zip(rows, expected):
+            require(len(row) == 5 and row[:3] == ["raw_p1_surface_flux", str(tag), str(count)]
+                    and abs(float(row[3])-area) < 1e-12 and abs(float(row[4])-power) < 1e-8,
+                    row)
+        print("P1 outward surface powers (tag, triangles, m², W):", [row[1:] for row in rows])
+
         separate = root / "third component surface.msh"
         separate.write_text(floating.read_text(encoding="ascii").replace(
             "$Elements\n17\n", "$Elements\n18\n",
@@ -161,6 +177,8 @@ def verify(runner, fixture):
              "Conflicting Dirichlet values"),
             (solve_many(runner, split, vtk, [("101", "400"), ("102", "300"), ("103", "nan")]),
              "finite and positive"),
+            (solve(runner, mesh, vtk, "101", "102", "2", "--report-surface-flux",
+                   "--report-surface-flux"), "repeated"),
             (solve(runner, floating, vtk), "Unanchored thermal component"),
             (solve(runner, conflicting, vtk), "Conflicting Dirichlet values"),
             (solve(runner, same, same), "distinct from the input mesh"),
