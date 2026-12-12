@@ -93,6 +93,11 @@ toxal-run solve-mesh part.msh --conductivity 2 --temperature 101 400 \
     --temperature 102 300 --vtk temperature.vtk --min-mean-ratio 0.20
 ```
 
+You can also select exterior physical surfaces by their exact Gmsh names,
+for example `--temperature "Hot side" 400`. Names are case-sensitive and may
+contain spaces or UTF-8 characters. Use a numeric tag if two surfaces have
+the same name. Volume group names are not temperature boundaries.
+
 Supply coordinates in metres, conductivity in W/(m·K), and both temperatures
 in kelvin. The two positive physical tags must be distinct and present on
 exterior triangles; faces without a temperature assignment are insulated.

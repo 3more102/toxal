@@ -33,8 +33,8 @@ constexpr std::string_view usage =
     "       toxal-run save-as PROJECT OUTPUT.toxal\n"
     "       toxal-run solve PROJECT [--vtk OUTPUT.vtk]\n"
     "       toxal-run inspect-mesh MESH [--min-mean-ratio VALUE]\n"
-    "       toxal-run solve-mesh MESH --conductivity K --temperature TAG T\n"
-    "          --temperature TAG T --vtk OUTPUT.vtk [--min-mean-ratio VALUE]\n";
+    "       toxal-run solve-mesh MESH --conductivity K --temperature TAG_OR_NAME T\n"
+    "          --temperature TAG_OR_NAME T --vtk OUTPUT.vtk [--min-mean-ratio VALUE]\n";
 
 // Bound memory read from the selected regular file even if it grows after stat.
 constexpr std::uintmax_t mesh_byte_limit = 16U * 1024U * 1024U;
@@ -131,29 +131,48 @@ int inspect_mesh(const fs::path& path, std::optional<double> threshold) {
     return 0;
 }
 
-int physical_tag(const fs::path& argument) {
-    const auto text = argument.generic_string();
+int temperature_surface_tag(const fs::path& argument,
+                            const toxal::io::GmshTetrahedralMesh3D& mesh) {
+    // Preserve embedded spaces and UTF-8 names on the Windows wide-argv path.
+    const auto utf8 = argument.u8string();
+    const std::string_view text(reinterpret_cast<const char*>(utf8.data()), utf8.size());
     int tag{};
     const auto end = text.data() + text.size();
-    const auto result = std::from_chars(text.data(), end, tag);
-    if (result.ec != std::errc{} || result.ptr != end || tag <= 0) {
-        throw std::invalid_argument("Temperature boundary tag must be a positive integer.");
+    const auto parsed = std::from_chars(text.data(), end, tag);
+    if (!text.empty() && parsed.ptr == end) {
+        if (parsed.ec != std::errc{} || tag <= 0) {
+            throw std::invalid_argument("Temperature boundary tag must be a positive integer.");
+        }
+        return tag;
     }
-    return tag;
+
+    std::optional<int> match;
+    for (const auto& [key, name] : mesh.physical_names) {
+        if (key.first != 2 || name != text || text.empty()) continue;
+        if (match) {
+            throw std::invalid_argument("Ambiguous Gmsh temperature surface name; use a numeric tag.");
+        }
+        match = key.second;
+    }
+    if (!match || *match <= 0) {
+        throw std::invalid_argument("Unknown Gmsh temperature surface name; use an exact surface name or numeric tag.");
+    }
+    return *match;
 }
 
 int solve_mesh(std::span<const fs::path> args) {
     const auto conductivity = positive_number(args[4], "Conductivity");
-    const int tag_a = physical_tag(args[6]), tag_b = physical_tag(args[9]);
     const auto temperature_a = positive_number(args[7], "Temperature");
     const auto temperature_b = positive_number(args[10], "Temperature");
-    if (tag_a == tag_b) throw std::invalid_argument("Choose two distinct temperature boundary tags.");
     const auto& output = args[12];
     if (output.extension() != ".vtk" || (fs::exists(output) && fs::equivalent(args[2], output))) {
         throw std::invalid_argument("VTK destination must be a .vtk file distinct from the input mesh.");
     }
     const auto threshold = args.size() == 15U ? std::optional(mesh_threshold(args[14])) : std::nullopt;
     auto imported = load_bounded_mesh(args[2]);
+    const int tag_a = temperature_surface_tag(args[6], imported);
+    const int tag_b = temperature_surface_tag(args[9], imported);
+    if (tag_a == tag_b) throw std::invalid_argument("Choose two distinct temperature boundary tags.");
     constexpr std::size_t max_tetrahedra = 196608U;
     if (imported.mesh.elements.size() > max_tetrahedra) {
         throw std::invalid_argument("Mesh solve exceeds the 196608 tetrahedra limit.");

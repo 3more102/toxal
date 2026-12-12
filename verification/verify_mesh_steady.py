@@ -69,6 +69,29 @@ def verify(runner, fixture):
         check_field(vtk)
         preexisting = vtk.read_bytes()
 
+        named = root / "named mesh.msh"
+        name_records = (
+            '$PhysicalNames\n3\n2 101 "Hot side"\n2 102 "Café cold"\n3 11 "Hot side"\n'
+            '$EndPhysicalNames\n'
+        )
+        named.write_text(original.replace("$Nodes\n", name_records + "$Nodes\n"),
+                         encoding="utf-8")
+        named_result = solve(runner, named, vtk, "Hot side", "Café cold",
+                             "2", "--min-mean-ratio", "0.1")
+        check_result(named_result)
+        require(named_result.stdout == result.stdout and vtk.read_bytes() == preexisting,
+                "Named solve must match numeric-tag summary and VTK byte for byte.")
+        mixed = solve(runner, named, vtk, "101", "Café cold")
+        check_result(mixed)
+        require(vtk.read_bytes() == preexisting, "Mixed tag/name altered the VTK result.")
+
+        ambiguous = root / "ambiguous names.msh"
+        ambiguous.write_text(named.read_text(encoding="utf-8").replace("Café cold", "Hot side"),
+                             encoding="utf-8")
+        volume_only = root / "volume name.msh"
+        volume_only.write_text(named.read_text(encoding="utf-8").replace('3 11 "Hot side"', '3 11 "Volume only"'),
+                               encoding="utf-8")
+
         floating = root / "floating.msh"
         floating.write_text(original.replace(
             "$Nodes\n12\n", "$Nodes\n16\n200 2 0 0\n201 3 0 0\n202 2 1 0\n203 2 0 1\n",
@@ -84,6 +107,11 @@ def verify(runner, fixture):
         for failure, diagnostic in (
             (solve(runner, mesh, vtk, "101", "999"), "select exterior"),
             (solve(runner, mesh, vtk, "101", "101"), "distinct temperature"),
+            (solve(runner, named, vtk, "101", "Hot side"), "distinct temperature"),
+            (solve(runner, ambiguous, vtk, "Hot side", "102"), "Ambiguous Gmsh"),
+            (solve(runner, volume_only, vtk, "Volume only", "102"), "Unknown Gmsh"),
+            (solve(runner, named, vtk, "hot side", "102"), "Unknown Gmsh"),
+            (solve(runner, named, vtk, "0", "102"), "positive integer"),
             (solve(runner, mesh, vtk, "101", "102", "nan"), "finite and positive"),
             (solve(runner, mesh, vtk, "101", "102", "1e308"), "overflow"),
             (solve(runner, mesh, vtk, "101", "102", "2", "--min-mean-ratio", "1"), "quality gate"),
