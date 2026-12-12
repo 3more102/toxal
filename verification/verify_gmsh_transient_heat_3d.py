@@ -148,6 +148,60 @@ def verify_energy_csv(exe, mesh, args, target):
 
 
 
+
+def verify_layer_specific_heating(exe, mesh, directory):
+    # The reference wall has two 0.5 m³ layers. Insulating the exterior and
+    # setting source/capacity = 3 K/s in each layer gives T(t) = 300 + 3t
+    # everywhere, regardless of the unequal conductivities and capacities.
+    common = ("--material", 11, 1, "--material", 22, 3,
+              "--capacity", 11, 2, "--capacity", 22, 5,
+              "--initial", 300, "--dt", 0.1, "--steps", 5)
+    source_energy = 0.1 * 0.5 * (6 + 15)
+    heat_capacity = 0.5 * (2 + 5)
+
+    def run(scheme, rates, case):
+        pvd, ledger = (directory / (case + suffix) for suffix in (".pvd", ".csv"))
+        report = invoke(exe, mesh, *common, "--scheme", scheme,
+                        "--heat-source", 11, rates[0], "--heat-source", 22, rates[1],
+                        "--vtk-series", pvd, "--energy-csv", ledger)
+        assert report_number(report, "max_abs_energy_balance_residual") < 1e-7
+        with ledger.open("r", encoding="utf-8", newline="") as stream:
+            rows = list(csv.DictReader(stream))
+        assert len(rows) == 5
+        frames = ET.parse(pvd).getroot().findall("./Collection/DataSet")
+        assert len(frames) == 6
+        max_temp_error = 0.0
+        max_energy_error = 0.0
+        for step, frame in enumerate(frames):
+            time = 0.1 * step
+            assert math.isclose(float(frame.attrib["timestep"]), time, abs_tol=1e-14, rel_tol=0)
+            values = temperatures(directory / frame.attrib["file"])
+            assert len(values) == 12
+            max_temp_error = max(max_temp_error,
+                                 max(abs(value - (300 + 3 * time)) for value in values))
+            if step:
+                row = rows[step - 1]
+                assert int(row["step"]) == step
+                assert abs(float(row["time_s"]) - time) < 1e-14
+                assert abs(float(row["source_energy_J"]) - source_energy) < 1e-9
+                error = abs(float(row["heat_content_J"]) - heat_capacity * (300 + 3 * time))
+                assert error < 1e-7
+                max_energy_error = max(max_energy_error, error)
+                for key in ("neumann_energy_J", "robin_energy_J", "dirichlet_energy_J"):
+                    assert abs(float(row[key])) < 1e-8
+        return max_temp_error, max_energy_error
+
+    for scheme in ("be", "cn"):
+        temp_error, energy_error = run(scheme, (6, 15), "layer-" + scheme)
+        assert temp_error < 1e-7, (scheme, temp_error)
+        # Swapping source tags leaves total heat input/content unchanged but
+        # must break the spatial manufactured solution.
+        swapped_error, _ = run(scheme, (15, 6), "swapped-" + scheme)
+        assert swapped_error > 0.1, (scheme, swapped_error)
+        print(f"Layer heating {scheme}: max temperature error {temp_error:.9g} K, "
+              f"heat content error {energy_error:.9g} J, swapped-source error {swapped_error:.9g} K.")
+
+
 def main():
     exe, mesh = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
     with tempfile.TemporaryDirectory(prefix="toxal-gmsh-transient-") as temp:
@@ -164,6 +218,7 @@ def main():
                "--energy-csv", paired_csv)
         assert paired_series.is_file() and paired_csv.is_file()
         verify_series(exe, mesh, args, pvd)
+        verify_layer_specific_heating(exe, mesh, directory)
 
         final_vtk = directory / "uniform_final.vtk"
         final_report = invoke(exe, mesh, *args, "--vtk", final_vtk)
