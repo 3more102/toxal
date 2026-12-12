@@ -88,21 +88,19 @@ toxal::io::GmshTetrahedralMesh3D load_bounded_mesh(const fs::path& path) {
     return toxal::io::read_gmsh_tetrahedra(stream);
 }
 
-std::size_t enforce_mesh_quality(const toxal::fem::MeshQuality3D& quality,
+std::size_t enforce_mesh_quality(const toxal::fem::MeshQualitySummary3D& quality,
                                  std::optional<double> threshold) {
-    const auto worst = std::min_element(quality.elements.begin(), quality.elements.end(),
-        [](const auto& left, const auto& right) { return left.mean_ratio < right.mean_ratio; });
-    const auto worst_index = worst - quality.elements.begin();
+    const auto worst_index = quality.worst_element_index;
     if (threshold && quality.minimum_mean_ratio < *threshold) {
         throw std::invalid_argument("Mesh mean-ratio quality gate failed at tetrahedron " +
             std::to_string(worst_index) + ".");
     }
-    return static_cast<std::size_t>(worst_index);
+    return worst_index;
 }
 
 int inspect_mesh(const fs::path& path, std::optional<double> threshold) {
     const auto imported = load_bounded_mesh(path);
-    const auto quality = toxal::fem::evaluate_mesh_quality_3d(imported.mesh);
+    const auto quality = toxal::fem::summarize_mesh_quality_3d(imported.mesh);
     const auto worst_index = enforce_mesh_quality(quality, threshold);
     auto low = imported.mesh.nodes.front();
     auto high = low;
@@ -234,7 +232,7 @@ int solve_mesh(std::span<const fs::path> args) {
         throw std::invalid_argument("Mesh solve exceeds the 196608 tetrahedra limit.");
     }
     if (threshold) {
-        const auto quality = toxal::fem::evaluate_mesh_quality_3d(imported.mesh);
+        const auto quality = toxal::fem::summarize_mesh_quality_3d(imported.mesh);
         enforce_mesh_quality(quality, threshold);
     }
 

@@ -45,6 +45,19 @@ struct MeshQuality3D {
     double minimum_dihedral_angle{}; // radians
 };
 
+struct MeshQualitySummary3D {
+    double total_volume{};
+    double minimum_mean_ratio{};
+    double minimum_dihedral_angle{}; // radians
+    std::size_t worst_element_index{}; // first element attaining the minimum mean ratio
+};
+
+// Same topology checks and metric definitions as the detailed evaluator,
+// without retaining per-element metrics.
+[[nodiscard]] MeshQualitySummary3D summarize_mesh_quality_3d(
+    const TetrahedralMesh3D& mesh
+);
+
 // Creates a structured box split into six conforming P1 tetrahedra per cell.
 [[nodiscard]] StructuredBoxMesh3D make_box_mesh_3d(
     double x_min, double x_max,

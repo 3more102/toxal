@@ -443,28 +443,48 @@ std::vector<BoundaryFace3D> extract_boundary_faces_3d(
     return validated_faces(mesh, true);
 }
 
-MeshQuality3D evaluate_mesh_quality_3d(const TetrahedralMesh3D& mesh) {
-    mesh.validate();
-    MeshQuality3D result;
-    result.elements.reserve(mesh.elements.size());
-    result.minimum_mean_ratio = 1.0;
-    result.minimum_dihedral_angle = std::acos(-1.0);
+namespace {
 
-    for (const Tetrahedron3D& tetrahedron : mesh.elements) {
-        const TetrahedronQuality3D quality =
-            evaluate_tetrahedron_quality(mesh, tetrahedron);
-        result.elements.push_back(quality);
-        result.total_volume += quality.volume;
-        result.minimum_mean_ratio = std::min(
-            result.minimum_mean_ratio, quality.mean_ratio
-        );
-        result.minimum_dihedral_angle = std::min(
-            result.minimum_dihedral_angle, quality.minimum_dihedral_angle
+MeshQualitySummary3D collect_mesh_quality(
+    const TetrahedralMesh3D& mesh, std::vector<TetrahedronQuality3D>* elements
+) {
+    mesh.validate();
+    if (elements) elements->reserve(mesh.elements.size());
+    MeshQualitySummary3D out;
+    double worst_ratio = std::numeric_limits<double>::infinity();
+    out.minimum_dihedral_angle = std::acos(-1.0);
+
+    for (std::size_t i = 0; i < mesh.elements.size(); ++i) {
+        const auto quality = evaluate_tetrahedron_quality(mesh, mesh.elements[i]);
+        if (elements) elements->push_back(quality);
+        out.total_volume += quality.volume;
+        if (quality.mean_ratio < worst_ratio) {
+            worst_ratio = quality.mean_ratio;
+            out.worst_element_index = i;
+        }
+        out.minimum_dihedral_angle = std::min(
+            out.minimum_dihedral_angle, quality.minimum_dihedral_angle
         );
     }
-    if (!std::isfinite(result.total_volume)) {
+    out.minimum_mean_ratio = std::min(1.0, worst_ratio);
+    if (!std::isfinite(out.total_volume)) {
         throw std::overflow_error("Total tetrahedral mesh volume overflowed.");
     }
+    return out;
+}
+
+} // namespace
+
+MeshQualitySummary3D summarize_mesh_quality_3d(const TetrahedralMesh3D& mesh) {
+    return collect_mesh_quality(mesh, nullptr);
+}
+
+MeshQuality3D evaluate_mesh_quality_3d(const TetrahedralMesh3D& mesh) {
+    MeshQuality3D result;
+    const auto summary = collect_mesh_quality(mesh, &result.elements);
+    result.total_volume = summary.total_volume;
+    result.minimum_mean_ratio = summary.minimum_mean_ratio;
+    result.minimum_dihedral_angle = summary.minimum_dihedral_angle;
     return result;
 }
 

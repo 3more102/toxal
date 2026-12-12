@@ -269,3 +269,31 @@ TOXAL_TEST(checkpoint_binned_duplicates_match_across_distant_element_order) {
     }
     TOXAL_REQUIRE(rejected);
 }
+
+TOXAL_TEST(mesh_quality_summary_preserves_first_worst_cell_and_topology_validation) {
+    using namespace toxal::fem;
+    TetrahedralMesh3D mesh{
+        {
+            {0,0,0}, {1,0,0}, {0,1,0}, {0,0,1},
+            {2,0,0}, {3,0,0}, {2,1,0}, {2,0,.1},
+            {4,0,0}, {5,0,0}, {4,1,0}, {4,0,.1},
+        },
+        {{0,1,2,3}, {4,5,6,7}, {8,9,10,11}}
+    };
+    const auto detailed = evaluate_mesh_quality_3d(mesh);
+    const auto summary = summarize_mesh_quality_3d(mesh);
+    TOXAL_REQUIRE(detailed.elements[1].mean_ratio == detailed.elements[2].mean_ratio);
+    TOXAL_REQUIRE(summary.worst_element_index == 1U);
+    TOXAL_REQUIRE(summary.total_volume == detailed.total_volume);
+    TOXAL_REQUIRE(summary.minimum_mean_ratio == detailed.minimum_mean_ratio);
+    TOXAL_REQUIRE(summary.minimum_dihedral_angle == detailed.minimum_dihedral_angle);
+
+    mesh.elements[2] = mesh.elements[1];
+    bool rejected = false;
+    try {
+        (void)summarize_mesh_quality_3d(mesh);
+    } catch (const std::invalid_argument&) {
+        rejected = true;
+    }
+    TOXAL_REQUIRE(rejected);
+}

@@ -322,17 +322,12 @@ int main(int argc, char** argv) {
             throw std::invalid_argument("VTK output would overwrite the input mesh.");
         }
         if (settings.quality_report) {
-            const auto quality = evaluate_mesh_quality_3d(imported.mesh);
-            const auto worst = std::min_element(
-                quality.elements.begin(), quality.elements.end(),
-                [](const auto& a, const auto& b) { return a.mean_ratio < b.mean_ratio; }
-            );
-            const std::size_t worst_index =
-                static_cast<std::size_t>(worst - quality.elements.begin());
+            const auto quality = summarize_mesh_quality_3d(imported.mesh);
+            const auto worst_index = quality.worst_element_index;
             std::cout << std::setprecision(17)
                       << "TOXAL Gmsh tetrahedral mesh quality\n"
                       << "Mesh nodes: " << imported.mesh.nodes.size() << '\n'
-                      << "Mesh tetrahedra: " << quality.elements.size() << '\n'
+                      << "Mesh tetrahedra: " << imported.mesh.elements.size() << '\n'
                       << "Total tetrahedral volume [m^3]: " << quality.total_volume << '\n'
                       << "Minimum mean ratio: " << quality.minimum_mean_ratio << '\n'
                       << "Worst tetrahedron index (zero-based): " << worst_index << '\n'
