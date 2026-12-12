@@ -47,11 +47,18 @@ class MeshSummary:
 class MeshField:
     xyz: memoryview
     temperature: memoryview
+    material: memoryview
+    heat_flux: memoryview
 
     def probe(self, i):
         if not 0 <= i < len(self.temperature):
             raise IndexError("Node index is out of range.")
         return tuple(self.xyz[i*3:i*3+3]), self.temperature[i]
+
+    def probe_cell(self, i):
+        if not 0 <= i < len(self.material):
+            raise IndexError("Cell index is out of range.")
+        return self.material[i], tuple(self.heat_flux[i*3:i*3+3])
 
     @classmethod
     def read(cls, path, summary):
@@ -98,12 +105,17 @@ class MeshField:
             expect(f"CELL_DATA {cells}")
             expect("SCALARS material_id int 1")
             expect("LOOKUP_TABLE default")
+            material = array("i")
             for _ in range(cells):
-                if _uint(line()) > 2_147_483_647:
+                tag = _uint(line())
+                if tag > 2_147_483_647:
                     raise ValueError("Invalid volume tag.")
+                material.append(tag)
             expect("VECTORS heat_flux double")
+            heat_flux = array("d")
             for _ in range(cells):
-                _reals(line(), 3)
+                heat_flux.extend(_reals(line(), 3))
             if src.read(1):
                 raise ValueError("Unexpected trailing imported-mesh VTK data.")
-        return cls(memoryview(xyz.tobytes()).cast("d"), memoryview(t.tobytes()).cast("d"))
+        return cls(memoryview(xyz.tobytes()).cast("d"), memoryview(t.tobytes()).cast("d"),
+                   memoryview(material.tobytes()).cast("i"), memoryview(heat_flux.tobytes()).cast("d"))

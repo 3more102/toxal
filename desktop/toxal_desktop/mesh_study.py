@@ -127,8 +127,13 @@ class MeshStudyDialog(QDialog):
         self.probe.valueChanged.connect(self.update_probe)
         layout.addRow("Result node (zero-based)", self.probe)
         layout.addRow(self.probe_text)
+        self.cell_probe = QSpinBox()
+        self.cell_probe_text = QLabel()
+        self.cell_probe.valueChanged.connect(self.update_cell_probe)
+        layout.addRow("Result tetrahedron (zero-based)", self.cell_probe)
+        layout.addRow(self.cell_probe_text)
         layout.addRow(self.status)
-        for label in (self.status, self.probe_text):
+        for label in (self.status, self.probe_text, self.cell_probe_text):
             label.setTextFormat(Qt.TextFormat.PlainText)
             label.setWordWrap(True)
         self.controls()
@@ -186,10 +191,12 @@ class MeshStudyDialog(QDialog):
         self.export.setEnabled(idle and self.field is not None)
         self.bundle.setEnabled(self.export.isEnabled())
         self.probe.setEnabled(idle and self.field is not None)
+        self.cell_probe.setEnabled(self.probe.isEnabled())
 
     def invalidate(self):
         self.field = self.summary = self.accepted_output = None
         self.probe_text.clear()
+        self.cell_probe_text.clear()
         self.status.clear()
         self.controls()
 
@@ -260,6 +267,8 @@ class MeshStudyDialog(QDialog):
                 self.field, self.summary, self.accepted_output = field, info, output
                 self.probe.setRange(0, info.nodes - 1)
                 self.update_probe()
+                self.cell_probe.setRange(0, info.tetrahedra - 1)
+                self.update_cell_probe()
                 self.status.setText(
                     f"{info.nodes:,} nodes · {info.tetrahedra:,} tetrahedra · "
                     f"{info.iterations:,} CG iterations\n"
@@ -282,6 +291,12 @@ class MeshStudyDialog(QDialog):
             point, temperature = self.field.probe(self.probe.value())
             coords = ", ".join(f"{value:.8g}" for value in point)
             self.probe_text.setText(f"({coords}) m · {temperature:.8g} K")
+
+    def update_cell_probe(self):
+        if self.field is not None:
+            material, flux = self.field.probe_cell(self.cell_probe.value())
+            components = ", ".join(f"{value:.8g}" for value in flux)
+            self.cell_probe_text.setText(f"Volume tag {material} · (qx, qy, qz) = ({components}) W/m²")
 
     def export_dialog(self):
         path, _ = QFileDialog.getSaveFileName(self, "Export imported result",

@@ -124,8 +124,11 @@ does not. The reported group heat rates here are raw P1 flux integrals,
 not weak-form Dirichlet reactions or measurements.
 
 The dialog solves a private copy of the mesh and shows its SHA-256, solver
-summary, and individual nodes' coordinates and temperatures. Export the actual
-field and cell flux to VTK to visualize the unstructured mesh in ParaView.
+summary, and individual nodes' coordinates and temperatures. Select a
+zero-based result tetrahedron to inspect its physical volume tag and signed
+P1 heat-flux components in the global X/Y/Z axes (W/m²). This cell vector
+is not boundary power. Editing the solve inputs clears both result probes.
+Export the field and cell flux to VTK to visualize the mesh in ParaView.
 Changing any input, cancellation, or a failed solve disables imported-result
 export until a fresh successful solve. This dialog does not edit, save or
 replace the open box project or its accepted result. No native CAD import,

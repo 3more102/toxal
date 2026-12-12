@@ -35,6 +35,8 @@ class TensorStudy(harness.DesktopWorkflow):
     def test_tensor_conductivity_in_gui_and_version_three_replay(self):
         dialog = self.imported_dialog()
         self.assertFalse(dialog.tensor_panel.isVisible())
+        self.assertFalse(dialog.cell_probe.isEnabled())
+        self.assertEqual(dialog.cell_probe_text.text(), "")
         dialog.material_kind.setCurrentIndex(1)
         self.assertTrue(dialog.tensor_panel.isVisible())
         self.assertFalse(dialog.k.isEnabled())
@@ -76,6 +78,8 @@ class TensorStudy(harness.DesktopWorkflow):
                     replay(bad, Path(harness.RUNNER))
 
         dialog.tensor_fields[3].setText("10")
+        self.assertFalse(dialog.cell_probe.isEnabled())
+        self.assertEqual(dialog.cell_probe_text.text(), "")
         self.assertFalse(dialog.bundle.isEnabled())
         self.assertFalse(dialog.export.isEnabled())
         self.assertFalse(self.wait_for_import(dialog, dialog.start))
@@ -125,6 +129,21 @@ class TensorStudy(harness.DesktopWorkflow):
         self.assertEqual(len(flux), 12)
         component_error = max(abs(actual-200*a) for row in flux for actual, a in zip(row, u))
         self.assertLess(component_error, 1e-8)
+        self.assertTrue(dialog.cell_probe.isEnabled())
+        self.assertEqual(dialog.cell_probe.maximum(), 11)
+        material_start = data.index("SCALARS material_id int 1") + 2
+        tags = [int(line) for line in data[material_start:material_start + 12]]
+        self.assertTrue(dialog.field.material.readonly and dialog.field.heat_flux.readonly)
+        for i, exact in enumerate(flux):
+            dialog.cell_probe.setValue(i)
+            material, vector = dialog.field.probe_cell(i)
+            self.assertEqual((material, vector), (tags[i], exact))
+            self.assertEqual(dialog.cell_probe_text.text(),
+                             f"Volume tag {material} · (qx, qy, qz) = "
+                             f"({', '.join(f'{x:.8g}' for x in exact)}) W/m²")
+        for i in (-1, 12):
+            with self.assertRaises(IndexError):
+                dialog.field.probe_cell(i)
         face_owners = {}
         counts = Counter()
         for index, cell in enumerate(cells):
