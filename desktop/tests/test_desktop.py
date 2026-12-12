@@ -736,6 +736,42 @@ class DesktopWorkflow(unittest.TestCase):
         self.assertEqual(self.win.study_output, original)
         self.assertEqual(self.win.vtk.read_bytes(), field_path.read_bytes())
 
+    def test_structured_field_must_match_box_coordinates(self):
+        self.win.editor.fields["lx"].setText("0.137")
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        summary = self.win.study_output
+        records = self.win.vtk.read_text(encoding="ascii").splitlines()
+        point_start = next(i + 1 for i, line in enumerate(records) if line.startswith("POINTS "))
+        point_end = next(i for i, line in enumerate(records) if line.startswith("CELLS "))
+        fixture = self.directory / "response.vtk"
+
+        class FieldAndSummaryProcess(QProcess):
+            def setProgram(self, _program):
+                super().setProgram(sys.executable)
+
+            def setArguments(self, arguments):
+                super().setArguments([
+                    "-c", "import shutil, sys; shutil.copyfile(sys.argv[1], sys.argv[2]); "
+                    "sys.stdout.buffer.write(" + repr(summary) + ")",
+                    str(fixture), arguments[-1],
+                ])
+
+        for name, transform in (
+            ("translated", lambda x: x + 0.01),
+            ("scaled", lambda x: x * 1.25),
+            ("warped interior", lambda x: x + 0.001 if 0.04 < x < 0.06 else x),
+            ("original", lambda x: x),
+        ):
+            with self.subTest(geometry=name):
+                modified = records.copy()
+                for i in range(point_start, point_end):
+                    x, y, z = records[i].split()
+                    modified[i] = f"{transform(float(x)):.17g} {y} {z}"
+                fixture.write_text("\n".join(modified) + "\n", encoding="ascii")
+                with patch("toxal_desktop.app.QProcess", FieldAndSummaryProcess):
+                    self.assertEqual(self.wait_for_study(self.win.start_solve), name == "original")
+                self.assertEqual(self.win.bundle_action.isEnabled(), name == "original")
+
     def test_invalid_save_solve_and_open_preserve_project(self):
         path = self.directory / "saved.toxal"
         self.assertTrue(self.win.save_to(path))

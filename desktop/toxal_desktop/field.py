@@ -19,6 +19,18 @@ class NodalField:
         x, y, z = index
         return self.values[x + len(self.axes[0]) * (y + len(self.axes[1]) * z)]
 
+    def verify_box_axes(self, divisions, lengths):
+        for name, axis, cells, length in zip("xyz", self.axes, divisions, lengths):
+            if not math.isfinite(length) or length <= 0 or axis[0] != 0 or axis[-1] != length:
+                raise ValueError(f"Solver field {name}-extent disagrees with the staged box.")
+            step = length / cells
+            for i in range(1, cells):
+                expected = i * step
+                # Match the native uniform-box formula, allowing roundoff
+                # across runtime floating-point implementations.
+                if abs(axis[i] - expected) > 2 * math.ulp(expected):
+                    raise ValueError(f"Solver field {name}-coordinates disagree with the staged box.")
+
     @classmethod
     def read(cls, path, divisions):
         shape = tuple(n + 1 for n in divisions)

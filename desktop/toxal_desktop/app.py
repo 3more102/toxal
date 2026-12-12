@@ -78,6 +78,7 @@ class Window(QMainWindow):
         self.study_project = None
         self.study_output = None
         self.study_input_digest = self.study_field_digest = None
+        self.study_geometry = None
         self.vtk = None
         self.path = None
         self.dirty = False
@@ -170,6 +171,7 @@ class Window(QMainWindow):
         self.summary.clear()
         self.study_project = self.vtk = self.study_output = None
         self.study_input_digest = self.study_field_digest = None
+        self.study_geometry = None
         if self.study_workspace is not None:
             self.study_workspace.cleanup()
             self.study_workspace = None
@@ -286,6 +288,8 @@ class Window(QMainWindow):
         self.console.clear()
         try:
             text = self.editor.text()
+            self.study_geometry = tuple(self.editor.fields[key].text().strip()
+                                        for key in ("nx", "ny", "nz", "lx", "ly", "lz"))
             self.study_workspace = tempfile.TemporaryDirectory(prefix="study-", dir=self.workspace.name)
             job_path = Path(self.study_workspace.name)
             self.study_project = job_path / "project.toxal"
@@ -389,11 +393,15 @@ class Window(QMainWindow):
                 if (data["project"] != self.editor.fields["project"].text().strip() or
                         data["study"] != self.editor.fields["study"].text().strip()):
                     raise ValueError("Result belongs to a different project or study.")
-                divisions = tuple(int(self.editor.fields[key].text()) for key in ("nx", "ny", "nz"))
+                if self.study_geometry is None:
+                    raise ValueError("The staged structured study is no longer active.")
+                divisions = tuple(map(int, self.study_geometry[:3]))
+                lengths = tuple(map(float, self.study_geometry[3:]))
                 if (data["nodes"] != math.prod(n + 1 for n in divisions)
                         or data["tetrahedra"] != 6 * math.prod(divisions)):
                     raise ValueError("Mesh counts disagree with the structured solver summary.")
                 field = NodalField.read(self.vtk, divisions)
+                field.verify_box_axes(divisions, lengths)
                 # Both native writers serialize the same doubles at round-trip precision.
                 if (min(field.values), max(field.values)) != (data["min_K"], data["max_K"]):
                     raise ValueError("Temperature field disagrees with the structured solver summary.")
