@@ -21,9 +21,15 @@ void require(bool ok, const char* message) {
 }
 
 double exact(double x, double, double, double t) { return 300.0 + x + t*t; }
-double cross_flux(double x, double t) { return 2.4 * (1.0 + 0.1*(x+t*t)); }
+// Positive magnitude of the signed xy term (Kxy is negative).
+double cross_flux(double x, double t, bool shape_changing) {
+    return 2.4 + (shape_changing ? 0.10 : 0.24)*(x+t*t);
+}
+double z_flux(double x, double t) { return -.3+.04*(x+t*t); }
 
-TransientHeat3DProblem problem() {
+enum class Law { Rotated, Unrotated, ShapeChanging, FrozenCrossTerms };
+
+TransientHeat3DProblem problem(bool shape_changing) {
     auto box = make_box_mesh_3d(0,1,0,1,0,1,2,2,2);
     TransientHeat3DProblem p;
     for (const auto& face : box.boundary_faces) {
@@ -35,13 +41,19 @@ TransientHeat3DProblem problem() {
             p.time_dependent_dirichlet_faces.push_back({face, exact});
         } else if (on([](auto v) { return v.y == 0; })) {
             p.time_dependent_neumann_faces.push_back({face,
-                [](double x,double,double,double t) { return -cross_flux(x,t); }});
+                [shape_changing](double x,double,double,double t) { return -cross_flux(x,t,shape_changing); }});
         } else if (on([](auto v) { return v.y == 1; })) {
             p.time_dependent_robin_faces.push_back({face,
                 [](double,double,double,double) { return transfer; },
-                [](double x,double y,double z,double t) {
-                    return exact(x,y,z,t) - cross_flux(x,t)/transfer;
+                [shape_changing](double x,double y,double z,double t) {
+                    return exact(x,y,z,t) - cross_flux(x,t,shape_changing)/transfer;
                 }});
+        } else if (shape_changing) {
+            require(on([](auto v) { return v.z == 0; }) ||
+                    on([](auto v) { return v.z == 1; }), "unclassified boundary face");
+            const double sign = on([](auto v) { return v.z == 0; }) ? 1. : -1.;
+            p.time_dependent_neumann_faces.push_back({face,
+                [sign](double x,double,double,double t) { return sign*z_flux(x,t); }});
         }
     }
     p.diffusion.mesh = std::move(box.mesh);
@@ -51,14 +63,23 @@ TransientHeat3DProblem problem() {
     return p;
 }
 
-NonlinearHeatMaterial3D material(bool rotated) {
+NonlinearHeatMaterial3D material(Law law) {
     NonlinearHeatMaterial3D local{
         [](double t) {
             const auto s = 1.0 + 0.1*(t-300.0);
             return SymmetricTensor3D{2.0*s,7.0*s,4.0*s,0,0,0};
         },
         [](double a,double b) { return 12.0 + ((a-300.0)+(b-300.0))/2.0; }};
-    if (!rotated) return local;
+    if (law == Law::Unrotated) return local;
+    if (law == Law::ShapeChanging || law == Law::FrozenCrossTerms) {
+        local.conductivity = [law](double t) {
+            const double u = t-300.;
+            const double cross = law == Law::FrozenCrossTerms ? 0. : u;
+            const double s = 1.+.1*u;
+            return SymmetricTensor3D{3.8*s,5.2*s,4.*s,-2.4-.10*cross,-.3+.04*cross,0.};
+        };
+        return local;
+    }
     constexpr toxal::model::MaterialAxes3D axes{{{.8,-.6,0},{.6,.8,0},{0,0,1}}};
     return toxal::model::orient_thermal_material_3d(std::move(local), axes);
 }
@@ -86,8 +107,9 @@ struct Result {
     double field_error{}, enthalpy_error{}, ledger_closure{}, input_gap{}, boundary_gap{};
 };
 
-Result run(const TransientHeat3DProblem& p, double tolerance, bool rotated) {
-    const auto law = material(rotated);
+Result run(const TransientHeat3DProblem& p, double tolerance, Law kind) {
+    const auto law = material(kind);
+    const bool shape_changing = kind == Law::ShapeChanging || kind == Law::FrozenCrossTerms;
     NonlinearHeatControllerOptions3D options;
     options.end_time = horizon;
     options.max_step = horizon;
@@ -123,7 +145,7 @@ Result run(const TransientHeat3DProblem& p, double tolerance, bool rotated) {
             previous_time = b.time;
             // Closed-form volume/surface integrals, using backward-Euler sample times.
             const auto source = width*(2.0*b.time*(12.5+b.time*b.time)-0.38);
-            const auto neumann = width*cross_flux(0.5,b.time);
+            const auto neumann = width*cross_flux(0.5,b.time,shape_changing);
             r.input_gap = std::max({r.input_gap,std::abs(b.source_energy-source),
                                     std::abs(b.neumann_energy-neumann)});
             right_rule_cross += neumann;
@@ -167,11 +189,11 @@ int main() {
         std::cout << std::setprecision(12)
                   << "case,tolerance_K,accepted,rejected,max_field_error_K,final_enthalpy_error_J,"
                      "max_macro_enthalpy_closure_J,max_prescribed_load_gap_J,boundary_gap_J\n";
-        const auto p = problem();
+        const auto p = problem(false);
         constexpr std::array tolerances{1.6e-3,4e-4,1e-4};
         Result previous;
         for (double tolerance : tolerances) {
-            const auto current = run(p,tolerance,true);
+            const auto current = run(p,tolerance,Law::Rotated);
             print("rotated",tolerance,current);
             if (previous.accepted != 0)
                 require(current.accepted > previous.accepted &&
@@ -180,12 +202,29 @@ int main() {
                         "tighter time tolerance did not improve the analytical comparison");
             previous = current;
         }
-        const auto wrong = run(p,tolerances.back(),false);
+        const auto wrong = run(p,tolerances.back(),Law::Unrotated);
         print("unrotated_control",tolerances.back(),wrong);
         require(previous.field_error < 0.003 && previous.enthalpy_error < 0.025 &&
                 previous.boundary_gap < 0.03 && wrong.field_error > 8*previous.field_error &&
                 wrong.boundary_gap > 4*previous.boundary_gap,
                 "analytical accuracy or orientation discrimination gate failed");
+        const auto changing = problem(true);
+        previous = {};
+        for (double tolerance : tolerances) {
+            const auto current = run(changing,tolerance,Law::ShapeChanging);
+            print("shape_changing",tolerance,current);
+            if (previous.accepted != 0)
+                require(current.accepted > previous.accepted &&
+                        current.field_error < .70*previous.field_error &&
+                        current.enthalpy_error < .70*previous.enthalpy_error,
+                        "shape-changing law did not improve with tighter time tolerance");
+            previous = current;
+        }
+        const auto frozen = run(changing,tolerances.back(),Law::FrozenCrossTerms);
+        print("frozen_cross_terms",tolerances.back(),frozen);
+        require(previous.field_error < .003 && previous.enthalpy_error < .025 &&
+                previous.boundary_gap < .03 && frozen.field_error > 2.*previous.field_error,
+                "shape-changing tensor accuracy or frozen-term discrimination failed");
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
         return 1;

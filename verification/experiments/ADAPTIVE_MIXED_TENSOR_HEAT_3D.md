@@ -35,3 +35,30 @@ maximum nodal error despite near-roundoff closure. The local time estimator
 is not a bound on global error. This test isolates temporal behavior on a
 spatially affine field; the separate nonaffine oriented fixture covers spatial
 refinement.
+
+## Shape-changing conductivity during adaptive stepping
+
+A second material retains the same diagonal and source but instead sets
+(K_{xy}=-2.4-0.10u) and (K_{xz}=-0.30+0.04u), so the tensor cannot be
+represented as a fixed tensor times a scalar. The y inputs are computed
+from the new (K_{xy}); the z faces carry exact equal and opposite inward
+fluxes from (K_{xz}) rather than being insulated. With `grad(T)=(1,0,0)`,
+the divergence remains 0.38 because the transverse fluxes only vary with
+(x) and (t). Geometry, capacity, analytic field and independent balance
+checks are unchanged.
+
+Linux Release reference, same 48 tetrahedra:
+
+| Local tolerance (K) | Accepted macro steps | Rejected attempts | Max accepted nodal error (K) | Final enthalpy error (J) |
+|---:|---:|---:|---:|---:|
+| 0.0016 | 9 | 2 | 0.006869 | 0.040378 |
+| 0.0004 | 20 | 3 | 0.003322 | 0.019500 |
+| 0.0001 | 39 | 3 | 0.001625 | 0.009507 |
+
+Across these runs, maximum independently evaluated macro-step enthalpy
+closure was below 4.9e-13 J. At the tightest tolerance, freezing both
+cross terms at 300 K while retaining the true source and boundary inputs
+increased maximum nodal error to 0.005844 K (3.60 times), although
+closure stayed near roundoff. A closed ledger alone therefore cannot
+validate the constitutive law. This extension tests tolerance refinement,
+not an asymptotic temporal-order claim or a performance benchmark.
