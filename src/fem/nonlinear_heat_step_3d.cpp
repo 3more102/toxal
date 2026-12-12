@@ -2,6 +2,7 @@
 
 #include "toxal/fem/tetrahedron_h1.hpp"
 #include "enthalpy_quadrature_3d.hpp"
+#include "nonlinear_heat_step_3d_internal.hpp"
 #include "transient_heat_3d_internal.hpp"
 
 #include <algorithm>
@@ -109,9 +110,10 @@ NonlinearHeatPhysicalBalanceLimitExceeded::NonlinearHeatPhysicalBalanceLimitExce
 ) : std::runtime_error("Nonlinear thermal physical storage balance exceeded its limit."),
     time_(time), audit_(audit), limit_(limit) {}
 
-NonlinearHeatStep3DResult solve_nonlinear_heat_step_3d(
-    const TransientHeat3DProblem& base, const NonlinearHeatMaterial3D& material,
-    const NonlinearHeatStep3DOptions& options
+namespace {
+NonlinearHeatStep3DResult solve_from_field(
+    const TransientHeat3DProblem& base, const std::vector<double>& old,
+    const NonlinearHeatMaterial3D& material, const NonlinearHeatStep3DOptions& options
 ) {
     const auto& mesh = base.diffusion.mesh;
     if (!material.conductivity || !material.enthalpy_secant || base.volumetric_capacity ||
@@ -141,7 +143,6 @@ NonlinearHeatStep3DResult solve_nonlinear_heat_step_3d(
          options.conductivity_quadrature!=NonlinearHeatConductivityQuadrature3D::DegreeTwo)) {
         throw std::invalid_argument("Invalid nonlinear thermal step options.");
     }
-    const auto& old = base.initial_temperature;
     if (old.size() != mesh.nodes.size() ||
         !std::ranges::all_of(old, [](double t) { return std::isfinite(t); })) {
         throw std::invalid_argument("Invalid nonlinear thermal initial field.");
@@ -169,6 +170,7 @@ NonlinearHeatStep3DResult solve_nonlinear_heat_step_3d(
     };
 
     auto frozen = base;
+    if (&old != &base.initial_temperature) frozen.initial_temperature = old;
     if (!options.integrate_enthalpy_capacity) frozen.nodal_volumetric_capacity.resize(old.size());
     frozen.diffusion.cell_diffusivity_tensors.resize(mesh.elements.size());
     std::vector<double> iterate = old;
@@ -286,9 +288,19 @@ NonlinearHeatStep3DResult solve_nonlinear_heat_step_3d(
     return {old, options.start_time, options.max_iterations, max_defect, false, std::nullopt, std::nullopt, finish_timings()};
 }
 
-NonlinearHeatAdaptiveTrial3D try_adaptive_nonlinear_heat_step_3d(
+} // namespace
+
+NonlinearHeatStep3DResult solve_nonlinear_heat_step_3d(
     const TransientHeat3DProblem& base, const NonlinearHeatMaterial3D& material,
-    double tolerance, const NonlinearHeatStep3DOptions& options
+    const NonlinearHeatStep3DOptions& options
+) {
+    return solve_from_field(base, base.initial_temperature, material, options);
+}
+
+NonlinearHeatAdaptiveTrial3D detail::try_adaptive_nonlinear_heat_from_field_3d(
+    const TransientHeat3DProblem& base, const std::vector<double>& old,
+    const NonlinearHeatMaterial3D& material, double tolerance,
+    const NonlinearHeatStep3DOptions& options
 ) {
     using Status = NonlinearHeatAdaptiveStatus3D;
     const double start = options.start_time;
@@ -307,17 +319,16 @@ NonlinearHeatAdaptiveTrial3D try_adaptive_nonlinear_heat_step_3d(
     out.status = Status::NonlinearIterationLimit;
     out.time = start;
     out.suggested_time_step = 0.5 * options.time_step;
-    const auto full = solve_nonlinear_heat_step_3d(base, material, options);
+    const auto full = solve_from_field(base, old, material, options);
     if (!full.converged) return out;
     auto half = options;
     half.time_step = first_width;
-    auto first = solve_nonlinear_heat_step_3d(base, material, half);
+    auto first = solve_from_field(base, old, material, half);
     if (!first.converged) return out;
     half.start_time = midpoint;
     half.time_step = second_width;
-    auto second_base = base;
-    second_base.initial_temperature = first.temperature;
-    auto second = solve_nonlinear_heat_step_3d(second_base, material, half);
+    // Keep the same immutable mesh and boundary data for all three solves.
+    auto second = solve_from_field(base, first.temperature, material, half);
     if (!second.converged) return out;
 
     double error = 0.0;
@@ -339,6 +350,14 @@ NonlinearHeatAdaptiveTrial3D try_adaptive_nonlinear_heat_step_3d(
     out.first_half = std::move(first);
     out.second_half = std::move(second);
     return out;
+}
+
+NonlinearHeatAdaptiveTrial3D try_adaptive_nonlinear_heat_step_3d(
+    const TransientHeat3DProblem& base, const NonlinearHeatMaterial3D& material,
+    double tolerance, const NonlinearHeatStep3DOptions& options
+) {
+    return detail::try_adaptive_nonlinear_heat_from_field_3d(
+        base, base.initial_temperature, material, tolerance, options);
 }
 
 } // namespace toxal::fem

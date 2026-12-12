@@ -1,4 +1,5 @@
 #include "toxal/fem/adaptive_nonlinear_heat_3d.hpp"
+#include "nonlinear_heat_step_3d_internal.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -25,8 +26,6 @@ std::optional<NonlinearHeatControllerAdvance3D> advance_adaptive_nonlinear_heat_
     }
     if (state.time == options.end_time) return std::nullopt;
 
-    auto base = problem;
-    base.initial_temperature = state.temperature;
     auto step = options.step_options;
     step.start_time = state.time;
     const double remaining = options.end_time - state.time;
@@ -35,7 +34,8 @@ std::optional<NonlinearHeatControllerAdvance3D> advance_adaptive_nonlinear_heat_
     NonlinearHeatControllerAdvance3D record;
     while (record.attempts.size() < options.max_attempts - prior) {
         step.time_step = width;
-        auto trial = try_adaptive_nonlinear_heat_step_3d(base,material,options.tolerance_kelvin,step);
+        auto trial = detail::try_adaptive_nonlinear_heat_from_field_3d(
+            problem, state.temperature, material, options.tolerance_kelvin, step);
         record.attempts.push_back({width,trial.status,trial.estimated_error_kelvin});
         if (trial.status == NonlinearHeatAdaptiveStatus3D::Accepted) {
             if (!(trial.time > state.time) || trial.time > options.end_time ||

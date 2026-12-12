@@ -235,3 +235,45 @@ TOXAL_TEST(adaptive_nonlinear_controller_integrates_positive_interior_capacity) 
     }));
     TOXAL_REQUIRE(same(accepted,trial));
 }
+
+TOXAL_TEST(adaptive_nonlinear_controller_reuses_problem_with_distinct_half_step_fields) {
+    auto p = fixture();
+    // Invalid as a public single-step starting field, but never used by
+    // the controller. The second half must instead use the first result.
+    p.initial_temperature.assign(1, -42.);
+    auto state = initial(p);
+    state.time = .25;
+    state.next_step = .125;
+    NonlinearHeatControllerOptions3D opts;
+    opts.end_time = .375;
+    opts.tolerance_kelvin = .1;
+    opts.step_options.integrate_enthalpy_capacity = true;
+    opts.step_options.max_abs_physical_balance_joules = 1e-8;
+    const auto law = material();
+    auto reference = p;
+    reference.initial_temperature = state.temperature;
+    auto half = opts.step_options;
+    half.start_time = state.time;
+    half.time_step = .0625;
+    const auto first = solve_nonlinear_heat_step_3d(reference, law, half);
+    TOXAL_REQUIRE(first.converged && first.temperature != state.temperature);
+    reference.initial_temperature = first.temperature;
+    half.start_time = first.time;
+    const auto second = solve_nonlinear_heat_step_3d(reference, law, half);
+    TOXAL_REQUIRE(second.converged && second.temperature != first.temperature);
+    const auto actual = advance_adaptive_nonlinear_heat_3d(p, law, opts, state);
+    TOXAL_REQUIRE(actual && actual->attempts.size() == 1);
+    TOXAL_REQUIRE(state.time == opts.end_time && state.temperature == second.temperature);
+    TOXAL_REQUIRE((p.initial_temperature == std::vector<double>{-42.}));
+    const std::array expected{&first, &second};
+    for (std::size_t i=0; i<expected.size(); ++i) {
+        TOXAL_REQUIRE(expected[i]->frozen_diagnostics && expected[i]->physical_storage_audit &&
+                      actual->accepted_half_storage_audits[i]);
+        const auto& e = *expected[i]->frozen_diagnostics;
+        const auto& a = actual->accepted_half_budgets[i];
+        TOXAL_REQUIRE(a.time == e.time && a.source_energy == e.source_energy &&
+                      a.heat_content == e.heat_content && a.balance_residual == e.balance_residual);
+        TOXAL_REQUIRE(actual->accepted_half_storage_audits[i]->enthalpy_change_joules ==
+                      expected[i]->physical_storage_audit->enthalpy_change_joules);
+    }
+}
