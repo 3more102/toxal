@@ -5,7 +5,7 @@
 #include <cmath>
 #include <limits>
 #include <map>
-#include <set>
+#include <unordered_map>
 #include <stdexcept>
 
 namespace toxal::fem {
@@ -15,6 +15,16 @@ struct Owner {
     std::size_t cell{};
     std::size_t opposite{};
     unsigned count{};
+};
+
+struct FaceHash {
+    std::size_t operator()(const BoundaryFace3D& face) const noexcept {
+        std::size_t hash{};
+        for (const auto vertex : face) {
+            hash ^= vertex + std::size_t{0x9e3779b9U} + (hash << 6U) + (hash >> 2U);
+        }
+        return hash;
+    }
 };
 
 struct Totals {
@@ -58,10 +68,26 @@ std::vector<TaggedBoundaryFlux3D> evaluate_tagged_boundary_flux_3d(
         }
     }
 
-    // A face shared by two cells is interior, even if the caller labels it.
-    // Keep the opposite vertex to orient face normals independently of Gmsh
-    // record winding and tetrahedral element ordering.
-    std::map<BoundaryFace3D, Owner> owners;
+    // Index just the requested faces. The mesh is already validated, but
+    // we still count owners of each requested face to reject interior faces.
+    // Retain the first owner's opposite vertex to orient each area vector.
+    std::unordered_map<BoundaryFace3D, Owner, FaceHash> owners;
+    owners.reserve(exterior_faces.size());
+    for (std::size_t index = 0; index < exterior_faces.size(); ++index) {
+        if (physical_tags[index] < 0) {
+            throw std::invalid_argument("Boundary physical tags must be nonnegative.");
+        }
+        const auto face = face_key(exterior_faces[index]);
+        if (face[0] == face[1] || face[1] == face[2] ||
+            face[2] >= mesh.nodes.size()) {
+            throw std::invalid_argument("Invalid boundary triangle vertex indices.");
+        }
+        if (!owners.try_emplace(face).second) {
+            throw std::invalid_argument("Duplicate exterior face in boundary flux report.");
+        }
+    }
+
+    if (owners.empty()) return {};
     for (std::size_t cell = 0; cell < mesh.elements.size(); ++cell) {
         const auto& tetra = mesh.elements[cell];
         for (std::size_t omitted = 0; omitted < tetra.size(); ++omitted) {
@@ -70,35 +96,31 @@ std::vector<TaggedBoundaryFlux3D> evaluate_tagged_boundary_flux_3d(
             for (std::size_t j = 0; j < tetra.size(); ++j) {
                 if (j != omitted) face[at++] = tetra[j];
             }
-            auto [it, inserted] = owners.try_emplace(
-                face_key(face), Owner{cell, tetra[omitted], 1U}
-            );
-            if (!inserted) ++it->second.count;
+            if (auto it = owners.find(face_key(face)); it != owners.end()) {
+                auto& owner = it->second;
+                if (owner.count == 0) {
+                    owner.cell = cell;
+                    owner.opposite = tetra[omitted];
+                }
+                ++owner.count;
+            }
         }
     }
 
-    std::set<BoundaryFace3D> visited;
     std::map<int, Totals> totals;
+    // Preserve the caller's reduction order; hash iteration never affects results.
     for (std::size_t index = 0; index < exterior_faces.size(); ++index) {
         const int tag = physical_tags[index];
-        if (tag < 0) throw std::invalid_argument("Boundary physical tags must be nonnegative.");
         const auto face = face_key(exterior_faces[index]);
-        if (face[0] == face[1] || face[1] == face[2] ||
-            face[2] >= mesh.nodes.size()) {
-            throw std::invalid_argument("Invalid boundary triangle vertex indices.");
-        }
-        if (!visited.insert(face).second) {
-            throw std::invalid_argument("Duplicate exterior face in boundary flux report.");
-        }
-        const auto found = owners.find(face);
-        if (found == owners.end() || found->second.count != 1U) {
+        const auto& owner = owners.at(face);
+        if (owner.count != 1U) {
             throw std::invalid_argument("Boundary heat-flow face is not an exterior mesh face.");
         }
 
         const auto& a = mesh.nodes[face[0]];
         const auto& b = mesh.nodes[face[1]];
         const auto& c = mesh.nodes[face[2]];
-        const auto& other = mesh.nodes[found->second.opposite];
+        const auto& other = mesh.nodes[owner.opposite];
         const std::array<long double, 3> ab{
             static_cast<long double>(b.x) - a.x,
             static_cast<long double>(b.y) - a.y,
@@ -130,7 +152,7 @@ std::vector<TaggedBoundaryFlux3D> evaluate_tagged_boundary_flux_3d(
         const long double area = std::hypot(
             area_vector[0], area_vector[1], area_vector[2]
         );
-        const auto& flux = cell_fields[found->second.cell].flux;
+        const auto& flux = cell_fields[owner.cell].flux;
         const long double rate =
             area_vector[0] * flux.x + area_vector[1] * flux.y +
             area_vector[2] * flux.z;

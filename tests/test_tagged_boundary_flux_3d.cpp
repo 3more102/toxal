@@ -147,3 +147,28 @@ TOXAL_TEST(tagged_boundary_flux_rejects_duplicate_missing_interior_and_invalid_d
             problem.mesh, std::array<BoundaryFace3D, 1>{BoundaryFace3D{0,1,2}}, std::array{9}, two_fields);
     }));
 }
+
+TOXAL_TEST(tagged_boundary_flux_handles_empty_and_partial_exterior_selections) {
+    auto problem = unit_problem();
+    problem.mesh.nodes.push_back({0,0,-1});
+    problem.mesh.elements.push_back({0,1,2,4});
+    const std::array fields{
+        P1TetrahedralFlux3D{Point3D{}, Point3D{0,0,2}},
+        P1TetrahedralFlux3D{Point3D{}, Point3D{0,0,-4}}
+    };
+    TOXAL_REQUIRE(evaluate_tagged_boundary_flux_3d(problem.mesh, {}, {}, fields).empty());
+    const std::array<BoundaryFace3D, 2> selected{BoundaryFace3D{3,2,1}, BoundaryFace3D{2,4,1}};
+    const auto rows = evaluate_tagged_boundary_flux_3d(
+        problem.mesh, selected, std::array{11, 11}, fields);
+    TOXAL_REQUIRE(rows.size() == 1);
+    TOXAL_REQUIRE(rows.front().face_count == 2);
+    TOXAL_REQUIRE_NEAR(rows.front().area, std::sqrt(3.0), 1e-14);
+    TOXAL_REQUIRE_NEAR(rows.front().outward_heat_rate, 3.0, 1e-14);
+
+    // All node IDs are valid but this triangle does not belong to any cell.
+    TOXAL_REQUIRE(rejects([&] {
+        (void)evaluate_tagged_boundary_flux_3d(
+            problem.mesh, std::array<BoundaryFace3D, 1>{BoundaryFace3D{0,3,4}},
+            std::array{11}, fields);
+    }));
+}

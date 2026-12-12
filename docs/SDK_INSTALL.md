@@ -127,3 +127,42 @@ output are unchanged when the option is omitted.
 It does not attach the mesh to a native project or to the desktop. Source terms,
 mixed materials, other boundary types, and native CAD are not part of
 this reference workflow.
+
+### Reproduce the surface-flux diagnostic benchmark (Linux)
+
+This benchmark exercises the boundary-flux diagnostic, including its mesh
+validation, **not** a solve. It uses a synthetic unit cube with six tetrahedra
+per structured cell, uniform flux (-2, 0, 0) W/m², and three output groups.
+The ±2 W cap rates and zero lateral rate are analytical references.
+
+```sh
+git show eca2509f4b5cefbd29e81873df2888b60da453ee:src/fem/tagged_boundary_flux_3d.cpp > /tmp/toxal-old-flux.cpp
+for version in old new; do
+    src=src/fem/tagged_boundary_flux_3d.cpp
+    if [ "$version" = old ]; then src=/tmp/toxal-old-flux.cpp; fi
+    c++ -std=c++20 -O3 -Iinclude verification/benchmark_tagged_boundary_flux_3d.cpp \
+        src/fem/mesh3d.cpp "$src" -o "/tmp/toxal-flux-$version" || exit 1
+done
+for side in 20 32 55; do
+    /tmp/toxal-flux-old "$side" > /tmp/toxal-old.out
+    /tmp/toxal-flux-new "$side" > /tmp/toxal-new.out
+    cmp /tmp/toxal-old.out /tmp/toxal-new.out || exit 1
+done
+```
+
+On Linux x86-64 (AMD EPYC 9V74, GCC 14.2, release flags above),
+five fresh processes per variant and size gave the following medians.
+Time covers the diagnostic call; peak RSS is whole-process
+(`wait4`), including mesh and field creation. Outputs matched byte for byte
+at each size, including hexadecimal floating-point values. These are single-host
+measurements; they do not establish end-to-end CLI speedups or raise its mesh cap.
+
+| Tetrahedra | Exterior triangles | Diagnostic time, old → new | Peak RSS, old → new |
+|---:|---:|---:|---:|
+| 48,000 | 4,800 | 0.038 → 0.029 s | 15,292 → 9,020 KiB |
+| 196,608 | 12,288 | 0.227 → 0.121 s | 56,512 → 30,912 KiB |
+| 998,250 | 36,300 | 0.930 → 0.734 s | 276,044 → 163,860 KiB |
+
+The extra face-ownership index now stores only requested faces rather than
+every mesh face. All tetrahedra are still scanned for ownership,
+interior requests are still rejected, and the flux reduction order is unchanged.
