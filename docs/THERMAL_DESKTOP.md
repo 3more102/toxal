@@ -50,13 +50,13 @@ python verification/verify_desktop_first_run.py ./toxal-sdk ./wheelhouse
 ~~~
 
 The verifier then works offline. It creates a new virtual environment in a
-relocated path containing spaces, installs the wheel without access to an
+relocated path containing spaces and non-ASCII characters, installs the wheel without access to an
 index, checks dependencies, and uses a fresh preferences directory. It copies
 the staged solver next to the launcher and opens the installed convection wall
 sample with the Qt client. No compiler or source checkout is used by the
 isolated solve. It checks the complete 108-node temperature field against
 `T(x) = 400 − 150 x` kelvin for `x` in metres. Temporary files are removed.
-The verifier also exports a study bundle through the installed desktop. It
+The verifier also exports a study bundle with a non-ASCII filename through the installed desktop. It
 checks the exact member list, verifies the manifest sizes and SHA-256 hashes,
 then runs the archived project with the same installed solver. The VTK must
 match byte for byte and the solver summary must match line for line.

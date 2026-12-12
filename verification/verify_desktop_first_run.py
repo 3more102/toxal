@@ -62,7 +62,7 @@ def exercise(runner, project):
         error = max(abs(value - (400 - 150 * xs[i % len(xs)])) for i, value in enumerate(field.values))
         if not all(math.isfinite(value) for value in field.values) or error > 2e-7:
             raise RuntimeError(f"Installed solve disagrees with the reference wall: {error:.9g} K")
-        archive = Path.cwd() / "first study.zip"
+        archive = Path.cwd() / "first study – دراسة.zip"
         if not window.export_bundle_to(archive):
             raise RuntimeError("First-run bundle export failed: " + window.console.toPlainText())
         verify_export(runner, archive)
@@ -112,7 +112,9 @@ def verify(sdk, wheelhouse):
     wheels = sorted(wheelhouse.glob("toxal_thermal_desktop-*.whl"))
     if len(wheels) != 1 or not expected.is_file() or not source.is_file():
         raise ValueError("Need exactly one Toxal wheel, the staged runner and the installed wall sample")
-    with tempfile.TemporaryDirectory(prefix="Toxal first run ") as temp:
+    # Exercise spaces and Unicode in the native arguments, wheel installation,
+    # desktop paths, and replay path on both Windows and Linux.
+    with tempfile.TemporaryDirectory(prefix="Toxal تجربة 東京 ") as temp:
         root = Path(temp).resolve()
         clean_home = root / "profile"
         clean_home.mkdir()
@@ -139,7 +141,7 @@ def verify(sdk, wheelhouse):
         shutil.copy2(expected, runner)
         script = work / "verify installed.py"
         shutil.copy2(__file__, script)
-        project = work / "reference wall.toxal"
+        project = work / "reference wall – جدار.toxal"
         shutil.copy2(source, project)
         # GUI-script wrappers on Windows do not expose a console; actual Qt startup
         # and automatic runner discovery are tested by the isolated GUI process.
