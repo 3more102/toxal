@@ -357,6 +357,69 @@ $EndElements
         print(f"One-free-node time verification {scheme}: errors_K={errors}, orders={orders}")
 
 
+def verify_transient_tensor_cross_terms(exe, directory):
+    # Equal-volume sheared unit tetrahedron. The free apex shape function
+    # is x+y+z, so all three off-diagonal entries affect the discrete ODE.
+    mesh = directory / "one-free-node-oblique.msh"
+    mesh.write_text("""$MeshFormat
+2.2 0 8
+$EndMeshFormat
+$Nodes
+4
+1 0 0 0
+2 1 0 -1
+3 0 1 -1
+4 0 0 1
+$EndNodes
+$Elements
+2
+1 2 2 101 101 1 3 2
+2 4 2 11 11 1 2 3 4
+$EndElements
+""", encoding="ascii")
+    # V=1/6, M44=20V/10=1/3 J/K, and source load at the apex is
+    # 120V/4=5 W. The stiffness is 10/6 W/K with cross terms and
+    # 9/6 W/K without. The global source adds 2 J each 0.1 s step.
+    dt, steps = .1, 8
+    for scheme, theta in (("be", 1.), ("cn", .5)):
+        finals = []
+        for label, off_diagonal, rate in (
+            ("full", (.25, -.5, .75), 5.),
+            ("diagonal", (0., 0., 0.), 4.5),
+        ):
+            vtk = directory / f"oblique-{scheme}-{label}.vtk"
+            ledger = vtk.with_suffix(".csv")
+            report = invoke(
+                exe, mesh, "--material-tensor", 11, 2, 3, 4, *off_diagonal,
+                "--capacity", 11, 20, "--heat-source", 11, 120,
+                "--initial", 320, "--temperature", 101, 300,
+                "--dt", dt, "--steps", steps, "--scheme", scheme,
+                "--vtk", vtk, "--energy-csv", ledger,
+            )
+            assert report_number(report, "max_abs_energy_balance_residual") < 1e-8
+            factor = (1 - (1-theta)*rate*dt)/(1 + theta*rate*dt)
+            equilibrium = 15/rate
+            with ledger.open(encoding="utf-8", newline="") as stream:
+                rows = list(csv.DictReader(stream))
+            assert len(rows) == steps
+            previous = 1000 + (5/6)*20
+            for i, row in enumerate(rows, 1):
+                rise = equilibrium + (20-equilibrium)*factor**i
+                content = 1000 + (5/6)*rise
+                assert abs(float(row["heat_content_J"]) - content) < 1e-9
+                assert abs(float(row["source_energy_J"]) - 2.) < 1e-9
+                assert abs(float(row["dirichlet_energy_J"]) - (content-previous-2.)) < 1e-9
+                assert all(abs(float(row[f"{term}_energy_J"])) < 1e-10
+                           for term in ("neumann", "robin"))
+                previous = content
+            values = temperatures(vtk)
+            assert len(values) == 4 and values[:3] == [300.] * 3
+            assert abs(values[3] - (300 + rise)) < 1e-10
+            finals.append(values[3])
+        assert finals[1] - finals[0] > .45, (scheme, finals)
+        print(f"Transient cross terms {scheme}: apex_K={finals}")
+
+
 def main():
     exe, mesh = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
     with tempfile.TemporaryDirectory(prefix="toxal-gmsh-transient-") as temp:
@@ -374,6 +437,7 @@ def main():
         assert paired_series.is_file() and paired_csv.is_file()
         verify_series(exe, mesh, args, pvd)
         verify_time_orders(exe, directory)
+        verify_transient_tensor_cross_terms(exe, directory)
         verify_layer_specific_heating(exe, mesh, directory)
         verify_boundary_limited_equilibrium(exe, mesh, directory)
         verify_physical_names(exe, mesh, directory)
