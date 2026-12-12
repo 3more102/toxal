@@ -32,6 +32,33 @@ class MeshNumericGrammar(unittest.TestCase):
 
 
 class TensorStudy(harness.DesktopWorkflow):
+    def test_structured_exports_refuse_changed_snapshot_or_field(self):
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        source, field = self.win.study_project, self.win.vtk
+        original_input, original_field = source.read_bytes(), field.read_bytes()
+        vtk, bundle = self.directory / "previous.vtk", self.directory / "previous.zip"
+        vtk.write_bytes(b"previous result")
+        bundle.write_bytes(b"previous study")
+
+        field.write_bytes(original_field[:-1] + b"x")
+        self.assertFalse(self.win.export_to(vtk))
+        self.assertFalse(self.win.export_bundle_to(bundle))
+        self.assertEqual(vtk.read_bytes(), b"previous result")
+        self.assertEqual(bundle.read_bytes(), b"previous study")
+
+        field.write_bytes(original_field)
+        source.write_bytes(original_input[:-1] + b"x")
+        self.assertFalse(self.win.export_bundle_to(bundle))
+        self.assertEqual(bundle.read_bytes(), b"previous study")
+
+        source.write_bytes(original_input)
+        self.assertTrue(self.win.export_to(vtk))
+        self.assertTrue(self.win.export_bundle_to(bundle))
+        self.assertEqual(vtk.read_bytes(), original_field)
+        with ZipFile(bundle) as archive:
+            self.assertEqual(archive.read("project.toxal"), original_input)
+            self.assertEqual(archive.read("solution.vtk"), original_field)
+
     def test_atomic_export_checks_the_bytes_actually_copied(self):
         dialog = self.imported_dialog()
         self.assertTrue(self.wait_for_import(dialog, dialog.start), dialog.status.text())
@@ -285,6 +312,7 @@ if __name__ == "__main__":
     harness.RUNNER = str((Path(sys.argv.pop(1)) / name).resolve(strict=True))
     unittest.main(verbosity=2, defaultTest=[
         "MeshNumericGrammar",
+        "TensorStudy.test_structured_exports_refuse_changed_snapshot_or_field",
         "TensorStudy.test_atomic_export_checks_the_bytes_actually_copied",
         "TensorStudy.test_tensor_conductivity_in_gui_and_version_three_replay",
         "TensorStudy.test_oblique_tensor_wall_power_and_replay",

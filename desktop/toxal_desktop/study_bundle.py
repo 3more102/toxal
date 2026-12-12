@@ -5,7 +5,7 @@ import json
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 
-def write_study_bundle(destination, project, field, summary):
+def write_study_bundle(destination, project, field, summary, *, expected):
     manifest = {
         "format": "toxal.study-bundle",
         "version": 1,
@@ -20,10 +20,15 @@ def write_study_bundle(destination, project, field, summary):
             info.compress_type = ZIP_DEFLATED
             with path.open("rb") as source, archive.open(info, "w") as output:
                 while chunk := source.read(65536):
+                    size += len(chunk)
+                    if size > expected[name]["bytes"]:
+                        raise ValueError(f"{name} differs from the accepted study.")
                     output.write(chunk)
                     digest.update(chunk)
-                    size += len(chunk)
-            manifest["entries"][name] = {"bytes": size, "sha256": digest.hexdigest()}
+            actual = {"bytes": size, "sha256": digest.hexdigest()}
+            if actual != expected[name]:
+                raise ValueError(f"{name} differs from the accepted study.")
+            manifest["entries"][name] = actual
         archive.writestr(ZipInfo("solver-result.txt"), summary)
         manifest["entries"]["solver-result.txt"] = {
             "bytes": len(summary), "sha256": hashlib.sha256(summary).hexdigest(),

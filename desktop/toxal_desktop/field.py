@@ -1,6 +1,7 @@
 """Read the nodal field produced by toxal-run and display selectable grid planes."""
 from array import array
 from dataclasses import dataclass
+import hashlib
 import math
 
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
@@ -12,6 +13,7 @@ from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QSlider, QVBoxLayo
 class NodalField:
     axes: list
     values: array
+    source_digest: dict | None = None
 
     def value(self, index):
         x, y, z = index
@@ -23,12 +25,23 @@ class NodalField:
         cells = 6 * math.prod(divisions)
         if min(divisions) < 1 or cells > 196608:
             raise ValueError("Unsupported result dimensions.")
-        with path.open(encoding="ascii") as src:
+        digest = hashlib.sha256()
+        size = 0
+
+        def count_record(data):
+            nonlocal size
+            size += len(data)
+            if size > 128 * 1024**2:
+                raise ValueError("Solver field exceeds the supported size.")
+            digest.update(data)
+
+        with path.open("rb") as src:
             def line():
                 data = src.readline(512)
                 if not data or len(data) == 512:
                     raise ValueError("Truncated or invalid solver field record.")
-                return data.strip()
+                count_record(data)
+                return data.decode("ascii").strip()
 
             def expect(value):
                 if line() != value:
@@ -110,7 +123,11 @@ class NodalField:
             values = array("d", (float(line()) for _ in range(count)))
             if not all(math.isfinite(t) and t >= 0 for t in values):
                 raise ValueError("Invalid absolute temperature in result.")
-        return cls(axes, values)
+            # The existing reader accepts trailing native metadata. Bind its
+            # bytes to any export, even though the viewer only reads nodal data.
+            while chunk := src.read(65536):
+                count_record(chunk)
+        return cls(axes, values, {"bytes": size, "sha256": digest.hexdigest()})
 
 
 STOPS = ((24, 47, 86), (30, 105, 141), (43, 158, 151), (159, 203, 106), (253, 224, 86))

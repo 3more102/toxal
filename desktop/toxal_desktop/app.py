@@ -49,6 +49,7 @@ class Window(QMainWindow):
         self.study_workspace = None
         self.study_project = None
         self.study_output = None
+        self.study_input_digest = self.study_field_digest = None
         self.vtk = None
         self.path = None
         self.dirty = False
@@ -140,6 +141,7 @@ class Window(QMainWindow):
         self.view.set_field(None)
         self.summary.clear()
         self.study_project = self.vtk = self.study_output = None
+        self.study_input_digest = self.study_field_digest = None
         if self.study_workspace is not None:
             self.study_workspace.cleanup()
             self.study_workspace = None
@@ -261,6 +263,8 @@ class Window(QMainWindow):
             self.study_project = job_path / "project.toxal"
             self.vtk = job_path / "solution.vtk"
             self.study_project.write_text(text, encoding="ascii")
+            serialized = self.study_project.read_bytes()
+            self.study_input_digest = {"bytes": len(serialized), "sha256": hashlib.sha256(serialized).hexdigest()}
         except (OSError, ValueError) as error:
             self._clear_result()
             self._error(error)
@@ -370,6 +374,7 @@ class Window(QMainWindow):
                            f"Heat balance defect {float(data['balance_defect_W']):.4g} W")
                 self.view.set_field(field)
                 self.study_output = accepted_output
+                self.study_field_digest = field.source_digest
                 self.summary.setText(summary)
                 self.console.setPlainText("\n".join(output))
                 self.statusBar().showMessage("Study complete")
@@ -432,7 +437,7 @@ class Window(QMainWindow):
             return False
         try:
             self._check_export_destination(path)
-            self._atomic_export(self.vtk, path)
+            self._atomic_export(self.vtk, path, expected=self.study_field_digest)
         except (ValueError, OSError) as error:
             self._error(error)
             return False
@@ -453,7 +458,11 @@ class Window(QMainWindow):
             self._check_export_destination(path)
             with tempfile.TemporaryDirectory(prefix="archive-", dir=self.workspace.name) as staging:
                 archive = Path(staging) / "study.zip"
-                write_study_bundle(archive, self.study_project, self.vtk, self.study_output)
+                write_study_bundle(
+                    archive, self.study_project, self.vtk, self.study_output,
+                    expected={"project.toxal": self.study_input_digest,
+                              "solution.vtk": self.study_field_digest},
+                )
                 self._atomic_export(archive, path)
         except (ValueError, OSError) as error:
             self._error(error)
