@@ -636,6 +636,10 @@ if(TOXAL_BUILD_TESTS)
                     "${CMAKE_CURRENT_SOURCE_DIR}/verification/experiments/test_thermal_m1_preflight.py")
             set_tests_properties(toxal_thermal_m1_preflight_only PROPERTIES LABELS thermal_m1 TIMEOUT 30)
         endif()
+        add_test(NAME toxal_thermal_m1_evidence_rollup
+            COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/verification/experiments/test_summarize_thermal_m1_runs.py")
+        set_tests_properties(toxal_thermal_m1_evidence_rollup PROPERTIES LABELS thermal_m1 TIMEOUT 30)
         add_test(NAME toxal_thermal_m2_analytical_oracle
             COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/verification/experiments/check_thermal_m2_reference.py")

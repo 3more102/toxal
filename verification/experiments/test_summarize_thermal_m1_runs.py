@@ -13,13 +13,13 @@ from thermal_m1_trace_evidence import HEADER as FRAME_HEADER
 
 class SummaryTest(unittest.TestCase):
     def fixture(self, root, *, mode="half-hour", seconds=1801, committed=12,
-                returned=True, marker=True):
+                returned=True, marker=True, profile="frontier"):
         root.mkdir()
         planned = 12
-        frame = 129 * 129 * 209 * 8
+        frame = (129 * 129 * 209 if profile == "frontier" else 65 * 65 * 33) * 8
         t0 = "2026-12-08T06:00:00Z"
         gate, key = GATES[mode]
-        lines = [f"mode={mode}", "profile=frontier", "steps=12", "cap_mib=6500",
+        lines = [f"mode={mode}", f"profile={profile}", "steps=12", "cap_mib=6500",
                  f"started={t0}", "trace_mode=bounded", f"minimum_solver_seconds={gate}"]
         if marker:
             lines.extend([f"phase=complete,{t0}", key])
@@ -57,6 +57,23 @@ class SummaryTest(unittest.TestCase):
                 self.fixture(p, **options)
                 with self.assertRaises(ValueError):
                     summarize(p, set())
+
+    def test_endurance_marker_requires_the_frontier_mesh(self):
+        with TemporaryDirectory() as d:
+            for mode, (threshold, _) in GATES.items():
+                p = Path(d) / mode
+                self.fixture(p, mode=mode, seconds=threshold, profile="wide")
+                with self.subTest(mode=mode), self.assertRaisesRegex(ValueError, "frontier"):
+                    summarize(p, set())
+
+    def test_conflicting_status_keys_do_not_override_run_identity(self):
+        with TemporaryDirectory() as d:
+            p = Path(d) / "ambiguous"
+            self.fixture(p)
+            status = p / "status.txt"
+            status.write_text("profile=wide\n" + status.read_text())
+            with self.assertRaisesRegex(ValueError, "Duplicate status key: profile"):
+                summarize(p, set())
 
     def test_prefix_only_can_be_active_or_interrupted(self):
         with TemporaryDirectory() as d:

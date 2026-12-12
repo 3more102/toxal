@@ -51,7 +51,14 @@ def read_frame_count(folder, profile, trace_mode):
 
 def summarize(folder, active):
     status = [line.strip() for line in complete_lines(folder / "status.txt")]
-    keys = dict(line.split("=", 1) for line in status if "=" in line and not line.startswith("phase="))
+    keys = {}
+    for line in status:
+        if "=" not in line or line.startswith("phase="):
+            continue
+        key, value = line.split("=", 1)
+        if key in keys:
+            raise ValueError(f"Duplicate status key: {key}")
+        keys[key] = value
     planned = int(keys["steps"])
     started = datetime.fromisoformat(keys["started"].replace("Z", "+00:00"))
     if started.utcoffset() is None:
@@ -107,6 +114,8 @@ def summarize(folder, active):
     if matching:
         if mode not in GATES:
             raise ValueError("Non-endurance mode contains endurance marker")
+        if profile != "frontier":
+            raise ValueError("Endurance completion requires the frontier mesh profile")
         minimum, marker = GATES[mode]
         if (matching != {marker} or status.count(marker) != 1 or not any(x.startswith("phase=complete,") for x in status)
                 or "failed_phase" in keys or keys.get("minimum_solver_seconds", str(minimum)) != str(minimum)

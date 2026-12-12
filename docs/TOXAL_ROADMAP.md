@@ -36,6 +36,19 @@ reference problems, convergence/error evidence and documented limitations.
 Keep reviewed builds on GitHub; only a separately approved release may change
 the default branch or publish installers.
 
+## Measured thermal frontier checkpoint
+
+The [Linux endurance run](https://github.com/3more102/toxal/actions/runs/48898950027)
+at `05d412b543bc636c3ee7f5fc8aaadb58ea06ac2b` passed on the hosted
+Ubuntu 24.04 runner: **20,447,232 tetrahedra**, **48 accepted steps** and
+**4,250.48 seconds** in one uninterrupted solver invocation. The checker
+verified 49 fields (including initialization) and 48 energy ledger rows.
+Peak resident memory was 5,314,980 KiB; peak virtual memory was 5,437,124 KiB
+under the 6,500 MiB virtual-memory cap. The resumed field and ledger suffix
+matched byte for byte; a corrupted checkpoint and a forced iteration-limit
+step were rejected. This is one manufactured Linux fixture, not evidence
+of Windows endurance, general thermal qualification or vendor performance.
+
 ## Reproduce a desktop study
 
 After a successful study, choose **File → Export study bundle**. The archive
