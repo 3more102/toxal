@@ -113,6 +113,16 @@ material assignment. For the packaged reference source mesh
 101 at 400 K and surface 102 at 300 K. The temperature is 400 − 100 x K
 for x in metres, and the expected heat flux is (200, 0, 0) W/m².
 
+The native CLI verification also shears this wall by mapping `(x,y,z)` to
+`(x,y+x/2,z−x/4)`. A constant tensor built as `A diag(2,3,4) Aᵀ`, where
+`A` is the shear matrix, leaves `T = 400 − 100 x` K exact but drives a
+nonparallel heat flux of (200, 100, −50) W/m² along the sheared wall. The
+suite checks the full cell flux, signed cap heat rates (−200 and +200 W),
+lateral insulation and residuals on two 12-tet meshes. A negative control
+drops the x-to-y/z coupling: global balance still passes, but the cell flux
+does not. The reported group heat rates here are raw P1 flux integrals,
+not weak-form Dirichlet reactions or measurements.
+
 The dialog solves a private copy of the mesh and shows its SHA-256, solver
 summary, and individual nodes' coordinates and temperatures. Export the actual
 field and cell flux to VTK to visualize the unstructured mesh in ParaView.

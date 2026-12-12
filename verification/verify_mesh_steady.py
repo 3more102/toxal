@@ -138,6 +138,80 @@ def verify_rotated_wall(runner, original, root, anisotropic=False):
           f"group heat rate {max(power_errors):.3g} W errors.")
 
 
+def verify_sheared_tensor_wall(runner, original, root):
+    """Check an off-axis heat vector tangent to every natural boundary."""
+    # Map (x,y,z) -> (x,y+x/2,z-x/4). With K=A diag(2,3,4) Aᵀ,
+    # T=400-100x gives q=(200,100,-50), parallel to the sheared axis.
+    # Unlike a rotated eigenvector wall, q is not parallel to -grad(T).
+    for label, midplane_x in (
+        ("regular", (.5, .5, .5, .5)),
+        ("irregular", (.29, .38, .57, .71)),
+    ):
+        records = original.splitlines()
+        for i in range(records.index("$Nodes")+2, records.index("$EndNodes")):
+            node, *coords = records[i].split()
+            x, y, z = map(float, coords)
+            if x == .5:
+                x = midplane_x[int(2*y+z)]
+            records[i] = f"{node} {x:.17g} {y+x/2:.17g} {z-x/4:.17g}"
+        mesh = root / f"sheared {label} wall.msh"
+        vtk = root / f"sheared {label} wall.vtk"
+        mesh.write_text("\n".join(records)+"\n", encoding="ascii")
+
+        def run_tensor(xy, xz):
+            result = subprocess.run([
+                str(runner), "solve-mesh", str(mesh), "--conductivity-tensor",
+                "2", "3.5", "4.125", xy, xz, "-.25",
+                "--temperature", "101", "400", "--temperature", "102", "300",
+                "--vtk", str(vtk), "--report-surface-flux",
+            ], capture_output=True, text=True, check=False, timeout=30)
+            require(result.returncode == 0 and not result.stderr, result)
+            return result
+
+        def errors():
+            values = vtk.read_text(encoding="ascii").split()
+            points, data = values.index("POINTS"), values.index("POINT_DATA")
+            require(int(values[points+1]) == int(values[data+1]) == 12, values)
+            x = tuple(map(float, values[points+3:points+3+3*12:3]))
+            temperatures = tuple(map(float, values[data+8:data+20]))
+            flux_start = values.index("VECTORS")
+            require(values[flux_start:flux_start+3] == ["VECTORS", "heat_flux", "double"],
+                    values[flux_start:flux_start+3])
+            flux = tuple(map(float, values[flux_start+3:]))
+            require(len(flux) == 36, len(flux))
+            return (max(abs(t-(400-100*u)) for t, u in zip(temperatures, x)),
+                    max(abs(q-e) for q, e in zip(flux, (200, 100, -50)*12)))
+
+        run = run_tensor("1", "-.5")
+        t_error, q_error = errors()
+        require(t_error < 1e-9 and q_error < 1e-8, (label, t_error, q_error))
+        lines = run.stdout.splitlines()
+        require(lines[:1] == ["TOXAL_MESH_RESULT 1"], lines)
+        summary = dict(line.split() for line in lines[1:9])
+        for metric in ("balance_defect_W", "max_free_residual_W", "residual"):
+            require(abs(float(summary[metric])) < 1e-9, summary)
+        rows = [line.split() for line in lines[9:]]
+        area = 2*(math.hypot(1,.5)+math.hypot(1,.25))
+        require(len(rows) == 3, rows)
+        power_errors = []
+        for row, (tag, count, area_ref, power) in zip(rows, [
+                (0, 16, area, 0), (101, 2, 1, -200), (102, 2, 1, 200)]):
+            require(len(row) == 5 and row[:3] == ["raw_p1_surface_flux", str(tag), str(count)]
+                    and abs(float(row[3])-area_ref) < 1e-12 and abs(float(row[4])-power) < 1e-8,
+                    row)
+            power_errors.append(abs(float(row[4])-power))
+
+        # Solve another valid SPD system but remove its x-to-y/z coupling.
+        # Balance can still be excellent, so the vector field oracle must detect it.
+        control = dict(line.split() for line in run_tensor("0", "0").stdout.splitlines()[1:9])
+        require(abs(float(control["balance_defect_W"])) < 1e-9, control)
+        _, wrong_flux = errors()
+        require(wrong_flux > 1, (label, wrong_flux))
+        print(f"Sheared tensor wall ({label}): max temperature {t_error:.3g} K, "
+              f"flux component {q_error:.3g} W/m², group rate {max(power_errors):.3g} W; "
+              f"uncoupled control flux error {wrong_flux:.3g} W/m².")
+
+
 def verify(runner, fixture):
     with tempfile.TemporaryDirectory(prefix="toxal-mesh-reference-") as directory:
         root = Path(directory)
@@ -269,6 +343,7 @@ def verify(runner, fixture):
         require(same.read_text(encoding="ascii") == original, "Mesh input was changed.")
         verify_rotated_wall(runner, original, root)
         verify_rotated_wall(runner, original, root, anisotropic=True)
+        verify_sheared_tensor_wall(runner, original, root)
         for args, error in (
             (["0", "1", "1", "0", "0", "0"], "diagonals"),
             (["1", "1", "1", "2", "0", "0"], "cross terms"),
