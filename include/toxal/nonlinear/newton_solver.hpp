@@ -41,7 +41,7 @@ struct NewtonResult {
     std::size_t iterations{0};
     double initial_residual_norm{0.0};
     double residual_norm{0.0};
-    double last_step_norm{0.0};
+    double last_step_norm{0.0}; // Realized displacement of the last accepted iterate.
     std::string message;
     linalg::SolverResult last_linear_solve;
 };

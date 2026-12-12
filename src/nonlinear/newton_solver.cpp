@@ -18,6 +18,23 @@ namespace {
     });
 }
 
+// Compute tolerance * (1 + ||x||) before the final comparison. If ||x||
+// itself is out of range, its product with a tiny tolerance need not be.
+[[nodiscard]] double step_threshold(std::span<const double> solution, double tolerance) {
+    if (tolerance == 0.0) return 0.0;
+    const double norm = linalg::detail::euclidean_norm(solution);
+    if (std::isfinite(norm)) return tolerance * (1.0 + norm);
+
+    double scale = 0.0;
+    for (double value : solution) scale = std::max(scale, std::abs(value));
+    double sum = 0.0;
+    for (double value : solution) {
+        const double scaled = value / scale;
+        sum += scaled * scaled;
+    }
+    return (tolerance * scale) * (1.0 / scale + std::sqrt(sum));
+}
+
 void validate_residual_shape(
     const std::vector<double>& residual,
     const std::size_t expected_size
@@ -155,8 +172,17 @@ NewtonResult solve_newton(
         for (std::size_t backtrack = 0;
              backtrack <= options.max_backtracks;
              ++backtrack) {
+            bool changed = false;
             for (std::size_t index = 0; index < solution.size(); ++index) {
                 candidate[index] = solution[index] + step_length * update[index];
+                changed |= candidate[index] != solution[index];
+            }
+            if (!changed) {
+                // A smaller step in the same direction cannot move an iterate
+                // that already rounded back to the same representable values.
+                result.solution = std::move(solution);
+                result.message = "Newton stagnated: no representable change in the trial iterate.";
+                return result;
             }
 
             if (all_finite(candidate)) {
@@ -190,7 +216,18 @@ NewtonResult solve_newton(
             return result;
         }
 
-        result.last_step_norm = step_length * update_norm;
+        // Reuse the consumed RHS storage to measure what the candidate
+        // actually moved after rounding, rather than the nominal update.
+        for (std::size_t index = 0; index < solution.size(); ++index) {
+            right_hand_side[index] = candidate[index] - solution[index];
+        }
+        const double realized_step_norm = linalg::detail::euclidean_norm(right_hand_side);
+        if (!std::isfinite(realized_step_norm)) {
+            result.solution = std::move(solution);
+            result.message = "Newton realized step norm became non-finite.";
+            return result;
+        }
+        result.last_step_norm = realized_step_norm;
         solution = std::move(candidate);
         residual = std::move(candidate_residual);
         result.residual_norm = candidate_residual_norm;
@@ -203,8 +240,7 @@ NewtonResult solve_newton(
             return result;
         }
 
-        const double solution_scale = 1.0 + linalg::detail::euclidean_norm(solution);
-        if (result.last_step_norm <= options.step_tolerance * solution_scale) {
+        if (result.last_step_norm <= step_threshold(solution, options.step_tolerance)) {
             result.message =
                 "Newton stagnated: step tolerance reached before residual convergence.";
             return result;
