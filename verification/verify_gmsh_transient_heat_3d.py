@@ -297,6 +297,66 @@ def verify_boundary_limited_equilibrium(exe, mesh, directory):
               f"boundary exchange {float(last[energy_key]):.9g} J.")
 
 
+def verify_time_orders(exe, directory):
+    # Unit tetrahedron. Only the apex is free: K44 = k/6 and the
+    # consistent mass M44 = capacity/60, so lambda = K44/M44 = 1/s.
+    mesh = directory / "one-free-node.msh"
+    mesh.write_text("""$MeshFormat
+2.2 0 8
+$EndMeshFormat
+$Nodes
+4
+1 0 0 0
+2 1 0 0
+3 0 1 0
+4 0 0 1
+$EndNodes
+$Elements
+2
+1 2 2 101 101 1 3 2
+2 4 2 11 11 1 2 3 4
+$EndElements
+""", encoding="ascii")
+    exact = 300 + 20 * math.exp(-1)
+    for scheme, minimum_order in (("be", .9), ("cn", 1.9)):
+        errors = []
+        for steps in (5, 10, 20):
+            dt = 1 / steps
+            vtk = directory / f"scalar-{scheme}-{steps}.vtk"
+            ledger = vtk.with_suffix(".csv")
+            report = invoke(
+                exe, mesh, "--material", 11, .6, "--capacity", 11, 6,
+                "--initial", 320, "--temperature", 101, 300,
+                "--dt", dt, "--steps", steps, "--scheme", scheme, "--vtk", vtk, "--energy-csv", ledger,
+            )
+            assert abs(report_number(report, "final_time") - 1.) < 1e-12
+            assert report_number(report, "max_abs_energy_balance_residual") < 1e-8
+            values = temperatures(vtk)
+            assert values[:3] == [300.] * 3 and len(values) == 4
+            factor = (1 + dt)**-1 if scheme == "be" else (1 - dt/2)/(1 + dt/2)
+            assert abs(values[3] - (300 + 20 * factor**steps)) < 1e-10
+            # Integral of the apex shape function is V/4: its heat
+            # content uses the mass row sum (1/4 J/K), not its diagonal.
+            with ledger.open(encoding="utf-8", newline="") as stream:
+                rows = list(csv.DictReader(stream))
+            assert len(rows) == steps
+            previous = 305.
+            for i, row in enumerate(rows, 1):
+                content = 300 + 5 * factor**i
+                assert abs(float(row["heat_content_J"]) - content) < 1e-9
+                assert abs(float(row["dirichlet_energy_J"]) - (content - previous)) < 1e-9
+                assert float(row["dirichlet_energy_J"]) < 0
+                assert all(abs(float(row[f"{term}_energy_J"])) < 1e-10
+                           for term in ("source", "neumann", "robin"))
+                previous = content
+            error = abs(values[3] - exact)
+            assert 0 < error < 1
+            errors.append(error)
+        orders = [math.log2(a/b) for a, b in zip(errors, errors[1:])]
+        assert all(order > minimum_order for order in orders), (scheme, orders, errors)
+        print(f"One-free-node time verification {scheme}: errors_K={errors}, orders={orders}")
+
+
 def main():
     exe, mesh = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
     with tempfile.TemporaryDirectory(prefix="toxal-gmsh-transient-") as temp:
@@ -313,6 +373,7 @@ def main():
                "--energy-csv", paired_csv)
         assert paired_series.is_file() and paired_csv.is_file()
         verify_series(exe, mesh, args, pvd)
+        verify_time_orders(exe, directory)
         verify_layer_specific_heating(exe, mesh, directory)
         verify_boundary_limited_equilibrium(exe, mesh, directory)
         verify_physical_names(exe, mesh, directory)
