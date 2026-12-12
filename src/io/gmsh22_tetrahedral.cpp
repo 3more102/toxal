@@ -185,7 +185,7 @@ GmshTetrahedralMesh3D detail::read_gmsh22_after_format_line(
     std::string section = line_or_throw(input);
     if (section == "$PhysicalNames") {
         const std::size_t n = single_count(input);
-        std::set<std::pair<int, std::string>> dimension_names;
+        std::map<std::pair<int, std::string>, int> dimension_names;
         for (std::size_t i = 0; i < n; ++i) {
             std::istringstream entry(line_or_throw(input));
             entry.imbue(std::locale::classic());
@@ -209,8 +209,12 @@ GmshTetrahedralMesh3D detail::read_gmsh22_after_format_line(
             if (!result.physical_names.emplace(std::make_pair(dimension, tag), name).second) {
                 throw std::invalid_argument("Duplicate Gmsh physical group dimension and tag.");
             }
-            if (!dimension_names.emplace(dimension, name).second) {
-                throw std::invalid_argument("Ambiguous Gmsh physical group name within one dimension.");
+            if (const auto [first, inserted] = dimension_names.try_emplace({dimension, name}, tag);
+                !inserted) {
+                throw std::invalid_argument(
+                    "Ambiguous Gmsh physical group name within one dimension: dimension " +
+                    std::to_string(dimension) + ", tags " + std::to_string(first->second) +
+                    " and " + std::to_string(tag) + ". Give these groups distinct names.");
             }
         }
         expect_line(input, "$EndPhysicalNames");

@@ -202,6 +202,57 @@ def verify_layer_specific_heating(exe, mesh, directory):
               f"heat content error {energy_error:.9g} J, swapped-source error {swapped_error:.9g} K.")
 
 
+def run_named_study(executable, mesh, args, vtk):
+    return subprocess.run(
+        [str(executable), str(mesh), *args, "--vtk", str(vtk)],
+        capture_output=True, check=False, timeout=30,
+    )
+
+
+def verify_named_study(executable, root, mesh, extra):
+    numeric = ["--material", "11", "1", "--material", "22", "3",
+               "--temperature", "101", "400", "--temperature", "102", "300", *extra]
+    named = ["--material", "Shared", "1", "--material", "Right material", "3",
+             "--temperature", "Shared", "400", "--temperature", "Cold side", "300", *extra]
+    normal, named_out, rejected = (root / (executable.stem + suffix)
+                                   for suffix in ("-numeric.vtk", "-named.vtk", "-rejected.vtk"))
+    base, named_result = (run_named_study(executable, mesh, args, out)
+                          for args, out in ((numeric, normal), (named, named_out)))
+    assert base.returncode == named_result.returncode == 0, (base, named_result)
+    base_summary = [line for line in base.stdout.splitlines() if not line.startswith(b"VTK result ")]
+    named_summary = [line for line in named_result.stdout.splitlines() if not line.startswith(b"VTK result ")]
+    assert base_summary and base_summary == named_summary
+    assert normal.read_bytes() == named_out.read_bytes()
+
+    original = mesh.read_text(encoding="ascii")
+    for name, old, replacement, opts, diagnostic in (
+        ("volume", '3 22 "Right material"', '3 22 "Shared"',
+         ["--material", "Shared", *numeric[2:]], b"dimension 3, tags 11 and 22"),
+        ("surface", '2 102 "Cold side"', '2 102 "Shared"',
+         [*numeric[:7], "Shared", *numeric[8:]], b"dimension 2, tags 101 and 102"),
+    ):
+        bad = root / (name + ".msh")
+        assert original.count(old) == 1
+        bad.write_text(original.replace(old, replacement), encoding="ascii")
+        refusal = run_named_study(executable, bad, opts, rejected)
+        assert refusal.returncode != 0 and not refusal.stdout, (name, refusal)
+        assert b"Ambiguous Gmsh physical group name" in refusal.stderr, refusal
+        assert diagnostic in refusal.stderr, refusal
+        assert not rejected.exists()
+
+
+def verify_physical_names(executable, source, root):
+    mesh = root / "named wall.msh"
+    names = ('$PhysicalNames\n4\n3 11 "Shared"\n3 22 "Right material"\n'
+             '2 101 "Shared"\n2 102 "Cold side"\n$EndPhysicalNames\n')
+    mesh.write_text(source.read_text(encoding="ascii").replace(
+        "$Nodes\n", names + "$Nodes\n", 1), encoding="ascii")
+    verify_named_study(executable, root, mesh, [
+        "--capacity", "11", "2", "--capacity", "22", "5",
+        "--initial", "350", "--dt", ".1", "--steps", "2",
+    ])
+
+
 def main():
     exe, mesh = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
     with tempfile.TemporaryDirectory(prefix="toxal-gmsh-transient-") as temp:
@@ -219,6 +270,7 @@ def main():
         assert paired_series.is_file() and paired_csv.is_file()
         verify_series(exe, mesh, args, pvd)
         verify_layer_specific_heating(exe, mesh, directory)
+        verify_physical_names(exe, mesh, directory)
 
         final_vtk = directory / "uniform_final.vtk"
         final_report = invoke(exe, mesh, *args, "--vtk", final_vtk)
