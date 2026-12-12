@@ -25,7 +25,13 @@ The desktop launcher can also be opened from the environment's executable direct
 3. Choose **Save** to keep a native project. **Open** restores all supported settings by asking the solver to read the file. Saving uses the C++ canonical writer.
 4. Choose **Solve** (F5). The desktop submits an immutable working copy and displays progress while the process runs. **Cancel solve** (Esc) stops the job. Errors appear in the diagnostics panel. Editing the model clears the previous field.
 5. Choose XY, XZ or YZ and use the slider to select a nodal plane. Click a colored sample to read its actual coordinates in metres and nodal temperature in kelvin. The scale covers the entire computed field. The display uses nearest nodal samples. Cell heat flux and generation are available through **File → Export result VTK**.
-6. For the shipped wall, the cold face is 325 K and the convective heat rate is 75 W. The status panel also reports the mesh size, CG iteration count and signed heat balance. [Model equations and supported scope](THERMAL_PROJECT.md).
+6. Choose **File → Export visible slice CSV…** to save the displayed box plane as
+   `x_m,y_m,z_m,temperature_K`. Each row is a solved node (not a screenshot pixel
+   or an interpolated value). Changing plane or slider changes what is exported;
+   editing the model or starting another solve disables export until there is a
+   new accepted result. This export does not apply to the separate imported-mesh
+   dialog; use VTK there.
+7. For the shipped wall, the cold face is 325 K and the convective heat rate is 75 W. The status panel also reports the mesh size, CG iteration count and signed heat balance. [Model equations and supported scope](THERMAL_PROJECT.md).
 
 **File formats and scope.** The client reads schema-1 and schema-2 canonical responses from `toxal-run show PROJECT` and accepts solver response protocol `TOXAL_RESULT 1`. It reads temperatures from the solver's private VTK file and checks its coordinates against the structured grid. Save, open and solve use argument arrays with no shell. The project file contains no executable commands or external output paths. The viewer supports structured box slices, with the full VTK available for external visualization.
 

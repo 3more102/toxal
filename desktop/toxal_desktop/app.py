@@ -1,5 +1,6 @@
 """Toxal desktop front end for the versioned thermal solver process."""
 import argparse
+import csv
 import os
 import hashlib
 import math
@@ -139,6 +140,7 @@ class Window(QMainWindow):
         self.save_action = action(files, "Save", self.save, QKeySequence.StandardKey.Save, True)
         self.save_as_action = action(files, "Save as…", self.save_as, QKeySequence.StandardKey.SaveAs)
         self.export_action = action(files, "Export result VTK…", self.export_dialog)
+        self.slice_export_action = action(files, "Export visible slice CSV…", self.export_slice_dialog)
         self.step_action = action(files, "Convert STEP with Gmsh…", self.convert_step_dialog)
         self.mesh_action = action(files, "Inspect Gmsh mesh…", self.inspect_mesh_dialog, on_toolbar=True)
         self.bundle_action = action(files, "Export study bundle…", self.export_bundle_dialog)
@@ -161,6 +163,7 @@ class Window(QMainWindow):
         self.cancel_action.setText("Cancel inspection" if self.mesh_path else "Cancel solve")
         has_result = idle and self.view.canvas.field is not None and self.study_output is not None
         self.export_action.setEnabled(has_result)
+        self.slice_export_action.setEnabled(has_result)
         self.bundle_action.setEnabled(has_result)
         self.activity.setVisible(not idle)
         name = self.path.name if self.path else "Untitled"
@@ -434,6 +437,34 @@ class Window(QMainWindow):
         path, _ = QFileDialog.getSaveFileName(self, "Export result", "temperature.vtk", "VTK result (*.vtk)")
         if path:
             self.export_to(Path(path if path.endswith(".vtk") else path + ".vtk"))
+
+    def export_slice_dialog(self):
+        if not self.slice_export_action.isEnabled():
+            return
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Export visible thermal slice", "temperature-slice.csv", "CSV table (*.csv)"
+        )
+        if path:
+            self.export_slice_to(Path(path if path.lower().endswith(".csv") else path + ".csv"))
+
+    def export_slice_to(self, path):
+        if not self.slice_export_action.isEnabled():
+            return False
+        canvas = self.view.canvas
+        try:
+            self._check_export_destination(path)
+            with tempfile.TemporaryDirectory(prefix="slice-", dir=self.workspace.name) as staging:
+                pending = Path(staging) / "slice.csv"
+                with pending.open("w", encoding="ascii", newline="") as stream:
+                    writer = csv.writer(stream, lineterminator="\n")
+                    writer.writerow(("x_m", "y_m", "z_m", "temperature_K"))
+                    writer.writerows(canvas.field.slice_samples(canvas.normal, canvas.level))
+                self._atomic_export(pending, path)
+        except (ValueError, OSError) as error:
+            self._error(error)
+            return False
+        self.statusBar().showMessage("Exported visible temperature slice")
+        return True
 
     def _check_export_destination(self, path):
         if path.is_symlink() or (path.exists() and not path.is_file()):

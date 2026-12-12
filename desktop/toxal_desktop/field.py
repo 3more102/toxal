@@ -19,6 +19,17 @@ class NodalField:
         x, y, z = index
         return self.values[x + len(self.axes[0]) * (y + len(self.axes[1]) * z)]
 
+    def slice_samples(self, normal, level):
+        """Yield the displayed plane's nodes, in columns first, then rows."""
+        if normal not in range(3) or not 0 <= level < len(self.axes[normal]):
+            raise ValueError("Unsupported temperature slice.")
+        u, v = [axis for axis in range(3) if axis != normal]
+        index = [0, 0, 0]
+        index[normal] = level
+        for index[v] in range(len(self.axes[v])):
+            for index[u] in range(len(self.axes[u])):
+                yield (*(axis[n] for axis, n in zip(self.axes, index)), self.value(index))
+
     def verify_box_axes(self, divisions, lengths):
         for name, axis, cells, length in zip("xyz", self.axes, divisions, lengths):
             if not math.isfinite(length) or length <= 0 or axis[0] != 0 or axis[-1] != length:

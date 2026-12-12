@@ -1,6 +1,7 @@
 """Exercise the installed Qt desktop through real widgets and the installed solver."""
+import csv
 import hashlib
-from itertools import combinations
+from itertools import combinations, product
 import json
 import math
 import os
@@ -637,6 +638,63 @@ class DesktopWorkflow(unittest.TestCase):
         self.assertFalse(self.win.export_action.isEnabled())
         self.assertIsNone(self.win.view.canvas.field)
         self.assertTrue(self.win.dirty)
+
+    def test_export_visible_slice_csv_tracks_plane_level_and_accepted_field(self):
+        project = self.directory / "wall.toxal"
+        dest = self.directory / "درجة الحرارة.csv"
+        self.assertTrue(self.win.save_to(project))
+        project_bytes = project.read_bytes()
+        self.assertFalse(self.win.slice_export_action.isEnabled())
+        self.assertFalse(self.win.export_slice_to(dest))
+        self.assertFalse(dest.exists())
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        view = self.win.view
+        self.assertTrue(self.win.slice_export_action.isEnabled())
+        self.assertFalse(self.win.export_slice_to(project))
+        self.assertEqual(project.read_bytes(), project_bytes)
+        if os.name != "nt":
+            link = self.directory / "slice-link.csv"
+            link.symlink_to(project)
+            self.assertFalse(self.win.export_slice_to(link))
+            self.assertEqual(project.read_bytes(), project_bytes)
+        self.assertFalse(self.win.export_slice_to(self.directory))
+
+        # The grid sizes differ by axis, so swapping orientation or indexing
+        # cannot silently pass. Replacing the same CSV also exercises atomic output.
+        for normal, index, count, fixed in (
+                (0, 8, 12, 0.5), (1, 1, 27, 1/6), (2, 2, 36, 0.5)):
+            with self.subTest(normal=normal):
+                view.plane.setCurrentIndex(normal)
+                view.slider.setValue(index)
+                with patch.object(QFileDialog, "getSaveFileName", return_value=(str(dest.with_suffix("")), "")):
+                    self.win.slice_export_action.trigger()
+                with dest.open(newline="", encoding="ascii") as stream:
+                    rows = list(csv.reader(stream))
+                self.assertEqual(rows[0], ["x_m", "y_m", "z_m", "temperature_K"])
+                self.assertEqual(len(rows[1:]), count)
+                points = set()
+                for row in rows[1:]:
+                    x, y, z, t = map(float, row)
+                    point = (x, y, z)
+                    points.add(point)
+                    self.assertAlmostEqual(point[normal], fixed)
+                    self.assertAlmostEqual(t, 400 - 150*x, delta=2e-7)
+                self.assertEqual(len(points), count)
+                dimensions = [range(9), range(4), range(3)]
+                dimensions[normal] = (index,)
+                self.assertEqual({tuple(round(v, 12) for v in point) for point in points},
+                                 {(round(i/16, 12), round(j/6, 12), round(k/4, 12))
+                                  for i, j, k in product(*dimensions)})
+
+        before = dest.read_bytes()
+        self.win.editor.fields["nx"].setText("10")
+        self.assertFalse(self.win.slice_export_action.isEnabled())
+        self.assertFalse(self.win.export_slice_to(dest))
+        self.assertEqual(dest.read_bytes(), before)
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        self.assertTrue(self.win.slice_export_action.isEnabled())
+        self.assertTrue(self.win.export_slice_to(dest))
+        self.assertNotEqual(dest.read_bytes(), before)
 
     def test_study_zip_replays_the_exact_accepted_input_and_field(self):
         self.assertFalse(self.win.bundle_action.isEnabled())
