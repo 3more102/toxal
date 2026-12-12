@@ -116,8 +116,11 @@ toxal-run solve-mesh part.msh --conductivity-tensor 4 2 3 0 0 0 \
 
 The symmetric tensor must be finite and numerically positive definite.
 Rotate principal-axis material data into the mesh frame before entering it.
-Tensor input for imported mesh studies is a CLI feature; the desktop input
-and exported study formats still use scalar conductivity. Every connected component must have a prescribed
+The desktop imported-mesh dialog accepts the same six components under
+**Material conductivity → Symmetric tensor (mesh axes)**. Tensor studies
+export a version 3 study ZIP with the six exact input strings. The replay
+tool still accepts version 1 and 2 scalar bundles; scalar studies continue
+to export those versions unchanged. Every connected component must have a prescribed
 temperature. Conflicting values on shared vertices are rejected.
 
 The existing 16 MiB interactive file limit applies, with an additional

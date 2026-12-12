@@ -6,10 +6,10 @@ import tempfile
 
 from PySide6.QtCore import QProcess, Qt, Signal
 from PySide6.QtWidgets import (
-    QComboBox, QDialog, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QScrollArea, QSpinBox, QVBoxLayout, QWidget,
+    QComboBox, QDialog, QFileDialog, QFormLayout, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QScrollArea, QSpinBox, QVBoxLayout, QWidget,
 )
 
-from .mesh_bundle import MAX_TEMPERATURE_SURFACES, MeshSettings, field_digest, write_mesh_bundle
+from .mesh_bundle import MAX_TEMPERATURE_SURFACES, TENSOR_COMPONENTS, MeshSettings, field_digest, write_mesh_bundle
 from .mesh_result import MeshField, MeshSummary
 
 
@@ -68,6 +68,10 @@ class MeshStudyDialog(QDialog):
                     lambda index, menu=selector: menu.setToolTip(
                         menu.itemData(index, Qt.ItemDataRole.ToolTipRole) or ""))
         self.k.setText("1")
+        self.material_kind = QComboBox()
+        self.material_kind.addItem("Scalar (isotropic)", False)
+        self.material_kind.addItem("Symmetric tensor (mesh axes)", True)
+        layout.addRow("Material conductivity", self.material_kind)
         self.inputs = (self.k, self.tag_a, self.t_a, self.tag_b, self.t_b)
         for label, widget in zip(("Conductivity (W/m·K)", "First surface tag",
                                   "First temperature (K)", "Second surface tag",
@@ -75,6 +79,20 @@ class MeshStudyDialog(QDialog):
             layout.addRow(label, widget)
             change = widget.currentIndexChanged if isinstance(widget, _SurfaceSelector) else widget.textChanged
             change.connect(self.invalidate)
+        self.tensor_panel = QWidget()
+        tensor_grid = QGridLayout(self.tensor_panel)
+        tensor_grid.setContentsMargins(0, 0, 0, 0)
+        self.tensor_fields = tuple(QLineEdit(value) for value in ("1", "1", "1", "0", "0", "0"))
+        for i, (name, widget) in enumerate(zip(TENSOR_COMPONENTS, self.tensor_fields)):
+            label = QLabel(name)
+            label.setBuddy(widget)
+            widget.setAccessibleName(f"Conductivity {name} in W/(m·K)")
+            tensor_grid.addWidget(label, 0, i)
+            tensor_grid.addWidget(widget, 1, i)
+            widget.textChanged.connect(self.invalidate)
+        layout.addRow("Tensor (W/m·K)", self.tensor_panel)
+        self.tensor_label = layout.labelForField(self.tensor_panel)
+        self.material_kind.currentIndexChanged.connect(self.invalidate)
         self.additional_rows = []
         extra_panel = QWidget()
         self.additional_box = QVBoxLayout(extra_panel)
@@ -153,8 +171,12 @@ class MeshStudyDialog(QDialog):
 
     def controls(self):
         idle = self.job is None
-        for widget in (*self.inputs, self.solve, self.close_button):
+        tensor = self.material_kind.currentData()
+        for widget in (*self.inputs, self.material_kind, self.tensor_panel, self.solve, self.close_button):
             widget.setEnabled(idle)
+        self.k.setEnabled(idle and not tensor)
+        self.tensor_panel.setVisible(tensor)
+        self.tensor_label.setVisible(tensor)
         for row, _, _ in self.additional_rows:
             row.setEnabled(idle)
         self.extra_scroll.setVisible(bool(self.additional_rows))
@@ -178,8 +200,14 @@ class MeshStudyDialog(QDialog):
         try:
             additional = tuple((selector.text().strip(), value.text().strip())
                                for _, selector, value in self.additional_rows)
-            self.settings = MeshSettings(*(widget.text().strip() for widget in self.inputs),
-                                         additional=additional)
+            tensor = self.material_kind.currentData()
+            self.settings = MeshSettings(
+                None if tensor else self.k.text().strip(),
+                *(widget.text().strip() for widget in self.inputs[1:]),
+                additional=additional,
+                conductivity_tensor=tuple(field.text().strip() for field in self.tensor_fields)
+                if tensor else (),
+            )
             if not self.source.is_file():
                 raise ValueError("Select a regular Gmsh mesh file.")
             with self.source.open("rb") as src:

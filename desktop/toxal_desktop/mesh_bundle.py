@@ -19,16 +19,24 @@ _LIMITS = {"input.msh": 16 * 1024**2, "solution.vtk": 128 * 1024**2, "solver-res
 _MANIFEST = "manifest.json"
 _MANIFEST_LIMIT = 4096
 MAX_TEMPERATURE_SURFACES = 16
+TENSOR_COMPONENTS = ("XX", "YY", "ZZ", "XY", "XZ", "YZ")
+_REAL = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
+
+
+def _finite_number(value):
+    return (isinstance(value, str) and len(value) <= 64 and _REAL.fullmatch(value)
+            and math.isfinite(float(value)))
 
 
 @dataclass(frozen=True)
 class MeshSettings:
-    conductivity: str
+    conductivity: str | None
     tag_a: str
     temperature_a: str
     tag_b: str
     temperature_b: str
     additional: tuple[tuple[str, str], ...] = ()
+    conductivity_tensor: tuple[str, ...] = ()
 
     def boundaries(self):
         return ((self.tag_a, self.temperature_a), (self.tag_b, self.temperature_b), *self.additional)
@@ -38,11 +46,21 @@ class MeshSettings:
                 or any(not isinstance(item, tuple) or len(item) != 2 for item in self.additional)):
             raise ValueError("Invalid additional temperature surfaces.")
         boundaries = self.boundaries()
-        for value in (self.conductivity, *(temperature for _, temperature in boundaries)):
-            if (not isinstance(value, str) or len(value) > 64 or
-                    not re.fullmatch(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?", value)
-                    or not math.isfinite(float(value)) or float(value) <= 0):
-                raise ValueError("Conductivity and absolute temperatures must be positive and finite.")
+        if not isinstance(self.conductivity_tensor, tuple):
+            raise ValueError("Invalid conductivity tensor.")
+        if self.conductivity_tensor:
+            if (self.conductivity is not None or len(self.conductivity_tensor) != len(TENSOR_COMPONENTS)
+                    or not all(map(_finite_number, self.conductivity_tensor))):
+                raise ValueError("Supply six finite conductivity tensor components, without a scalar.")
+            if any(float(v) <= 0 for v in self.conductivity_tensor[:3]):
+                raise ValueError("Conductivity tensor diagonals must be positive.")
+            # The installed solver checks numerical positive definiteness
+            # before loading the mesh or writing any result.
+        elif not _finite_number(self.conductivity) or float(self.conductivity) <= 0:
+            raise ValueError("Conductivity must be positive and finite.")
+        for _, value in boundaries:
+            if not _finite_number(value) or float(value) <= 0:
+                raise ValueError("Absolute temperatures must be positive and finite.")
         tags = set()
         for tag, _ in boundaries:
             if (not isinstance(tag, str) or not re.fullmatch(r"[0-9]{1,10}", tag)
@@ -53,7 +71,11 @@ class MeshSettings:
             tags.add(int(tag))
 
     def arguments(self, mesh, vtk):
-        args = ["solve-mesh", str(mesh), "--conductivity", self.conductivity]
+        args = ["solve-mesh", str(mesh)]
+        if self.conductivity_tensor:
+            args.extend(("--conductivity-tensor", *self.conductivity_tensor))
+        else:
+            args.extend(("--conductivity", self.conductivity))
         for tag, temperature in self.boundaries():
             args.extend(("--temperature", tag, temperature))
         return [*args, "--vtk", str(vtk)]
@@ -86,9 +108,14 @@ def field_digest(field):
 def write_mesh_bundle(destination, mesh, field, settings, summary, input_sha, accepted_vtk):
     MeshSummary.read(summary)
     raw_settings = asdict(settings)
-    if not settings.additional:
-        del raw_settings["additional"]
-    manifest = {"format": _FORMAT, "version": 2 if settings.additional else 1,
+    if settings.conductivity_tensor:
+        version = 3
+    else:
+        version = 2 if settings.additional else 1
+        del raw_settings["conductivity_tensor"]
+        if version == 1:
+            del raw_settings["additional"]
+    manifest = {"format": _FORMAT, "version": version,
                 "result_protocol": "TOXAL_MESH_RESULT 1", "settings": raw_settings, "entries": {}}
     with ZipFile(destination, "x") as archive:
         for name, path in (("input.msh", mesh), ("solution.vtk", field)):
@@ -118,7 +145,7 @@ def _check_manifest(manifest):
     if (not isinstance(manifest, dict) or set(manifest) !=
             {"format", "version", "result_protocol", "settings", "entries"}
             or manifest["format"] != _FORMAT or type(manifest["version"]) is not int
-            or manifest["version"] not in (1, 2) or manifest["result_protocol"] != "TOXAL_MESH_RESULT 1"
+            or manifest["version"] not in (1, 2, 3) or manifest["result_protocol"] != "TOXAL_MESH_RESULT 1"
             or not isinstance(manifest["entries"], dict) or set(manifest["entries"]) != set(_LIMITS)
             or not isinstance(manifest["settings"], dict)):
         raise ValueError("Unsupported or incomplete imported study manifest.")
@@ -130,16 +157,25 @@ def _check_manifest(manifest):
             raise ValueError(f"Invalid manifest entry for {name}.")
     settings = dict(manifest["settings"])
     fields = set(MeshSettings.__dataclass_fields__)
-    if manifest["version"] == 1:
+    version = manifest["version"]
+    if version < 3:
+        fields.remove("conductivity_tensor")
+    if version == 1:
         fields.remove("additional")
     if set(settings) != fields:
         raise ValueError("Unsupported or incomplete imported study settings.")
-    if manifest["version"] == 2:
+    if version >= 2:
         additional = settings["additional"]
-        if (not isinstance(additional, list) or not 1 <= len(additional) <= MAX_TEMPERATURE_SURFACES - 2
+        minimum = 1 if version == 2 else 0
+        if (not isinstance(additional, list) or not minimum <= len(additional) <= MAX_TEMPERATURE_SURFACES - 2
                 or any(not isinstance(row, list) or len(row) != 2 for row in additional)):
             raise ValueError("Invalid additional temperature surfaces.")
         settings["additional"] = tuple(tuple(row) for row in additional)
+    if version == 3:
+        tensor = settings["conductivity_tensor"]
+        if not isinstance(tensor, list) or len(tensor) != len(TENSOR_COMPONENTS):
+            raise ValueError("Invalid conductivity tensor in imported study settings.")
+        settings["conductivity_tensor"] = tuple(tensor)
     return MeshSettings(**settings)
 
 
