@@ -76,7 +76,7 @@ If the solve fails, no CSV is published.
 - `--dt seconds`, `--steps N`: constant positive time step and step count.
 - `--scheme be|cn`: Backward Euler (default) or Crank–Nicolson.
 - `--vtk output.vtk`: optional final-state VTK file. It is written through a
-  temporary sibling directory and renamed after a complete file write.
+  temporary sibling directory and published atomically after a complete file write.
 - `--vtk-series output.pvd`: write the projected initial state and all
   completed steps as timestamped VTK frames plus a PVD collection.
 - `--energy-csv budget.csv`: write per-step integrated energy inputs, heat
@@ -90,10 +90,11 @@ Duplicate or conflicting boundary assignments, missing material/capacity
 coverage, unknown physical tags, invalid tensor conductivity, nonpositive
 capacity, non-finite values and output-path collisions are rejected.
 `--vtk` and `--vtk-series` are mutually exclusive. The PVD destination must
-have a safe ASCII basename and an existing parent directory. Existing PVD or
-frame files are not overwritten. Individual frames and the collection are
-staged and renamed after successful writes; if a later solve fails, already
-published frames remain without a PVD collection.
+have a safe ASCII basename and an existing parent directory. VTK and PVD
+outputs use the same atomic no-replace hard-link publication as the CSV.
+Existing entries (including dangling symlinks) are not overwritten. Write
+to a filesystem that supports hard links. If a later solve or frame write
+fails, already published frames remain without a new PVD collection.
 
 ## Tetrahedral mesh quality inspection and gates
 

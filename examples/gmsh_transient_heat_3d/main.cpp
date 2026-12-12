@@ -297,6 +297,18 @@ TransientHeat3DProblem bind_problem(toxal::io::GmshTetrahedralMesh3D& imported,
     return problem;
 }
 
+// The staging file is complete and on the destination filesystem. Unlike
+// rename(), linking cannot replace an entry installed by another publisher
+// after preflight. Unsupported filesystems fail closed.
+void publish_new_file(const fs::path& staged, const fs::path& destination) {
+    fs::create_hard_link(staged, destination);
+}
+
+bool output_path_occupied(const fs::path& path) {
+    // A dangling symlink is still an existing directory entry.
+    return fs::exists(fs::symlink_status(path));
+}
+
 void export_vtk(
     const fs::path& target, const TransientHeat3DProblem& problem,
     const std::vector<double>& temperature, const std::vector<int>& volume_tags,
@@ -334,7 +346,7 @@ void export_vtk(
         output, p.mesh, temperature, volume_tags, flux, generation);
     output.close();
     if (!output) throw std::runtime_error("Unable to complete VTK result output.");
-    fs::rename(frame, target);
+    publish_new_file(frame, target);
 }
 
 std::vector<double> make_heat_generation(
@@ -387,7 +399,7 @@ void write_series_frame(
         output, problem.diffusion.mesh, temperature, volume_tags, flux, generation);
     output.close();
     if (!output) throw std::runtime_error("Cannot finish staged VTK frame.");
-    fs::rename(staged, target);
+    publish_new_file(staged, target);
 }
 
 void write_series_collection(
@@ -420,7 +432,7 @@ void write_series_collection(
     toxal::io::write_pvd_collection(output, frames);
     output.close();
     if (!output) throw std::runtime_error("Cannot finish staged PVD collection.");
-    fs::rename(staged, destination);
+    publish_new_file(staged, destination);
 }
 
 void write_energy_csv(
@@ -468,13 +480,7 @@ void write_energy_csv(
     }
     output.close();
     if (!output) throw std::runtime_error("Cannot finish staged energy CSV.");
-    // Publishing with rename() can overwrite a destination created after
-    // the earlier existence check (notably on POSIX). Both files reside on
-    // the same filesystem; a hard-link creation is atomic and refuses an
-    // existing target, even when another process creates it during the solve.
-    // If hard links are unsupported, fail closed without replacing user data.
-    // The cleanup guard then removes the staging file and directory.
-    fs::create_hard_link(staged, destination);
+    publish_new_file(staged, destination);
 }
 
 
@@ -511,12 +517,12 @@ void validate_series_destination(
     if (!fs::is_directory(parent)) {
         throw std::invalid_argument("PVD output directory does not exist.");
     }
-    if (fs::exists(destination)) {
+    if (output_path_occupied(destination)) {
         throw std::invalid_argument("Refusing to overwrite an existing PVD collection.");
     }
     for (std::size_t step = 0; step <= steps; ++step) {
         const auto frame = parent / series_frame_name(prefix, step);
-        if (fs::exists(frame)) {
+        if (output_path_occupied(frame)) {
             throw std::invalid_argument("Refusing to overwrite existing VTK frame: " +
                                         frame.string());
         }
@@ -566,8 +572,9 @@ int main(int argc, char** argv) {
             if (!fs::is_directory(parent)) {
                 throw std::invalid_argument("VTK output directory does not exist.");
             }
-            if (fs::exists(*settings.vtk)) {
-                if (fs::equivalent(*settings.vtk, fs::path(argv[1]))) {
+            if (output_path_occupied(*settings.vtk)) {
+                if (fs::exists(*settings.vtk) &&
+                    fs::equivalent(*settings.vtk, fs::path(argv[1]))) {
                     throw std::invalid_argument("VTK path must not overwrite the input Gmsh mesh.");
                 }
                 throw std::invalid_argument("Refusing to overwrite an existing VTK result.");
@@ -588,7 +595,7 @@ int main(int argc, char** argv) {
             if (!fs::is_directory(parent)) {
                 throw std::invalid_argument("Energy CSV output directory does not exist.");
             }
-            if (fs::exists(destination)) {
+            if (output_path_occupied(destination)) {
                 throw std::invalid_argument("Refusing to overwrite an existing energy CSV.");
             }
             const auto canonical = fs::absolute(destination).lexically_normal();

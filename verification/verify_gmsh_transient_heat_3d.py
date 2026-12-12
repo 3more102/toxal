@@ -103,6 +103,57 @@ def verify_series(exe, mesh, args, pvd):
     assert all((pvd.parent / name).is_file() for name in original_names)
 
 
+def verify_exclusive_publication(exe, mesh, args, directory):
+    # Even two successful numerical solves targeting the same names must
+    # leave a collection from only one writer, not mixed temperature frames.
+    pvd = directory / "shared-output.pvd"
+    initial_index = args.index("--initial") + 1
+    processes = []
+    for initial in (300, 310):
+        command = list(args)
+        command[initial_index] = initial
+        processes.append(subprocess.Popen(
+            [str(exe), str(mesh), *map(str, command), "--vtk-series", str(pvd)],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        ))
+    try:
+        codes = [process.wait(timeout=30) for process in processes]
+    finally:
+        for process in processes:
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+    assert codes.count(0) == 1, codes
+    initial = (300, 310)[codes.index(0)]
+    frames = ET.parse(pvd).getroot().findall("./Collection/DataSet")
+    assert len(frames) == 6
+    for i, frame in enumerate(frames):
+        values = temperatures(directory / frame.attrib["file"])
+        assert max(abs(t - (initial + .2 * i)) for t in values) < 1e-7
+    assert not list(directory.glob("shared-output*.tmp.*"))
+
+    # Symlink creation on Windows requires Developer Mode or elevated
+    # permissions. All platforms still exercise the two native writers.
+    if sys.platform == "win32":
+        return
+    for option, name, occupied in (
+        ("--vtk", "reserved.vtk", "reserved.vtk"),
+        ("--vtk-series", "reserved-index.pvd", "reserved-index.pvd"),
+        ("--vtk-series", "reserved-frame.pvd", "reserved-frame_000001.vtk"),
+        ("--energy-csv", "reserved.csv", "reserved.csv"),
+    ):
+        prior = directory / occupied
+        missing = directory / "missing-target"
+        prior.symlink_to(missing)
+        invoke(exe, mesh, *args, option, directory / name, good=False)
+        assert prior.is_symlink() and prior.readlink() == missing
+        assert not missing.exists()
+        if name != occupied:
+            assert not (directory / name).exists()
+            assert not (directory / "reserved-frame_000000.vtk").exists()
+        assert not list(directory.glob("reserved*.tmp.*"))
+
+
 def verify_energy_csv(exe, mesh, args, target):
     report = invoke(exe, mesh, *args, "--energy-csv", target)
     assert "Energy CSV" in report and "rows 5" in report
@@ -505,6 +556,7 @@ def main():
                "--energy-csv", paired_csv)
         assert paired_series.is_file() and paired_csv.is_file()
         verify_series(exe, mesh, args, pvd)
+        verify_exclusive_publication(exe, mesh, args, directory)
         verify_time_orders(exe, directory)
         verify_transient_tensor_cross_terms(exe, directory)
         verify_disconnected_insulated_bodies(exe, directory)
