@@ -58,8 +58,11 @@ python verification/verify_desktop_first_run.py ./toxal-sdk ./wheelhouse
 The verifier then works offline. It creates a new virtual environment in a
 relocated path containing spaces and non-ASCII characters, installs the wheel without access to an
 index, checks dependencies, and uses a fresh preferences directory. It copies
-the staged solver next to the launcher and opens the installed convection wall
-sample with the Qt client. No compiler or source checkout is used by the
+the full staged SDK without modifying its layout, discovers the relocated solver
+from a clean process PATH, and opens the installed convection wall sample with
+the Qt client. This preserves the executable-to-library relationship for shared
+SDKs, including nondefault binary/library directories. No compiler or source
+checkout is used by the
 isolated solve. It checks the complete 108-node temperature field against
 `T(x) = 400 − 150 x` kelvin for `x` in metres. Temporary files are removed.
 The verifier also exports a study bundle with a non-ASCII filename through the installed desktop. It
@@ -82,7 +85,8 @@ channel. Do not use an SDK or Qt wheel for a different platform.
    `python -m pip check` before launch. No administrator privileges are needed
    for these steps.
 2. Launch `toxal-desktop` from that environment. Under **Study → Locate solver**,
-   choose the native solver from the staged SDK. Open
+   choose the native solver from the staged SDK. Keep the SDK directory intact:
+   copying just the executable can leave its shared library behind. Open
    `share/toxal/projects/convecting_wall.toxal` under the same SDK.
 3. Press **F5**. Check that the solve completes and shows 108 nodes, with a
    400 K hot face, 325 K cold face, and 75 W of convective heat flow.

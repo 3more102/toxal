@@ -32,7 +32,7 @@ def exercise(runner, project):
     window = desktop.Window()
     try:
         if not window.runner or Path(window.runner).resolve() != runner.resolve():
-            raise RuntimeError("The desktop did not automatically find the adjacent solver")
+            raise RuntimeError("The desktop did not automatically find the staged SDK solver")
         window.show()
         window.open_path(project)
         if not window.path or Path(window.path).resolve() != project.resolve():
@@ -104,14 +104,21 @@ def verify_export(runner, archive):
             raise RuntimeError("First-run study did not reproduce its exported field and solver summary")
 
 
+def installed_file(sdk, name):
+    matches = [path for path in sdk.rglob(name) if path.is_file()]
+    if len(matches) != 1 or not matches[0].resolve().is_relative_to(sdk.resolve()):
+        raise ValueError(f"Need exactly one installed {name} contained in the SDK")
+    return matches[0]
+
+
 def verify(sdk, wheelhouse):
     windows = os.name == "nt"
     name = "toxal-run.exe" if windows else "toxal-run"
-    expected = sdk / "bin" / name
-    source = sdk / "share/toxal/projects/convecting_wall.toxal"
+    expected = installed_file(sdk, name).relative_to(sdk)
+    source = installed_file(sdk, "convecting_wall.toxal").relative_to(sdk)
     wheels = sorted(wheelhouse.glob("toxal_thermal_desktop-*.whl"))
-    if len(wheels) != 1 or not expected.is_file() or not source.is_file():
-        raise ValueError("Need exactly one Toxal wheel, the staged runner and the installed wall sample")
+    if len(wheels) != 1:
+        raise ValueError("Need exactly one Toxal wheel")
     # Exercise spaces and Unicode in the native arguments, wheel installation,
     # desktop paths, and replay path on both Windows and Linux.
     with tempfile.TemporaryDirectory(prefix="Toxal تجربة 東京 ") as temp:
@@ -121,7 +128,18 @@ def verify(sdk, wheelhouse):
         work = root / "first study"
         work.mkdir()
         venv_path = root / "desktop environment"
-        env = {k: v for k, v in os.environ.items() if not k.upper().startswith(("PYTHON", "PIP_", "QT_", "QML"))}
+        relocated_sdk = root / "installed SDK"
+        # A shared build must retain its DLL or origin-relative library layout.
+        # Moving only the native runner leaves the staged package incomplete.
+        shutil.copytree(sdk, relocated_sdk, symlinks=True)
+        runner = installed_file(relocated_sdk, name)
+        relocated_source = installed_file(relocated_sdk, "convecting_wall.toxal")
+        if (runner != relocated_sdk / expected or relocated_source != relocated_sdk / source):
+            raise RuntimeError("Relocated SDK layout does not match the original")
+        env = {
+            k: v for k, v in os.environ.items()
+            if not k.upper().startswith(("PYTHON", "PIP_", "QT_", "QML", "LD_", "DYLD_"))
+        }
         env.update(HOME=str(clean_home), USERPROFILE=str(clean_home), XDG_CONFIG_HOME=str(clean_home),
                    APPDATA=str(clean_home), LOCALAPPDATA=str(clean_home), QT_QPA_PLATFORM="offscreen")
         env["PATH"] = os.pathsep.join([str(Path(sys.executable).resolve().parent), os.defpath])
@@ -137,12 +155,13 @@ def verify(sdk, wheelhouse):
             "--no-index", "--only-binary=:all:", "--find-links", wheelhouse, wheels[0],
             "PySide6-Essentials==6.8.3", "shiboken6==6.8.3")
         run(python, "-I", "-m", "pip", "check")
-        runner = scripts / name
-        shutil.copy2(expected, runner)
+        # Exercise documented PATH-based discovery without moving the binary out
+        # of its SDK or depending on a pre-existing solver on the machine.
+        env["PATH"] = os.pathsep.join([str(runner.parent), env["PATH"]])
         script = work / "verify installed.py"
         shutil.copy2(__file__, script)
         project = work / "reference wall – جدار.toxal"
-        shutil.copy2(source, project)
+        shutil.copy2(relocated_source, project)
         # GUI-script wrappers on Windows do not expose a console; actual Qt startup
         # and automatic runner discovery are tested by the isolated GUI process.
         launcher = scripts / ("toxal-desktop.exe" if windows else "toxal-desktop")
