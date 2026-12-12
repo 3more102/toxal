@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <limits>
 #include <stdexcept>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -399,4 +400,99 @@ TOXAL_TEST(adaptive_heat_2d_reuses_base_operator_but_rebuilds_time_varying_robin
     for (const auto& diagnostic : result.diagnostics) {
         TOXAL_REQUIRE_NEAR(diagnostic.balance_residual, 0.0, 2.0e-9);
     }
+}
+
+TOXAL_TEST(adaptive_heat_2d_integrates_actual_rounded_time_intervals) {
+    for (const auto scheme : {
+         TransientTimeScheme::BackwardEuler, TransientTimeScheme::CrankNicolson
+    }) {
+        auto problem = base_problem();
+        const double start = std::ldexp(1.0, 53);
+        std::vector<double> source_times;
+        problem.source = [&](double, double, double time) {
+            source_times.push_back(time - start);
+            return 10.0;
+        };
+        problem.initial_temperature = [](double, double) { return 300.0; };
+
+        AdaptiveHeat2DOptions options;
+        options.scheme = scheme;
+        options.start_time = start;
+        options.end_time = start + 6.0;
+        options.initial_step = 5.5;
+        options.max_step = 8.0;
+        // This test isolates time-coordinate consistency from the LTE gate.
+        options.absolute_tolerance = 20.0;
+        options.relative_tolerance = 0.0;
+        options.solver_options.relative_tolerance = 1.0e-13;
+
+        const auto result = toxal::fem::solve_adaptive_heat_2d(problem, options);
+        TOXAL_REQUIRE(result.accepted_steps == 1U);
+        TOXAL_REQUIRE(result.rejected_steps == 0U);
+        TOXAL_REQUIRE(result.attempts.size() == 1U);
+        TOXAL_REQUIRE(result.diagnostics.size() == 1U);
+        for (const double temperature : result.temperature) {
+            TOXAL_REQUIRE_NEAR(temperature, 360.0, 1.0e-9);
+        }
+        TOXAL_REQUIRE(result.attempts.front().attempted_step == 6.0);
+        TOXAL_REQUIRE(result.final_time == start + 6.0);
+        const auto& diagnostic = result.diagnostics.front();
+        TOXAL_REQUIRE(diagnostic.time == result.final_time);
+        TOXAL_REQUIRE_NEAR(diagnostic.source_energy, 60.0, 1.0e-9);
+        TOXAL_REQUIRE_NEAR(diagnostic.balance_residual, 0.0, 1.0e-9);
+        TOXAL_REQUIRE(result.substep_solvers.size() == 2U);
+        TOXAL_REQUIRE(std::find(source_times.begin(), source_times.end(), 2.0) != source_times.end());
+        TOXAL_REQUIRE(std::find(source_times.begin(), source_times.end(), 4.0) == source_times.end());
+    }
+}
+
+TOXAL_TEST(adaptive_heat_2d_rejects_time_interval_without_representable_midpoint) {
+    auto problem = base_problem();
+    bool sampled_source = false;
+    problem.source = [&](double, double, double) {
+        sampled_source = true;
+        return 0.0;
+    };
+    AdaptiveHeat2DOptions options;
+    options.start_time = std::ldexp(1.0, 53);
+    options.end_time = options.start_time + 2.0;
+    options.initial_step = 2.0;
+    options.max_step = 2.0;
+    bool rejected = false;
+    try {
+        (void)toxal::fem::solve_adaptive_heat_2d(problem, options);
+    } catch (const std::runtime_error& error) {
+        rejected = std::string_view(error.what()).find("representable midpoint") != std::string_view::npos;
+    }
+    TOXAL_REQUIRE(rejected);
+    TOXAL_REQUIRE(!sampled_source);
+}
+
+TOXAL_TEST(adaptive_heat_2d_scales_unequal_backward_euler_error) {
+    auto problem = base_problem();
+    const double start = std::ldexp(1.0, 53);
+    problem.source = [start](double, double, double time) {
+        return time - start;
+    };
+    AdaptiveHeat2DOptions options;
+    options.scheme = TransientTimeScheme::BackwardEuler;
+    options.start_time = start;
+    options.end_time = start + 6.0;
+    options.initial_step = 5.5;
+    options.max_step = 8.0;
+    options.absolute_tolerance = 20.0;
+    options.relative_tolerance = 0.0;
+    options.solver_options.relative_tolerance = 1.0e-13;
+
+    const auto result = toxal::fem::solve_adaptive_heat_2d(problem, options);
+    TOXAL_REQUIRE(result.accepted_steps == 1U);
+    TOXAL_REQUIRE(result.attempts.size() == 1U);
+    TOXAL_REQUIRE(result.diagnostics.size() == 1U);
+    // u'=t-start gives 18 J exactly, 36 J for one BE step and
+    // 28 J for BE over represented intervals of 2 and 4 seconds.
+    TOXAL_REQUIRE_NEAR(result.diagnostics.front().source_energy, 28.0, 1.0e-9);
+    for (const double temperature : result.temperature) {
+        TOXAL_REQUIRE_NEAR(temperature, 28.0, 1.0e-9);
+    }
+    TOXAL_REQUIRE_NEAR(result.attempts.front().normalized_error, 0.5, 1.0e-10);
 }

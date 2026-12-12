@@ -26,9 +26,10 @@ struct AdaptiveHeat2DOptions {
 
 struct AdaptiveHeatAttempt2D {
     double start_time{};
-    double attempted_step{};
+    double attempted_step{}; // Actual width when clock rounding is material.
     // RMS over all H1 DOFs: |u_2half-u_full|/(2^p-1) normalized
-    // by abs_tol + rel_tol*max(|u_old|,|u_2half|).
+    // by abs_tol + rel_tol*max(|u_old|,|u_2half|). For unequal intervals,
+    // the divisor uses their relative leading-error weights.
     // A value <=1 permits acceptance.
     double normalized_error{};
     bool accepted{};
@@ -59,7 +60,8 @@ struct AdaptiveHeat2DResult {
 // p=1 for Backward Euler, p=2 for Crank-Nicolson.
 // Absolute tolerance must be positive; relative tolerance may be zero.
 // Throws when tolerances cannot be met above min_step, when the attempt
-// limit is exceeded, or when underlying numerical solves fail.
+// limit is exceeded, when no representable midpoint exists, or when
+// underlying numerical solves fail.
 //
 // The adaptive study prepares spatial mass/stiffness operators once and
 // caches separate dt-dependent base systems for full and half-step trials.

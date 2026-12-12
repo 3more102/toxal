@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -40,14 +41,13 @@ void validate_options(const AdaptiveHeat2DOptions& options) {
     const std::vector<double>& initial,
     const std::vector<double>& full,
     const std::vector<double>& half,
-    const AdaptiveHeat2DOptions& options
+    const AdaptiveHeat2DOptions& options,
+    double divisor
 ) {
     if (full.size() != half.size() || full.size() != initial.size() ||
         initial.empty()) {
         throw std::invalid_argument("Adaptive trial field dimension mismatch.");
     }
-    const double divisor =
-        options.scheme == TransientTimeScheme::BackwardEuler ? 1.0 : 3.0;
     double sum = 0.0;
     for (std::size_t i = 0; i < full.size(); ++i) {
         const double scale = options.absolute_tolerance +
@@ -110,10 +110,39 @@ AdaptiveHeat2DResult solve_adaptive_heat_2d(
         if (result.attempts.size() >= options.max_attempts) {
             throw std::runtime_error("Adaptive heat maximum step attempts exhausted.");
         }
-        const double remaining = options.end_time - time;
-        const double dt = std::min(step, remaining);
-        if (dt <= 0.0 || time + dt <= time) {
-            throw std::runtime_error("Adaptive time step is too small to advance floating-point time.");
+        const double requested = std::min(step, options.end_time - time);
+        const double next = std::min(options.end_time, time + requested);
+        const double half_dt = 0.5 * requested;
+        const double midpoint = time + half_dt;
+        if (!(requested > 0.0) || !std::isfinite(requested) ||
+            !std::isfinite(next) || !(time < midpoint && midpoint < next)) {
+            throw std::runtime_error(
+                "Adaptive 2D time cannot advance with a representable midpoint.");
+        }
+
+        const double span = next - time;
+        const double left = midpoint - time;
+        const double right = next - midpoint;
+        // Match adaptive 3D: keep the established equal-step arithmetic for
+        // ordinary roundoff, but use physical widths for materially rounded clocks.
+        constexpr double slack = 256.0 * std::numeric_limits<double>::epsilon();
+        const bool rounded = time + requested != next ||
+            std::abs(left - half_dt) > slack * half_dt ||
+            std::abs(right - half_dt) > slack * half_dt;
+        const double dt = rounded ? span : requested;
+        double divisor = order == 1.0 ? 1.0 : 3.0;
+        if (rounded) {
+            if (!std::isfinite(span) || time + span != next ||
+                time + left != midpoint || midpoint + right != next) {
+                throw std::runtime_error("Adaptive 2D cannot replay the rounded time endpoints.");
+            }
+            // Leading local errors of order p scale with interval^(p+1).
+            const double fraction = std::pow(left / span, order + 1.0) +
+                std::pow(right / span, order + 1.0);
+            divisor = (1.0 - fraction) / fraction;
+            if (!(divisor > 0.0) || !std::isfinite(divisor)) {
+                throw std::runtime_error("Adaptive 2D cannot compare the rounded time intervals.");
+            }
         }
 
         TransientHeat2DOptions fixed;
@@ -128,15 +157,31 @@ AdaptiveHeat2DResult solve_adaptive_heat_2d(
                 problem, space, prepared, fixed, state, full_step_cache
             );
 
-        fixed.time_step = 0.5 * dt;
-        fixed.steps = 2U;
-        TransientHeat2DResult half =
-            detail::solve_prepared_transient_heat_2d(
+        auto half = [&] {
+            if (!rounded) {
+                fixed.time_step = half_dt;
+                fixed.steps = 2U;
+                return detail::solve_prepared_transient_heat_2d(
+                    problem, space, prepared, fixed, state, half_step_cache
+                );
+            }
+            fixed.time_step = left;
+            auto first = detail::solve_prepared_transient_heat_2d(
                 problem, space, prepared, fixed, state, half_step_cache
             );
+            fixed.start_time = midpoint;
+            fixed.time_step = right;
+            auto second = detail::solve_prepared_transient_heat_2d(
+                problem, space, prepared, fixed, first.temperature, half_step_cache
+            );
+            second.diagnostics.insert(second.diagnostics.begin(), first.diagnostics.front());
+            second.linear_solvers.insert(
+                second.linear_solvers.begin(), std::move(first.linear_solvers.front()));
+            return second;
+        }();
 
         const double error = normalized_step_error(
-            state, full.temperature, half.temperature, options
+            state, full.temperature, half.temperature, options, divisor
         );
         const bool accepted = error <= 1.0;
         result.attempts.push_back({time, dt, error, accepted});
@@ -152,7 +197,7 @@ AdaptiveHeat2DResult solve_adaptive_heat_2d(
                 result.substep_solvers.push_back(std::move(solver));
             }
             ++result.accepted_steps;
-            time = std::min(options.end_time, time + dt);
+            time = next;
         } else {
             ++result.rejected_steps;
             if (dt <= options.min_step) {
