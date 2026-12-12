@@ -459,3 +459,49 @@ TOXAL_TEST(adaptive_transient_electrothermal_3d_rejects_invalid_prior_progress) 
         (void)solve_adaptive_transient_electrothermal_3d(p, options);
     }));
 }
+
+TOXAL_TEST(adaptive_electrothermal_3d_uses_actual_rounded_intervals_and_energy) {
+    const auto p = make_unit_coupling();
+    AdaptiveTransientElectrothermal3DOptions options;
+    const double start = std::ldexp(1.0, 53);
+    options.coupling.thermal_time.start_time = start;
+    options.end_time = start + 6.0;
+    options.initial_time_step = 5.5; // Rounds to 6 s; midpoint is at +2 s.
+    options.maximum_time_step = 8.0;
+    options.absolute_error_kelvin = 1e-7;
+    options.relative_error = 0.;
+    std::size_t calls = 0;
+    options.on_accepted_step = [&](const auto& s, const auto&) {
+        ++calls;
+        TOXAL_REQUIRE(s.time == options.end_time);
+        TOXAL_REQUIRE(s.heat_budget.time == s.time);
+    };
+    const auto r = solve_adaptive_transient_electrothermal_3d(p, options);
+    TOXAL_REQUIRE(r.completed && r.final_time == options.end_time);
+    TOXAL_REQUIRE(calls == 1 && r.attempts.size() == 1 && r.accepted_steps.size() == 1);
+    TOXAL_REQUIRE(r.attempts.front().attempted_step == 6.0);
+    const auto& step = r.accepted_steps.front();
+    TOXAL_REQUIRE(step.time_step == 6.0 && step.heat_budget.time == r.final_time);
+    // Insulated unit-volume problem: P=200 W, C=2 J/K.
+    TOXAL_REQUIRE_NEAR(step.heat_budget.source_energy, 1200.0, 1e-7);
+    TOXAL_REQUIRE_NEAR(r.progress.source_energy, 1200.0, 1e-7);
+    TOXAL_REQUIRE_NEAR(step.heat_budget.balance_residual, 0.0, 1e-7);
+    for (double t : r.temperature) TOXAL_REQUIRE_NEAR(t, 900.0, 1e-7);
+}
+
+TOXAL_TEST(adaptive_electrothermal_3d_refuses_an_unrepresentable_midpoint) {
+    const auto p = make_unit_coupling();
+    AdaptiveTransientElectrothermal3DOptions options;
+    const double start = std::ldexp(1.0, 53);
+    options.coupling.thermal_time.start_time = start;
+    options.end_time = start + 2.0;
+    options.initial_time_step = options.maximum_time_step = 2.0;
+    std::size_t calls = 0;
+    options.on_accepted_step = [&](const auto&, const auto&) { ++calls; };
+    const auto r = solve_adaptive_transient_electrothermal_3d(p, options);
+    TOXAL_REQUIRE(!r.completed && r.final_time == start);
+    TOXAL_REQUIRE(r.stop_reason == AdaptiveTransientElectrothermal3DStopReason::TimeResolution);
+    TOXAL_REQUIRE(r.attempts.empty() && r.accepted_steps.empty() && calls == 0);
+    TOXAL_REQUIRE(r.progress.source_energy == 0.0 && r.progress.attempted_steps == 0);
+    TOXAL_REQUIRE(r.temperature == p.thermal.initial_temperature);
+}

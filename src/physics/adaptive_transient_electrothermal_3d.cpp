@@ -208,13 +208,16 @@ AdaptiveTransientElectrothermal3DResult solve_adaptive_transient_electrothermal_
 
         const double start = result.final_time;
         const double remaining = options.end_time - start;
-        const double h = std::min(dt, remaining);
-        const double end = start + h;
-        const double half = h / 2.0;
-        const double middle = start + half;
-        if (!std::isfinite(h) || h <= 0.0 ||
+        const double requested = std::min(dt, remaining);
+        const double end = start + requested;
+        const double middle = start + requested / 2.0;
+        const double h = end - start;
+        const double first_width = middle - start;
+        const double second_width = end - middle;
+        if (!std::isfinite(requested) || requested <= 0.0 ||
             !(middle > start) || !(end > middle) ||
-            end > options.end_time) {
+            end > options.end_time || start + h != end ||
+            start + first_width != middle || middle + second_width != end) {
             result.stop_reason = AdaptiveTransientElectrothermal3DStopReason::TimeResolution;
             return result;
         }
@@ -225,20 +228,21 @@ AdaptiveTransientElectrothermal3DResult solve_adaptive_transient_electrothermal_
         attempt.end_time = end;
         attempt.max_normalized_local_error = std::numeric_limits<double>::infinity();
 
-        // All three candidates originate from the same LAST accepted state.
-        // Neither the full step nor any failed half step can commit its field.
+        // Integrate the intervals of the representable endpoints. Reusing a
+        // nominal half-width can solve to a different time and still appear
+        // to agree with the full trial on a constant heating problem.
         auto full = solve_one_step(
             problem, options.coupling, result.temperature, start, h);
         if (!full.converged) {
             result.attempts.push_back(attempt);
         } else {
             auto first = solve_one_step(
-                problem, options.coupling, result.temperature, start, half);
+                problem, options.coupling, result.temperature, start, first_width);
             if (!first.converged) {
                 result.attempts.push_back(attempt);
             } else {
                 auto second = solve_one_step(
-                    problem, options.coupling, first.temperature, middle, half);
+                    problem, options.coupling, first.temperature, middle, second_width);
                 if (!second.converged) {
                     result.attempts.push_back(attempt);
                 } else {
@@ -249,7 +253,9 @@ AdaptiveTransientElectrothermal3DResult solve_adaptive_transient_electrothermal_
                     attempt.accepted = attempt.max_normalized_local_error <= 1.0;
                     result.attempts.push_back(attempt);
                     if (attempt.accepted) {
-                        if (first.accepted_steps.size() != 1U ||
+                        if (first.final_time != middle || second.final_time != end ||
+                            full.final_time != end ||
+                            first.accepted_steps.size() != 1U ||
                             second.accepted_steps.size() != 1U ||
                             full.accepted_steps.size() != 1U) {
                             throw std::runtime_error(
@@ -297,13 +303,13 @@ AdaptiveTransientElectrothermal3DResult solve_adaptive_transient_electrothermal_
             throw std::overflow_error("Cumulative electrothermal rejection count overflows.");
         }
         ++result.progress.rejected_steps;
-        if (h <= options.minimum_time_step) {
+        if (requested <= options.minimum_time_step) {
             result.stop_reason =
                 AdaptiveTransientElectrothermal3DStopReason::MinimumTimeStep;
             return result;
         }
         const auto& last = result.attempts.back();
-        dt = next_time_step(h, last.max_normalized_local_error, options,
+        dt = next_time_step(requested, last.max_normalized_local_error, options,
                             false, last.nonlinear_converged);
     }
     result.completed = true;
