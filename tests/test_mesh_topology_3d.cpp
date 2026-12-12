@@ -218,6 +218,8 @@ TOXAL_TEST(checkpoint_topology_bins_preserve_exact_mesh_validation_and_diagnosti
     std::reverse(base.elements.begin(),base.elements.end());
     for (const std::size_t target:{1U,67U,85U,199U,10000U}) {
         detail::validate_checkpoint_mesh_3d(base,target);
+        TOXAL_REQUIRE(detail::extract_bounded_boundary_faces_3d(base,target)==
+                      detail::extract_bounded_boundary_faces_3d(base,0));
     }
     const auto error=[](const auto& action) {
         try { action(); }
@@ -241,6 +243,7 @@ TOXAL_TEST(checkpoint_topology_bins_preserve_exact_mesh_validation_and_diagnosti
         TOXAL_REQUIRE(!expected.empty());
         for (const std::size_t target:{1U,67U,85U,199U,10000U}) {
             TOXAL_REQUIRE(error([&]{detail::validate_checkpoint_mesh_3d(mesh,target);})==expected);
+            TOXAL_REQUIRE(error([&]{(void)detail::extract_bounded_boundary_faces_3d(mesh,target);})==expected);
         }
     }
 }

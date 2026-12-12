@@ -12,4 +12,9 @@ namespace toxal::fem::detail {
 void validate_checkpoint_mesh_3d(
     const TetrahedralMesh3D& mesh, std::size_t topology_staging_target=4U*1024U*1024U);
 
+// Exposed internally for differential verification of ordered extraction.
+[[nodiscard]] std::vector<BoundaryFace3D> extract_bounded_boundary_faces_3d(
+    const TetrahedralMesh3D& mesh, std::size_t staging_target
+);
+
 } // namespace toxal::fem::detail

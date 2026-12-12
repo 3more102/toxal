@@ -336,7 +336,7 @@ template<class Index>
     const TetrahedralMesh3D& mesh, bool return_boundary, std::size_t topology_target
 ) {
     // This staging dies before the face staging is allocated.
-    const bool all_nodes_used = validate_tetrahedral_cells<Index>(mesh,return_boundary ? 0U : topology_target);
+    const bool all_nodes_used = validate_tetrahedral_cells<Index>(mesh, topology_target);
     struct PackedFace {
         std::array<Index, 3> key;
         // Element order, local face number, then one bit for winding.
@@ -347,7 +347,7 @@ template<class Index>
         throw std::length_error("3D mesh face staging exceeds storage limits.");
     }
     const auto count=mesh.elements.size()*4U;
-    const auto bins=(!return_boundary && topology_target>0U && count>topology_target)
+    const auto bins=(topology_target>0U && count>topology_target)
         ? bounded_face_bins(mesh,topology_target) : std::vector<TopologyBin>{};
     faces.reserve(bins.empty() ? count : topology_target);
     std::vector<BoundaryFace3D> boundary;
@@ -427,6 +427,14 @@ template<class Index>
     return validated_boundary_faces<std::size_t>(mesh, return_boundary, topology_target);
 }
 
+// Keep staging small on ordinary imported meshes. On extreme meshes allow
+// a proportional budget (about one eighth of face records) to limit the
+// number of complete scans. An oversized least-vertex group still falls
+// back to the exact full sort.
+std::size_t mesh_topology_staging_target(const TetrahedralMesh3D& mesh) {
+    return std::max(std::size_t{1} << 20U, mesh.elements.size() / 2U);
+}
+
 } // namespace
 
 void TetrahedralMesh3D::validate() const {
@@ -440,7 +448,15 @@ void detail::validate_checkpoint_mesh_3d(const TetrahedralMesh3D& mesh, std::siz
 std::vector<BoundaryFace3D> extract_boundary_faces_3d(
     const TetrahedralMesh3D& mesh
 ) {
-    return validated_faces(mesh, true);
+    return detail::extract_bounded_boundary_faces_3d(mesh, mesh_topology_staging_target(mesh));
+}
+
+std::vector<BoundaryFace3D> detail::extract_bounded_boundary_faces_3d(
+    const TetrahedralMesh3D& mesh, std::size_t staging_target
+) {
+    // Bins cover consecutive minimum-vertex keys. Their ordered scans
+    // append the same outward tuples in the same order as a full sort.
+    return validated_faces(mesh, true, staging_target);
 }
 
 namespace {
@@ -448,7 +464,8 @@ namespace {
 MeshQualitySummary3D collect_mesh_quality(
     const TetrahedralMesh3D& mesh, std::vector<TetrahedronQuality3D>* elements
 ) {
-    mesh.validate();
+    if (elements) mesh.validate();
+    else detail::validate_checkpoint_mesh_3d(mesh, mesh_topology_staging_target(mesh));
     if (elements) elements->reserve(mesh.elements.size());
     MeshQualitySummary3D out;
     double worst_ratio = std::numeric_limits<double>::infinity();
