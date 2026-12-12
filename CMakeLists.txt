@@ -400,6 +400,9 @@ if(TOXAL_BUILD_TESTS)
     toxal_assert_unique_target_sources(toxal_nonlinear_tensor_shape_3d)
     add_test(NAME toxal_nonlinear_tensor_shape_3d COMMAND toxal_nonlinear_tensor_shape_3d)
     set_tests_properties(toxal_nonlinear_tensor_shape_3d PROPERTIES LABELS thermal_m2 TIMEOUT 120)
+    add_test(NAME toxal_nonlinear_tensor_shape_adaptive_3d
+        COMMAND toxal_nonlinear_tensor_shape_3d --adaptive)
+    set_tests_properties(toxal_nonlinear_tensor_shape_adaptive_3d PROPERTIES LABELS thermal_m2 TIMEOUT 120)
 
     add_executable(toxal_adaptive_mixed_tensor_heat_3d
         verification/experiments/verify_adaptive_mixed_tensor_heat_3d.cpp)
