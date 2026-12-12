@@ -2,6 +2,7 @@
 import argparse
 import os
 import hashlib
+import math
 from pathlib import Path
 import shutil
 import subprocess
@@ -17,13 +18,40 @@ from PySide6.QtWidgets import (
 
 from .editor import ModelEditor
 from .field import FieldView, NodalField
-from .mesh_inspection import MeshInspection
+from .mesh_inspection import MeshInspection, _reals, _uint
 from .mesh_study import MeshStudyDialog
 from .step_study import StepStudyDialog
 from .study_bundle import write_study_bundle
 
 
 DISPLAY_NAME = "Toxal Thermal"
+_STRUCTURED_RESULT_KEYS = (
+    "project", "study", "nodes", "tetrahedra", "iterations", "initial_residual", "residual",
+    "min_K", "max_K", "generated_W", "neumann_out_W", "convection_out_W", "fixed_out_W",
+    "balance_defect_W", "max_free_residual_W",
+)
+
+
+def _structured_result(payload):
+    if len(payload) > 4096:
+        raise ValueError("Oversized structured solver summary.")
+    lines = payload.decode("ascii").splitlines()
+    if (len(lines) != len(_STRUCTURED_RESULT_KEYS) + 1 or lines[0] != "TOXAL_RESULT 1"):
+        raise ValueError("Unsupported structured solver summary.")
+    data = {}
+    for index, (key, line) in enumerate(zip(_STRUCTURED_RESULT_KEYS, lines[1:])):
+        name, sep, value = line.partition(" ")
+        if not sep or name != key or len(value.split()) != 1:
+            raise ValueError("Unexpected structured solver summary record.")
+        if index < 2:
+            data[key] = value
+        elif index < 5:
+            data[key] = _uint(value)
+        else:
+            data[key] = _reals(value, 1)[0]
+    if any(data[key] < 0 for key in ("initial_residual", "residual", "max_free_residual_W")):
+        raise ValueError("Negative residual in structured solver summary.")
+    return lines, data
 
 
 def find_runner(explicit):
@@ -357,17 +385,18 @@ class Window(QMainWindow):
                 ok = True
             else:
                 accepted_output = bytes(self.job.readAllStandardOutput())
-                output = accepted_output.decode("ascii").splitlines()
-                if not output or output[0] != "TOXAL_RESULT 1":
-                    raise ValueError("Unsupported solver response.")
-                data = dict(row.split() for row in output[1:])
+                output, data = _structured_result(accepted_output)
                 if (data["project"] != self.editor.fields["project"].text().strip() or
                         data["study"] != self.editor.fields["study"].text().strip()):
                     raise ValueError("Result belongs to a different project or study.")
                 divisions = tuple(int(self.editor.fields[key].text()) for key in ("nx", "ny", "nz"))
+                if (data["nodes"] != math.prod(n + 1 for n in divisions)
+                        or data["tetrahedra"] != 6 * math.prod(divisions)):
+                    raise ValueError("Mesh counts disagree with the structured solver summary.")
                 field = NodalField.read(self.vtk, divisions)
-                if len(field.values) != int(data["nodes"]):
-                    raise ValueError("Result and solver summary node counts differ.")
+                # Both native writers serialize the same doubles at round-trip precision.
+                if (min(field.values), max(field.values)) != (data["min_K"], data["max_K"]):
+                    raise ValueError("Temperature field disagrees with the structured solver summary.")
                 summary = (f"{data['nodes']} nodes · {data['tetrahedra']} tetrahedra · {data['iterations']} CG iterations\n"
                            f"Temperature {float(data['min_K']):.8g} – {float(data['max_K']):.8g} K    "
                            f"Convective power {float(data['convection_out_W']):.8g} W    "

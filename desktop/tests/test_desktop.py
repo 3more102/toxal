@@ -696,6 +696,46 @@ class DesktopWorkflow(unittest.TestCase):
         self.assertFalse(self.win.bundle_action.isEnabled())
         self.assertIsNone(self.win.view.canvas.field)
 
+    def test_structured_summary_must_match_its_field_and_protocol(self):
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        original = self.win.study_output
+        field_path = self.directory / "accepted.vtk"
+        field_path.write_bytes(self.win.vtk.read_bytes())
+        values = dict(line.split() for line in original.decode("ascii").splitlines()[1:])
+        fixtures = (
+            original.replace(b"tetrahedra " + values["tetrahedra"].encode(), b"tetrahedra 1"),
+            original.replace(b"max_K " + values["max_K"].encode(), b"max_K 999"),
+            original.replace(b"convection_out_W " + values["convection_out_W"].encode(),
+                             b"convection_out_W nan"),
+            original + b"iterations 0\n",
+            original + b"x" * 4096,
+        )
+
+        def run_response(payload):
+            class FieldAndSummaryProcess(QProcess):
+                def setProgram(self, _program):
+                    super().setProgram(sys.executable)
+
+                def setArguments(self, arguments):
+                    super().setArguments([
+                        "-c", "import shutil, sys; shutil.copyfile(sys.argv[1], sys.argv[2]); "
+                        "sys.stdout.buffer.write(" + repr(payload) + ")",
+                        str(field_path), arguments[-1],
+                    ])
+
+            with patch("toxal_desktop.app.QProcess", FieldAndSummaryProcess):
+                return self.wait_for_study(self.win.start_solve)
+
+        for payload in fixtures:
+            with self.subTest(payload=payload[:320]):
+                self.assertFalse(run_response(payload))
+                self.assertFalse(self.win.export_action.isEnabled())
+                self.assertFalse(self.win.bundle_action.isEnabled())
+                self.assertIsNone(self.win.view.canvas.field)
+        self.assertTrue(run_response(original))
+        self.assertEqual(self.win.study_output, original)
+        self.assertEqual(self.win.vtk.read_bytes(), field_path.read_bytes())
+
     def test_invalid_save_solve_and_open_preserve_project(self):
         path = self.directory / "saved.toxal"
         self.assertTrue(self.win.save_to(path))
