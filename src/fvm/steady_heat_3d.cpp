@@ -686,7 +686,6 @@ AdaptiveTransientHeat3DResult solve_adaptive_transient_heat_3d(
     const auto wall_load=separate_wall_load(g,wall_schedules);
     const auto cells=prepare_transient_cells(p.spatial,g,p.volumetric_capacity_J_m3_K);
     const bool second_order=p.scheme==HeatTimeScheme::CrankNicolson;
-    const double divisor=second_order?3.:1.;
     const double growth_threshold=second_order?.1:.2;
 
     AdaptiveTransientHeat3DResult out;
@@ -697,8 +696,8 @@ AdaptiveTransientHeat3DResult solve_adaptive_transient_heat_3d(
     std::array<double,max_operator_slots> cache_dt{};
     std::array<std::size_t,max_operator_slots> recent{};
     std::iota(recent.begin(),recent.end(),std::size_t{});
-    const auto solve=[&](double dt,std::size_t steps,const std::optional<double>& gate,double scale,
-                         const WallScales& wall_scales) {
+    const auto solve=[&](std::span<const double> initial,double dt,std::size_t steps,
+                         const std::optional<double>& gate,double scale,const WallScales& wall_scales) {
         TimeOperator3D* op=nullptr;
         if (p.reuse_step_operators) {
             const auto end=recent.begin()+static_cast<std::ptrdiff_t>(p.step_operator_cache_slots);
@@ -713,7 +712,7 @@ AdaptiveTransientHeat3DResult solve_adaptive_transient_heat_3d(
             op=&cached[slot];
         }
         if (!op || !op->matrix) ++out.matrix_builds;
-        auto trial=solve_prepared(p.spatial,g,cells,out.temperature_K,
+        auto trial=solve_prepared(p.spatial,g,cells,initial,
                                   dt,steps,theta,gate,options,op,{},scale,wall_load,{},wall_scales);
         out.factor_builds+=trial.factor_builds;
         out.multigrid_hierarchy_builds+=trial.multigrid_hierarchy_builds;
@@ -739,8 +738,6 @@ AdaptiveTransientHeat3DResult solve_adaptive_transient_heat_3d(
         const auto left=stop-out.time_s;
         const auto requested=std::min(proposed,left);
         const auto end=requested==left?stop:std::min(out.time_s+requested,stop);
-        // Use actual representable endpoints. Do not allow rounded half
-        // durations to alias a full step or to differ between substeps.
         const auto dt=end-out.time_s;
         const auto half=dt/2;
         const auto middle=out.time_s+half;
@@ -748,11 +745,38 @@ AdaptiveTransientHeat3DResult solve_adaptive_transient_heat_3d(
             out.state=AdaptiveHeatStop3D::TimeResolution;
             break;
         }
+        const auto first_dt=middle-out.time_s;
+        const auto second_dt=end-middle;
+        // Preserve equal-width stepping and cache behavior at ordinary clock
+        // roundoff. At coarser clock resolution integrate the actual intervals.
+        constexpr auto slack=256*std::numeric_limits<double>::epsilon();
+        const bool unequal=std::abs(first_dt-half)>slack*half ||
+                           std::abs(second_dt-half)>slack*half;
+        double divisor=second_order?3.:1.;
+        if (unequal) {
+            const auto power=second_order?3.:2.;
+            const auto fraction=std::pow(first_dt/dt,power)+std::pow(second_dt/dt,power);
+            divisor=(1.-fraction)/fraction;
+            if (out.time_s+dt!=end || out.time_s+first_dt!=middle ||
+                middle+second_dt!=end || !positive(divisor)) {
+                out.state=AdaptiveHeatStop3D::TimeResolution;
+                break;
+            }
+        }
 
         AdaptiveHeatAttempt3D row{out.time_s,dt,AdaptiveHeatDecision3D::LinearNonconvergence,{}};
-        const auto coarse=solve(dt,1,{},scale,wall_scales);
+        const auto coarse=solve(out.temperature_K,dt,1,{},scale,wall_scales);
         if (coarse.state==HeatRunState::Complete) {
-            auto fine=solve(half,2,p.energy_limit_J,scale,wall_scales);
+            auto fine=[&] {
+                if (!unequal)
+                    return solve(out.temperature_K,half,2,p.energy_limit_J,scale,wall_scales);
+                auto first=solve(out.temperature_K,first_dt,1,p.energy_limit_J,scale,wall_scales);
+                if (first.state!=HeatRunState::Complete) return first;
+                auto second=solve(first.temperature_K,second_dt,1,p.energy_limit_J,scale,wall_scales);
+                if (second.state==HeatRunState::Complete)
+                    second.accepted.insert(second.accepted.begin(),first.accepted.front());
+                return second;
+            }();
             if (fine.state==HeatRunState::EnergyLimit) row.decision=AdaptiveHeatDecision3D::EnergyLimit;
             if (fine.state==HeatRunState::Complete) {
                 long double delta=0;

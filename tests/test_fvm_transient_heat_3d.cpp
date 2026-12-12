@@ -866,3 +866,63 @@ TOXAL_TEST(fvm_transient_3d_adaptive_exact_lru_reuses_nonadjacent_steps) {
         TOXAL_REQUIRE(rejected);
     }
 }
+
+TOXAL_TEST(fvm_transient_3d_adaptive_ledger_conserves_each_represented_interval) {
+    const double switch_time=std::ldexp(1.,53);
+    auto p=adaptive_box(1,1,1);
+    p.initial_step_s=p.max_step_s=switch_time;
+    p.end_time_s=switch_time+6.;
+    p.source_schedule={{0.,0.},{switch_time,1.}};
+    p.spatial.source_W_m3={10.};
+    p.energy_limit_J=1e-10;
+    for (const auto scheme:{HeatTimeScheme::BackwardEuler,HeatTimeScheme::CrankNicolson}) {
+        p.scheme=scheme;
+        const auto result=solve_adaptive_transient_heat_3d(p,ic0);
+        TOXAL_REQUIRE(result.state==AdaptiveHeatStop3D::Complete);
+        TOXAL_REQUIRE(result.time_s==p.end_time_s);
+        TOXAL_REQUIRE(result.attempts.size()==2);
+        TOXAL_REQUIRE(result.accepted_substeps.size()==4);
+        TOXAL_REQUIRE(result.accepted_substeps[1].time_s==switch_time);
+        TOXAL_REQUIRE(result.accepted_substeps[1].source_J==0.);
+        TOXAL_REQUIRE(result.accepted_substeps[2].time_s==switch_time+4.);
+        TOXAL_REQUIRE(result.accepted_substeps[3].time_s==switch_time+6.);
+        double prior=switch_time;
+        for (std::size_t i=2;i<4;++i) {
+            const auto& step=result.accepted_substeps[i];
+            TOXAL_REQUIRE_NEAR(step.source_J,10.*(step.time_s-prior),1e-10);
+            TOXAL_REQUIRE_NEAR(step.stored_J,step.source_J,1e-10);
+            TOXAL_REQUIRE_NEAR(step.signed_balance_defect_J,0.,1e-10);
+            prior=step.time_s;
+        }
+        TOXAL_REQUIRE_NEAR(result.temperature_K[0],360.,1e-10);
+    }
+}
+
+TOXAL_TEST(fvm_transient_3d_adaptive_weights_unequal_step_error_by_actual_durations) {
+    const double switch_time=std::ldexp(1.,40);
+    const double tick=std::ldexp(1.,-12);
+    auto p=adaptive_box(1,1,1);
+    p.initial_step_s=p.max_step_s=switch_time;
+    p.end_time_s=switch_time+3.*tick;
+    p.source_schedule={{0.,0.},{switch_time,1.}};
+    p.spatial.source_W_m3={10.};
+    p.spatial.conductivity_W_m_K={.5};
+    p.spatial.boundary[0]={HeatBoundaryKind::Temperature,
+        [](double,double,double){return 300.;},0.};
+    p.local_error_limit_K=1.e-5;
+    p.energy_limit_J=1e-10;
+
+    const auto result=solve_adaptive_transient_heat_3d(p,ic0);
+    TOXAL_REQUIRE(result.state==AdaptiveHeatStop3D::Complete);
+    TOXAL_REQUIRE(result.attempts.size()==2);
+    TOXAL_REQUIRE(result.accepted_substeps.size()==4);
+    TOXAL_REQUIRE(result.attempts.back().estimated_error_K.has_value());
+    // One cell and one conducting wall give T'=10-(T-300). The
+    // represented refined intervals are 2 ticks and 1 tick; the
+    // full interval is 3 ticks. Both BE updates are scalar equations.
+    const auto full=30.*tick/(1.+3.*tick);
+    const auto first=20.*tick/(1.+2.*tick);
+    const auto fine=(first+10.*tick)/(1.+tick);
+    TOXAL_REQUIRE_NEAR(result.temperature_K[0],300.+fine,1e-12);
+    TOXAL_REQUIRE_NEAR(*result.attempts.back().estimated_error_K,(fine-full)/.8,1e-12);
+}

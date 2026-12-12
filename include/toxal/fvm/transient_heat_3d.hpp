@@ -119,8 +119,10 @@ struct AdaptiveTransientHeat3DResult {
     std::size_t matrix_builds{};
 };
 
-// Two half steps form the accepted field and energy ledger. A full step
-// is used only as an error witness. Rejected attempts never update state.
+// Two substeps form the accepted field and energy ledger. Materially rounded
+// clock intervals use their represented widths in each substep and the error
+// estimate. A full step is only an error witness. Rejected attempts never update
+// state; TimeResolution stops before a trial without a representable midpoint.
 [[nodiscard]] AdaptiveTransientHeat3DResult solve_adaptive_transient_heat_3d(
     const AdaptiveTransientHeat3DProblem& problem, const linalg::SolverOptions& options = {});
 
