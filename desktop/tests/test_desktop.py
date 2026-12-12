@@ -258,6 +258,8 @@ class DesktopWorkflow(unittest.TestCase):
                         archive.writestr(entry, content)
                 with self.assertRaisesRegex(ValueError, "(?i)" + message):
                     replay(bad, Path(RUNNER))
+        self.assertEqual(manifest["version"], 1)
+        self.assertNotIn("additional", manifest["settings"])
         self.assertEqual(manifest["entries"]["solution.vtk"]["sha256"], expected)
         old = bundle.read_bytes()
         dialog.vtk.write_bytes(payloads["solution.vtk"] + b"\n")
@@ -266,6 +268,62 @@ class DesktopWorkflow(unittest.TestCase):
         dialog.t_a.setText("500")
         self.assertFalse(dialog.bundle.isEnabled())
         self.assertFalse(dialog.bundle_to(bundle))
+
+    def test_three_temperature_surfaces_in_gui_and_exact_zip_replay(self):
+        fixture = (Path(__file__).resolve().parents[2] /
+                   "examples/gmsh_diffusion_3d/two_layer_wall.msh")
+        source = self.directory / "three temperatures.msh"
+        source.write_text(fixture.read_text(encoding="ascii").replace(
+            "$Nodes\n12\n", "$Nodes\n16\n200 2 0 0\n201 3 0 0\n202 2 1 0\n203 2 0 1\n",
+        ).replace("$Elements\n16\n", "$Elements\n18\n").replace(
+            "$EndElements", "17 4 2 33 1 200 201 202 203\n18 2 2 103 1 200 201 202\n$EndElements",
+        ), encoding="ascii")
+        groups = (PhysicalGroup(2, 101, 2, "Hot"), PhysicalGroup(2, 102, 2, "Cold"),
+                  PhysicalGroup(2, 103, 1, "Separate"), PhysicalGroup(3, 33, 1, "Volume"))
+        dialog = MeshStudyDialog(self.win, RUNNER, source, self.win._atomic_export,
+                                 inspected_groups=groups, surface_bounds={103: "x = 2 m"})
+        self.addCleanup(dialog.close)
+        dialog.show()
+        self.select_step_surfaces(dialog, "101", "102")
+        QTest.mouseClick(dialog.add_surface, Qt.MouseButton.LeftButton)
+        _, menu, temperature = dialog.additional_rows[0]
+        self.assertEqual(menu.findData("33"), -1)
+        menu.setCurrentIndex(menu.findData("103"))
+        self.assertEqual(menu.toolTip(), "x = 2 m")
+        temperature.setText("350")
+        self.assertTrue(self.wait_for_import(dialog, dialog.start), dialog.status.text())
+        self.assertEqual(dialog.summary.nodes, 16)
+        for i in range(16):
+            (x, _, _), t = dialog.field.probe(i)
+            self.assertAlmostEqual(t, 350 if x >= 2 else 400-100*x, delta=1e-9)
+        bundle = self.directory / "multi-surface.zip"
+        self.assertTrue(dialog.bundle_to(bundle), dialog.status.text())
+        with ZipFile(bundle) as archive:
+            payloads = {name: archive.read(name) for name in archive.namelist()}
+        manifest = json.loads(payloads["manifest.json"])
+        self.assertEqual(manifest["version"], 2)
+        self.assertEqual(manifest["settings"]["additional"], [["103", "350"]])
+        self.assertEqual(replay(bundle, Path(RUNNER)),
+                         hashlib.sha256(payloads["solution.vtk"]).hexdigest())
+        for invalid in ([["0101", "350"]], [], [["103", "NaN"]], [["103", "350", "extra"]]):
+            with self.subTest(settings=invalid):
+                manifest["settings"]["additional"] = invalid
+                bad = self.directory / "invalid.zip"
+                with ZipFile(bad, "w") as archive:
+                    for name, data in payloads.items():
+                        archive.writestr(name, json.dumps(manifest) if name == "manifest.json" else data)
+                with self.assertRaises(ValueError):
+                    replay(bad, Path(RUNNER))
+
+        temperature.setText("351")
+        self.assertFalse(dialog.export.isEnabled())
+        self.assertFalse(dialog.bundle.isEnabled())
+        self.assertFalse(dialog.bundle_to(bundle))
+        QTest.mouseClick(dialog.remove_surface, Qt.MouseButton.LeftButton)
+        self.assertFalse(dialog.additional_rows)
+        self.assertFalse(dialog.bundle.isEnabled())
+        self.assertFalse(self.wait_for_import(dialog, dialog.start))
+        self.assertIn("Unanchored", dialog.status.text())
 
     def convert_step(self, dialog, cancel=False):
         loop = QEventLoop()

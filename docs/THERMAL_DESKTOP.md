@@ -103,8 +103,10 @@ open STEP/CAD geometry, attach the mesh to a project, or run a thermal solve.
 In **Study → Solve imported Gmsh mesh…**, open a first-order tetrahedral Gmsh
 2.2 or 4.1 ASCII file (up to 16 MiB and 196,608 tetrahedra). Inspect it first
 with **File → Inspect Gmsh mesh…** if you do not know its physical surface tags.
-Use mesh coordinates in metres. Enter one conductivity in W/(m·K) and two
-different positive exterior surface tags with a temperature in kelvin for each.
+Use mesh coordinates in metres. Enter one conductivity in W/(m·K) and at least
+two distinct positive exterior surface tags with a temperature in kelvin for each.
+Use **Add temperature surface** for additional boundaries (up to 16 total).
+Remove an extra row with **Remove last added surface**.
 All other faces are insulated; there is no source, time stepping, or per-region
 material assignment. For the packaged reference source mesh
 `examples/gmsh_diffusion_3d/two_layer_wall.msh`, enter conductivity 2, surface
@@ -121,7 +123,9 @@ meshing, or conversion to a structured project is provided by this dialog.
 
 **Export reproducible study ZIP…** saves the exact accepted mesh snapshot,
 boundary tags and temperatures, conductivity, raw solver summary, VTK field,
-and a versioned SHA-256 manifest. Verify the archive and repeat the solve locally:
+and a versioned SHA-256 manifest. Two-surface ZIPs retain version 1; studies
+with additional surfaces use version 2 and require the updated replay tool.
+Verify the archive and repeat the solve locally:
 
 ```sh
 python -m toxal_desktop.mesh_bundle imported-study.zip --runner /path/to/toxal-run

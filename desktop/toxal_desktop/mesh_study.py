@@ -6,10 +6,10 @@ import tempfile
 
 from PySide6.QtCore import QProcess, Qt, Signal
 from PySide6.QtWidgets import (
-    QComboBox, QDialog, QFileDialog, QFormLayout, QLabel, QLineEdit, QPushButton, QSpinBox,
+    QComboBox, QDialog, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QScrollArea, QSpinBox, QVBoxLayout, QWidget,
 )
 
-from .mesh_bundle import MeshSettings, field_digest, write_mesh_bundle
+from .mesh_bundle import MAX_TEMPERATURE_SURFACES, MeshSettings, field_digest, write_mesh_bundle
 from .mesh_result import MeshField, MeshSummary
 
 
@@ -75,6 +75,23 @@ class MeshStudyDialog(QDialog):
             layout.addRow(label, widget)
             change = widget.currentIndexChanged if isinstance(widget, _SurfaceSelector) else widget.textChanged
             change.connect(self.invalidate)
+        self.additional_rows = []
+        extra_panel = QWidget()
+        self.additional_box = QVBoxLayout(extra_panel)
+        self.additional_box.setContentsMargins(0, 0, 0, 0)
+        self.extra_scroll = QScrollArea()
+        self.extra_scroll.setWidget(extra_panel)
+        self.extra_scroll.setWidgetResizable(True)
+        self.extra_scroll.setMinimumHeight(110)
+        self.extra_scroll.setMaximumHeight(156)
+        layout.addRow(self.extra_scroll)
+        self.add_surface = QPushButton("Add temperature surface")
+        self.remove_surface = QPushButton("Remove last added surface")
+        layout.addRow(self.add_surface, self.remove_surface)
+        self.add_surface.clicked.connect(self.add_temperature_surface)
+        self.remove_surface.clicked.connect(self.remove_temperature_surface)
+        self.groups = None if inspected_groups is None else groups
+        self.surface_bounds = surface_bounds or {}
         self.solve = QPushButton("Solve imported mesh")
         self.cancel_solve = QPushButton("Cancel solve")
         self.export = QPushButton("Export this result to VTK…")
@@ -98,10 +115,51 @@ class MeshStudyDialog(QDialog):
             label.setWordWrap(True)
         self.controls()
 
+    def add_temperature_surface(self):
+        if self.job is not None or len(self.additional_rows) + 2 >= MAX_TEMPERATURE_SURFACES:
+            return
+        row = QWidget()
+        layout = QHBoxLayout(row)
+        layout.setContentsMargins(0, 0, 0, 0)
+        number = len(self.additional_rows) + 3
+        selector = QLineEdit() if self.groups is None else _SurfaceSelector(self.groups, self.surface_bounds)
+        temperature = QLineEdit()
+        temperature.setPlaceholderText("Temperature (K)")
+        selector.setAccessibleName(f"Surface {number} tag")
+        temperature.setAccessibleName(f"Surface {number} temperature (K)")
+        if isinstance(selector, _SurfaceSelector):
+            selector.currentIndexChanged.connect(
+                lambda index: selector.setToolTip(
+                    selector.itemData(index, Qt.ItemDataRole.ToolTipRole) or ""))
+            selector.currentIndexChanged.connect(self.invalidate)
+        else:
+            selector.textChanged.connect(self.invalidate)
+        temperature.textChanged.connect(self.invalidate)
+        layout.addWidget(QLabel(f"Surface {number}"))
+        layout.addWidget(selector)
+        layout.addWidget(temperature)
+        self.additional_box.addWidget(row)
+        self.additional_rows.append((row, selector, temperature))
+        self.invalidate()
+
+    def remove_temperature_surface(self):
+        if self.job is not None or not self.additional_rows:
+            return
+        row, _, _ = self.additional_rows.pop()
+        self.additional_box.removeWidget(row)
+        row.hide()
+        row.deleteLater()
+        self.invalidate()
+
     def controls(self):
         idle = self.job is None
         for widget in (*self.inputs, self.solve, self.close_button):
             widget.setEnabled(idle)
+        for row, _, _ in self.additional_rows:
+            row.setEnabled(idle)
+        self.extra_scroll.setVisible(bool(self.additional_rows))
+        self.add_surface.setEnabled(idle and len(self.additional_rows) + 2 < MAX_TEMPERATURE_SURFACES)
+        self.remove_surface.setEnabled(idle and bool(self.additional_rows))
         self.cancel_solve.setEnabled(not idle and not self.cancelled)
         self.export.setEnabled(idle and self.field is not None)
         self.bundle.setEnabled(self.export.isEnabled())
@@ -118,7 +176,10 @@ class MeshStudyDialog(QDialog):
             return
         self.invalidate()
         try:
-            self.settings = MeshSettings(*(widget.text().strip() for widget in self.inputs))
+            additional = tuple((selector.text().strip(), value.text().strip())
+                               for _, selector, value in self.additional_rows)
+            self.settings = MeshSettings(*(widget.text().strip() for widget in self.inputs),
+                                         additional=additional)
             if not self.source.is_file():
                 raise ValueError("Select a regular Gmsh mesh file.")
             with self.source.open("rb") as src:

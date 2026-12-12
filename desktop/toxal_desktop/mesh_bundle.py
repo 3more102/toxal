@@ -18,6 +18,7 @@ _FORMAT = "toxal.imported-thermal-study"
 _LIMITS = {"input.msh": 16 * 1024**2, "solution.vtk": 128 * 1024**2, "solver-result.txt": 4096}
 _MANIFEST = "manifest.json"
 _MANIFEST_LIMIT = 4096
+MAX_TEMPERATURE_SURFACES = 16
 
 
 @dataclass(frozen=True)
@@ -27,24 +28,35 @@ class MeshSettings:
     temperature_a: str
     tag_b: str
     temperature_b: str
+    additional: tuple[tuple[str, str], ...] = ()
+
+    def boundaries(self):
+        return ((self.tag_a, self.temperature_a), (self.tag_b, self.temperature_b), *self.additional)
 
     def __post_init__(self):
-        for value in (self.conductivity, self.temperature_a, self.temperature_b):
+        if (not isinstance(self.additional, tuple) or len(self.additional) > MAX_TEMPERATURE_SURFACES - 2
+                or any(not isinstance(item, tuple) or len(item) != 2 for item in self.additional)):
+            raise ValueError("Invalid additional temperature surfaces.")
+        boundaries = self.boundaries()
+        for value in (self.conductivity, *(temperature for _, temperature in boundaries)):
             if (not isinstance(value, str) or len(value) > 64 or
                     not re.fullmatch(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?", value)
                     or not math.isfinite(float(value)) or float(value) <= 0):
                 raise ValueError("Conductivity and absolute temperatures must be positive and finite.")
-        for tag in (self.tag_a, self.tag_b):
+        tags = set()
+        for tag, _ in boundaries:
             if (not isinstance(tag, str) or not re.fullmatch(r"[0-9]{1,10}", tag)
                     or not 1 <= int(tag) <= 2_147_483_647):
-                raise ValueError("Choose two different positive exterior surface tags.")
-        if int(self.tag_a) == int(self.tag_b):
-            raise ValueError("Choose two different positive exterior surface tags.")
+                raise ValueError("Choose different positive exterior surface tags.")
+            if int(tag) in tags:
+                raise ValueError("Choose different positive exterior surface tags.")
+            tags.add(int(tag))
 
     def arguments(self, mesh, vtk):
-        return ["solve-mesh", str(mesh), "--conductivity", self.conductivity,
-                "--temperature", self.tag_a, self.temperature_a,
-                "--temperature", self.tag_b, self.temperature_b, "--vtk", str(vtk)]
+        args = ["solve-mesh", str(mesh), "--conductivity", self.conductivity]
+        for tag, temperature in self.boundaries():
+            args.extend(("--temperature", tag, temperature))
+        return [*args, "--vtk", str(vtk)]
 
 
 def _copy_digest(source, destination, limit):
@@ -73,8 +85,11 @@ def field_digest(field):
 
 def write_mesh_bundle(destination, mesh, field, settings, summary, input_sha, accepted_vtk):
     MeshSummary.read(summary)
-    manifest = {"format": _FORMAT, "version": 1, "result_protocol": "TOXAL_MESH_RESULT 1",
-                "settings": asdict(settings), "entries": {}}
+    raw_settings = asdict(settings)
+    if not settings.additional:
+        del raw_settings["additional"]
+    manifest = {"format": _FORMAT, "version": 2 if settings.additional else 1,
+                "result_protocol": "TOXAL_MESH_RESULT 1", "settings": raw_settings, "entries": {}}
     with ZipFile(destination, "x") as archive:
         for name, path in (("input.msh", mesh), ("solution.vtk", field)):
             info = ZipInfo(name)
@@ -103,10 +118,9 @@ def _check_manifest(manifest):
     if (not isinstance(manifest, dict) or set(manifest) !=
             {"format", "version", "result_protocol", "settings", "entries"}
             or manifest["format"] != _FORMAT or type(manifest["version"]) is not int
-            or manifest["version"] != 1 or manifest["result_protocol"] != "TOXAL_MESH_RESULT 1"
+            or manifest["version"] not in (1, 2) or manifest["result_protocol"] != "TOXAL_MESH_RESULT 1"
             or not isinstance(manifest["entries"], dict) or set(manifest["entries"]) != set(_LIMITS)
-            or not isinstance(manifest["settings"], dict)
-            or set(manifest["settings"]) != set(MeshSettings.__dataclass_fields__)):
+            or not isinstance(manifest["settings"], dict)):
         raise ValueError("Unsupported or incomplete imported study manifest.")
     for name, entry in manifest["entries"].items():
         if (not isinstance(entry, dict) or set(entry) != {"bytes", "sha256"}
@@ -114,7 +128,19 @@ def _check_manifest(manifest):
                 or not isinstance(entry["sha256"], str)
                 or not re.fullmatch(r"[0-9a-f]{64}", entry["sha256"])):
             raise ValueError(f"Invalid manifest entry for {name}.")
-    return MeshSettings(**manifest["settings"])
+    settings = dict(manifest["settings"])
+    fields = set(MeshSettings.__dataclass_fields__)
+    if manifest["version"] == 1:
+        fields.remove("additional")
+    if set(settings) != fields:
+        raise ValueError("Unsupported or incomplete imported study settings.")
+    if manifest["version"] == 2:
+        additional = settings["additional"]
+        if (not isinstance(additional, list) or not 1 <= len(additional) <= MAX_TEMPERATURE_SURFACES - 2
+                or any(not isinstance(row, list) or len(row) != 2 for row in additional)):
+            raise ValueError("Invalid additional temperature surfaces.")
+        settings["additional"] = tuple(tuple(row) for row in additional)
+    return MeshSettings(**settings)
 
 
 def replay(bundle, runner):
