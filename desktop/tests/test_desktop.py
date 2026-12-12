@@ -569,6 +569,9 @@ class DesktopWorkflow(unittest.TestCase):
                 bad = self.directory / "bad.vtk"
                 bad.write_text(altered, encoding="ascii")
                 MeshField.read(bad, dialog.summary)
+            with self.subTest(case=name, mode="replay"), self.assertRaises(ValueError):
+                MeshField.validate(bad, dialog.summary)
+        self.assertIsNone(MeshField.validate(dialog.vtk, dialog.summary))
         with self.assertRaises(ValueError):
             MeshSummary.read(b"TOXAL_MESH_RESULT 99\n")
 

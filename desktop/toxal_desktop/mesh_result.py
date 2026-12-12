@@ -62,6 +62,15 @@ class MeshField:
 
     @classmethod
     def read(cls, path, summary):
+        return cls._decode(path, summary, retain=True)
+
+    @classmethod
+    def validate(cls, path, summary):
+        """Apply the same checks without retaining values a replay never uses."""
+        cls._decode(path, summary, retain=False)
+
+    @classmethod
+    def _decode(cls, path, summary, *, retain):
         n, cells = summary.nodes, summary.tetrahedra
         with path.open(encoding="ascii") as src:
             def line():
@@ -79,7 +88,9 @@ class MeshField:
                 expect(header)
             xyz = array("d")
             for _ in range(n):
-                xyz.extend(_reals(line(), 3))
+                values = _reals(line(), 3)
+                if retain:
+                    xyz.extend(values)
             expect(f"CELLS {cells} {5*cells}")
             used = bytearray(n)
             for _ in range(cells):
@@ -110,12 +121,17 @@ class MeshField:
                 tag = _uint(line())
                 if tag > 2_147_483_647:
                     raise ValueError("Invalid volume tag.")
-                material.append(tag)
+                if retain:
+                    material.append(tag)
             expect("VECTORS heat_flux double")
             heat_flux = array("d")
             for _ in range(cells):
-                heat_flux.extend(_reals(line(), 3))
+                values = _reals(line(), 3)
+                if retain:
+                    heat_flux.extend(values)
             if src.read(1):
                 raise ValueError("Unexpected trailing imported-mesh VTK data.")
+        if not retain:
+            return None
         return cls(memoryview(xyz.tobytes()).cast("d"), memoryview(t.tobytes()).cast("d"),
                    memoryview(material.tobytes()).cast("i"), memoryview(heat_flux.tobytes()).cast("d"))

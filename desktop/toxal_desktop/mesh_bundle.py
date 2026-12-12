@@ -224,7 +224,7 @@ def replay(bundle, runner):
         with vtk.open("rb") as source:
             if _copy_digest(source, None, _LIMITS["solution.vtk"]) != entries["solution.vtk"]:
                 raise ValueError("Replayed VTK differs from the original study.")
-        MeshField.read(vtk, summary)
+        MeshField.validate(vtk, summary)
         return entries["solution.vtk"]["sha256"]
 
 

@@ -150,6 +150,9 @@ if both regenerated outputs match exactly. Use the same build and platform
 for bitwise repeatability; a mismatch on another platform is not a tolerance-
 based physics comparison. The manifest detects accidental changes, not who
 created an archive. The tool never executes a program named by the archive.
+The regenerated VTK still undergoes the same structural and numeric checks
+as the desktop viewer, but replay does not keep the coordinate and cell
+buffers used by interactive probes.
 
 ### Optional STEP conversion before opening the thermal dialog
 
