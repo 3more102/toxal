@@ -67,6 +67,37 @@ NonlinearHeatStorageAudit3D audit_storage(
     return {storage,defect};
 }
 
+SymmetricTensor3D average_quadratic_conductivity(const NonlinearHeatMaterial3D& material,
+        const Tetrahedron3D& ids, const std::vector<double>& temperature) {
+    constexpr long double large = .58541019662496845446L;
+    constexpr long double small = .13819660112501051518L;
+    constexpr std::array components{
+        &SymmetricTensor3D::xx, &SymmetricTensor3D::yy, &SymmetricTensor3D::zz,
+        &SymmetricTensor3D::xy, &SymmetricTensor3D::xz, &SymmetricTensor3D::yz};
+    std::array<long double, components.size()> mean{};
+    std::array<long double, 4> values{};
+    for (std::size_t i=0; i<values.size(); ++i) values[i]=temperature.at(ids[i]);
+    // The four points are permutations of (large, small, small, small).
+    // Equal positive weights preserve SPD, but validate each physical sample
+    // separately so its invalidity cannot be hidden by the mean.
+    for (std::size_t i=0; i<values.size(); ++i) {
+        long double sample_temperature=0.;
+        for (std::size_t j=0; j<values.size(); ++j)
+            sample_temperature+=(i==j ? large : small)*values[j];
+        const auto t=static_cast<double>(sample_temperature);
+        if (!std::isfinite(t))
+            throw std::overflow_error("Nonlinear thermal conductivity temperature is out of range.");
+        const auto sample=material.conductivity(t);
+        validate_symmetric_tensor_3d(sample);
+        for (std::size_t j=0; j<components.size(); ++j)
+            mean[j]+=.25L*(sample.*components[j]);
+    }
+    SymmetricTensor3D result{};
+    for (std::size_t j=0; j<components.size(); ++j)
+        result.*components[j]=static_cast<double>(mean[j]);
+    return result;
+}
+
 bool invalid_limit(const std::optional<double>& limit) {
     return limit && (!std::isfinite(*limit) || *limit<0.);
 }
@@ -105,7 +136,9 @@ NonlinearHeatStep3DResult solve_nonlinear_heat_step_3d(
         invalid_limit(options.max_abs_balance_joules) ||
         invalid_limit(options.max_abs_physical_balance_joules) ||
         (options.audit_quadrature!=NonlinearHeatAuditQuadrature3D::Gauss5 &&
-         options.audit_quadrature!=NonlinearHeatAuditQuadrature3D::Gauss8)) {
+         options.audit_quadrature!=NonlinearHeatAuditQuadrature3D::Gauss8) ||
+        (options.conductivity_quadrature!=NonlinearHeatConductivityQuadrature3D::Centroid &&
+         options.conductivity_quadrature!=NonlinearHeatConductivityQuadrature3D::DegreeTwo)) {
         throw std::invalid_argument("Invalid nonlinear thermal step options.");
     }
     const auto& old = base.initial_temperature;
@@ -163,6 +196,11 @@ NonlinearHeatStep3DResult solve_nonlinear_heat_step_3d(
                 frozen.nodal_volumetric_capacity[i]=valid_secant(material,old[i],iterate[i]);
         }
         for (std::size_t e = 0; e < mesh.elements.size(); ++e) {
+            if (options.conductivity_quadrature==NonlinearHeatConductivityQuadrature3D::DegreeTwo) {
+                frozen.diffusion.cell_diffusivity_tensors[e] =
+                    average_quadratic_conductivity(material,mesh.elements[e],iterate);
+                continue;
+            }
             long double mean = 0.0L;
             for (const auto id : mesh.elements[e])
                 mean += 0.25L * iterate.at(id);

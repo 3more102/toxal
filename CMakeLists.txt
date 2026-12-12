@@ -404,6 +404,14 @@ if(TOXAL_BUILD_TESTS)
         COMMAND toxal_nonlinear_tensor_shape_3d --adaptive)
     set_tests_properties(toxal_nonlinear_tensor_shape_adaptive_3d PROPERTIES LABELS thermal_m2 TIMEOUT 120)
 
+    add_executable(toxal_quadratic_conductivity_3d
+        verification/experiments/verify_quadratic_conductivity_3d.cpp)
+    target_link_libraries(toxal_quadratic_conductivity_3d PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_quadratic_conductivity_3d)
+    toxal_assert_unique_target_sources(toxal_quadratic_conductivity_3d)
+    add_test(NAME toxal_quadratic_conductivity_3d COMMAND toxal_quadratic_conductivity_3d)
+    set_tests_properties(toxal_quadratic_conductivity_3d PROPERTIES LABELS thermal_m2 TIMEOUT 120)
+
     add_executable(toxal_adaptive_mixed_tensor_heat_3d
         verification/experiments/verify_adaptive_mixed_tensor_heat_3d.cpp)
     target_link_libraries(toxal_adaptive_mixed_tensor_heat_3d PRIVATE TOXAL::Core)

@@ -8,8 +8,8 @@
 
 namespace toxal::fem {
 
-// Frozen-material Picard step. K is sampled at the mean temperature of each
-// tetrahedron; the full SPD tensor can change shape as well as scale.
+// Frozen-material Picard step. The full SPD conductivity tensor can change
+// shape as well as scale. Sampling is controlled by the step options.
 // enthalpy_secant(T0,T1) must return (H(T1)-H(T0))/(T1-T0), including the
 // positive limit dH/dT when T1==T0. Use a cancellation-free expression.
 struct NonlinearHeatMaterial3D {
@@ -25,6 +25,7 @@ struct NonlinearHeatMaterial3D {
 };
 
 enum class NonlinearHeatAuditQuadrature3D { Gauss5, Gauss8 };
+enum class NonlinearHeatConductivityQuadrature3D { Centroid, DegreeTwo };
 
 struct NonlinearHeatStep3DOptions {
     double start_time{0.0};
@@ -54,6 +55,11 @@ struct NonlinearHeatStep3DOptions {
     // Optional analytical cell moments where the material certifies an
     // affine spatial secant; crossed/uncertified cells still use Gauss5.
     bool use_certified_affine_capacity{false};
+    // P1 stiffness uses one cell-averaged tensor. Centroid retains the
+    // original sampling; DegreeTwo uses four positive interior samples and
+    // exactly averages conductivity quadratic in the P1 temperature.
+    NonlinearHeatConductivityQuadrature3D conductivity_quadrature{
+        NonlinearHeatConductivityQuadrature3D::Centroid};
 };
 
 struct NonlinearHeatStepTimings3D {
