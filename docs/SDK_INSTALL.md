@@ -84,7 +84,7 @@ meshes or if the optional threshold in (0, 1] is not met.
 
 ## Solve a tagged mesh reference case
 
-The installed runner can solve a bounded, homogeneous isotropic stationary case
+The installed runner can solve a bounded, homogeneous stationary case
 without the compiled examples. Use the exterior surface tags reported by
 `inspect-mesh`:
 
@@ -104,8 +104,20 @@ repeat the option before `--vtk` to prescribe additional surfaces. The
 resolved positive physical tags must be distinct and present on exterior
 triangles; faces without a temperature assignment are insulated. Adjacent
 surfaces can share vertices if their assigned temperatures agree.
-There is no heat source, and the conductivity is a single constant, regardless
-of original volume tags. Every connected component must have a prescribed
+There is no heat source, and conductivity is spatially constant regardless
+of original volume tags. The default scalar form is isotropic. For a
+homogeneous anisotropic material, supply **either** the scalar argument
+**or** six global-axis tensor components in the order `XX YY ZZ XY XZ YZ`:
+
+```sh
+toxal-run solve-mesh part.msh --conductivity-tensor 4 2 3 0 0 0 \
+    --temperature 101 400 --temperature 102 300 --vtk temperature.vtk
+```
+
+The symmetric tensor must be finite and numerically positive definite.
+Rotate principal-axis material data into the mesh frame before entering it.
+Tensor input for imported mesh studies is a CLI feature; the desktop input
+and exported study formats still use scalar conductivity. Every connected component must have a prescribed
 temperature. Conflicting values on shared vertices are rejected.
 
 The existing 16 MiB interactive file limit applies, with an additional

@@ -34,8 +34,8 @@ constexpr std::string_view usage =
     "       toxal-run save-as PROJECT OUTPUT.toxal\n"
     "       toxal-run solve PROJECT [--vtk OUTPUT.vtk]\n"
     "       toxal-run inspect-mesh MESH [--min-mean-ratio VALUE]\n"
-    "       toxal-run solve-mesh MESH --conductivity K --temperature TAG_OR_NAME T\n"
-    "          --temperature TAG_OR_NAME T [--temperature TAG_OR_NAME T ...]\n"
+    "       toxal-run solve-mesh MESH (--conductivity K | --conductivity-tensor XX YY ZZ XY XZ YZ)\n"
+    "          --temperature TAG_OR_NAME T --temperature TAG_OR_NAME T [--temperature TAG_OR_NAME T ...]\n"
     "          --vtk OUTPUT.vtk [--min-mean-ratio VALUE] [--report-surface-flux]\n";
 
 // Bound memory read from the selected regular file even if it grows after stat.
@@ -48,6 +48,17 @@ double positive_number(const fs::path& argument, std::string_view name) {
     if (result.ec != std::errc{} || result.ptr != text.data() + text.size() ||
         !std::isfinite(value) || !(value > 0.)) {
         throw std::invalid_argument(std::string(name) + " must be finite and positive.");
+    }
+    return value;
+}
+
+double tensor_component(const fs::path& argument) {
+    const auto text = argument.generic_string();
+    double value{};
+    const auto result = std::from_chars(text.data(), text.data() + text.size(), value);
+    if (result.ec != std::errc{} || result.ptr != text.data() + text.size() ||
+        !std::isfinite(value)) {
+        throw std::invalid_argument("Conductivity tensor components must be finite numbers.");
     }
     return value;
 }
@@ -168,11 +179,25 @@ struct TaggedTemperature {
 };
 
 int solve_mesh(std::span<const fs::path> args) {
-    if (args.size() < 13U || args[3] != "--conductivity")
+    if (args.size() < 13U)
         throw std::invalid_argument("Provide conductivity, at least two temperature boundaries and a VTK destination.");
-    const auto conductivity = positive_number(args[4], "Conductivity");
+    std::optional<toxal::fem::SymmetricTensor3D> tensor;
+    double conductivity{};
+    std::size_t next;
+    if (args[3] == "--conductivity") {
+        conductivity = positive_number(args[4], "Conductivity");
+        next = 5U;
+    } else if (args[3] == "--conductivity-tensor") {
+        tensor = toxal::fem::SymmetricTensor3D{
+            tensor_component(args[4]), tensor_component(args[5]), tensor_component(args[6]),
+            tensor_component(args[7]), tensor_component(args[8]), tensor_component(args[9])
+        };
+        toxal::fem::validate_symmetric_tensor_3d(*tensor);
+        next = 10U;
+    } else {
+        throw std::invalid_argument("Select --conductivity or --conductivity-tensor before temperatures.");
+    }
     std::vector<TaggedTemperature> temperatures;
-    std::size_t next = 5U;
     while (args.size() - next >= 3U && args[next] == "--temperature") {
         temperatures.push_back({&args[next+1U], positive_number(args[next+2U], "Temperature")});
         next += 3U;
@@ -215,7 +240,11 @@ int solve_mesh(std::span<const fs::path> args) {
 
     toxal::fem::ScalarDiffusion3DProblem problem;
     problem.mesh = std::move(imported.mesh);
-    problem.diffusivity = [conductivity](double, double, double) { return conductivity; };
+    if (tensor) {
+        problem.diffusivity_tensor = [material = *tensor](double, double, double) { return material; };
+    } else {
+        problem.diffusivity = [conductivity](double, double, double) { return conductivity; };
+    }
     problem.require_anchored_components = true;
     for (std::size_t i = 0U; i < imported.exterior_faces.size(); ++i) {
         const auto assigned = prescriptions.find(imported.exterior_physical_tags[i]);

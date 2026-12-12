@@ -64,7 +64,7 @@ def check_result(result):
         require(abs(float(values[metric])) < 1e-9, values)
 
 
-def verify_rotated_wall(runner, original, root):
+def verify_rotated_wall(runner, original, root, anisotropic=False):
     """Check world-space covariance on a translated 2 × 3 × 0.5 m wall."""
     basis = ((1/3, 2/3, 2/3), (2/3, 1/3, -2/3), (-2/3, 2/3, -1/3))
     origin = (11, -7, 4)
@@ -81,7 +81,18 @@ def verify_rotated_wall(runner, original, root):
     mesh = root / "rotated asymmetric wall.msh"
     vtk = root / "rotated asymmetric wall.vtk"
     mesh.write_text("\n".join(records) + "\n", encoding="ascii")
-    run = solve(runner, mesh, vtk, "101", "102", "2", "--report-surface-flux")
+    if anisotropic:
+        # R diag(4,2,3) Rᵀ, expanded in world axes. The axial eigenvalue
+        # doubles flux compared with the scalar control but not temperature.
+        tensor = [format(v, ".17g") for v in (8/3, 10/3, 3, 0, 2/3, 2/3)]
+        command = [str(runner), "solve-mesh", str(mesh), "--conductivity-tensor",
+                   *tensor, "--temperature", "101", "400", "--temperature", "102", "300",
+                   "--vtk", str(vtk), "--report-surface-flux"]
+        run = subprocess.run(command, capture_output=True, text=True, check=False, timeout=30)
+        flux_magnitude = 200
+    else:
+        run = solve(runner, mesh, vtk, "101", "102", "2", "--report-surface-flux")
+        flux_magnitude = 100
     require(run.returncode == 0 and not run.stderr, run)
     values = vtk.read_text(encoding="ascii").split()
     points = values.index("POINTS")
@@ -102,22 +113,27 @@ def verify_rotated_wall(runner, original, root):
             values[flux_start:flux_start+3])
     flux = tuple(map(float, values[flux_start+3:]))
     require(len(flux) == 36, len(flux))
-    flux_error = max(abs(v-100*basis[0][i % 3]) for i, v in enumerate(flux))
+    flux_error = max(abs(v-flux_magnitude*basis[0][i % 3]) for i, v in enumerate(flux))
     require(flux_error < 1e-8, flux_error)
 
     lines = run.stdout.splitlines()
     require(lines[:1] == ["TOXAL_MESH_RESULT 1"], lines)
+    summary = dict(line.split() for line in lines[1:9])
+    for metric in ("balance_defect_W", "max_free_residual_W", "residual"):
+        require(abs(float(summary[metric])) < 1e-9, summary)
     surface_rows = [line.split() for line in lines[9:]]
     # Caps each have 3 × 0.5 m². Outward q at hot is negative.
     require(len(surface_rows) == 3, surface_rows)
     power_errors = []
     for row, (tag, count, area, watts) in zip(surface_rows, [
-            (0, 16, 14, 0), (101, 2, 1.5, -150), (102, 2, 1.5, 150)]):
+            (0, 16, 14, 0), (101, 2, 1.5, -1.5*flux_magnitude),
+            (102, 2, 1.5, 1.5*flux_magnitude)]):
         require(len(row) == 5 and row[:3] == ["raw_p1_surface_flux", str(tag), str(count)]
                 and abs(float(row[3])-area) < 1e-12 and abs(float(row[4])-watts) < 1e-8,
                 row)
         power_errors.append(abs(float(row[4])-watts))
-    print(f"Rotated wall: max temperature {temperature_error:.3g} K, "
+    material = "tensor" if anisotropic else "scalar"
+    print(f"Rotated wall ({material}): max temperature {temperature_error:.3g} K, "
           f"vector flux component {flux_error:.3g} W/m², "
           f"group heat rate {max(power_errors):.3g} W errors.")
 
@@ -252,6 +268,21 @@ def verify(runner, fixture):
                 and vtk.read_bytes() == preexisting, malformed)
         require(same.read_text(encoding="ascii") == original, "Mesh input was changed.")
         verify_rotated_wall(runner, original, root)
+        verify_rotated_wall(runner, original, root, anisotropic=True)
+        for args, error in (
+            (["0", "1", "1", "0", "0", "0"], "diagonals"),
+            (["1", "1", "1", "2", "0", "0"], "cross terms"),
+            (["1", "1", "1", ".9", ".9", "-.9"], "positive definite"),
+            (["1", "1", "1", "nan", "0", "0"], "finite numbers"),
+            (["1", "1", "1", "0", "0"], "finite numbers"),
+            (["1", "1", "1", "0", "0", "0", "--conductivity", "2"], "temperature"),
+        ):
+            failure = subprocess.run([
+                str(runner), "solve-mesh", str(mesh), "--conductivity-tensor", *args,
+                "--temperature", "101", "400", "--temperature", "102", "300", "--vtk", str(vtk),
+            ], capture_output=True, text=True, check=False, timeout=30)
+            require(failure.returncode == 1 and not failure.stdout and error in failure.stderr, failure)
+            require(vtk.read_bytes() == preexisting, "Invalid tensor replaced the previous VTK.")
     print("Installed mesh solver matched all affine temperatures/fluxes, preserved tags and rejected invalid cases.")
 
 
