@@ -277,3 +277,27 @@ TOXAL_TEST(adaptive_nonlinear_controller_reuses_problem_with_distinct_half_step_
                       expected[i]->physical_storage_audit->enthalpy_change_joules);
     }
 }
+
+TOXAL_TEST(adaptive_nonlinear_trial_compares_same_representable_elapsed_time) {
+    auto p = fixture();
+    p.initial_temperature.assign(p.diffusion.mesh.nodes.size(), 300.);
+    p.time_dependent_source = [](double, double, double, double) { return 16.; };
+    NonlinearHeatStep3DOptions options;
+    options.start_time = std::ldexp(1., 53); // Here adjacent doubles are 2 s apart.
+    options.time_step = 4.75; // The computed endpoint is only 4 s later.
+    options.integrate_enthalpy_capacity = true;
+    options.max_abs_physical_balance_joules = 1e-8;
+    const auto trial = try_adaptive_nonlinear_heat_step_3d(p, material(), 0.1, options);
+    TOXAL_REQUIRE(trial.status == NonlinearHeatAdaptiveStatus3D::Accepted);
+    TOXAL_REQUIRE(trial.time == options.start_time + 4.);
+    TOXAL_REQUIRE(trial.first_half && trial.second_half && trial.estimated_error_kelvin);
+    TOXAL_REQUIRE(*trial.estimated_error_kelvin < 1e-8);
+    TOXAL_REQUIRE(trial.first_half->time == options.start_time + 2.);
+    TOXAL_REQUIRE(trial.second_half->time == options.start_time + 4.);
+    for (const auto t : trial.second_half->temperature) TOXAL_REQUIRE_NEAR(t, 316., 1e-8);
+    for (const auto* half : {&*trial.first_half, &*trial.second_half}) {
+        TOXAL_REQUIRE(half->frozen_diagnostics);
+        TOXAL_REQUIRE_NEAR(half->frozen_diagnostics->source_energy, 32., 1e-8);
+        TOXAL_REQUIRE_NEAR(half->frozen_diagnostics->balance_residual, 0., 1e-8);
+    }
+}

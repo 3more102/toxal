@@ -319,7 +319,12 @@ NonlinearHeatAdaptiveTrial3D detail::try_adaptive_nonlinear_heat_from_field_3d(
     out.status = Status::NonlinearIterationLimit;
     out.time = start;
     out.suggested_time_step = 0.5 * options.time_step;
-    const auto full = solve_from_field(base, old, material, options);
+    // Use the elapsed time between representable endpoints. Otherwise
+    // a requested width rounded at a large start time can compare trials
+    // that advance different amounts of thermal energy.
+    auto full_options = options;
+    full_options.time_step = end - start;
+    const auto full = solve_from_field(base, old, material, full_options);
     if (!full.converged) return out;
     auto half = options;
     half.time_step = first_width;
