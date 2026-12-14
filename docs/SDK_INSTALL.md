@@ -13,6 +13,12 @@ cmake --install build --config Release --prefix ./toxal-sdk
 
 The install contains the public headers, compiled core library, CMake package, `toxal-run` process and the native wall project. Test binaries and compiled numerical examples remain in the build tree. On Windows multi-configuration generators use `--config Release` as shown.
 
+Run the installed executable with `toxal-run --version` (or
+`toxal-run.exe --version` on Windows) to report its configured CMake SDK
+version without opening a project. A version does not distinguish builds
+from different source revisions; keep the source revision and artifact
+checksums alongside any test record.
+
 ## Use in a separate CMake project
 
 ```cmake

@@ -10,7 +10,7 @@ requires-python = ">=3.10"
 dependencies = ["PySide6-Essentials>=6.8,<7"]
 
 [project.gui-scripts]
-toxal-desktop = "toxal_desktop.app:main"
+toxal-desktop = "toxal_desktop.__main__:main"
 
 [tool.setuptools]
 packages = ["toxal_desktop"]

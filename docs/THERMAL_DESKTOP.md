@@ -18,6 +18,19 @@ On a minimal Linux system, Qt needs the platform runtime libraries supplied by t
 
 The desktop launcher can also be opened from the environment's executable directory. In **Study → Locate solver**, select `toxal-sdk/bin/toxal-run` on Linux or `toxal-sdk/bin/toxal-run.exe` on Windows. The client remembers this path. For automation, pass `--runner PATH` and an optional project path to the launcher.
 
+Check a staged installation without opening a window:
+
+```sh
+python -m toxal_desktop --version
+./toxal-sdk/bin/toxal-run --version
+```
+
+The first command reads the desktop wheel's installed metadata without
+importing Qt. The second reports the native SDK version. These numbers refer
+to independently packaged pieces and need not be equal. On Windows use the
+installed `toxal-run.exe` and keep `python -m toxal_desktop --version` for
+console output.
+
 ## Create, solve and inspect a study
 
 1. Choose **New**. Enter a project ID under **Project**, box dimensions in metres under **Geometry**, and grid subdivisions under **Mesh**.
@@ -69,6 +82,9 @@ The verifier also exports a study bundle with a non-ASCII filename through the i
 checks the exact member list, verifies the manifest sizes and SHA-256 hashes,
 then runs the archived project with the same installed solver. The VTK must
 match byte for byte and the solver summary must match line for line.
+Successful trials report the installed versions and SHA-256 of the tested
+native executable and desktop wheel. These identify those exact files, not
+all shared runtime dependencies or their provenance.
 
 ### Independent first-user trial
 

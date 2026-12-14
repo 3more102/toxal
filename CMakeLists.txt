@@ -123,6 +123,7 @@ toxal_enable_warnings(toxal_core)
 
 add_executable(toxal-run apps/toxal-run/main.cpp)
 set_target_properties(toxal-run PROPERTIES EXPORT_NAME Runner)
+target_compile_definitions(toxal-run PRIVATE TOXAL_RUN_VERSION="${PROJECT_VERSION}")
 if(BUILD_SHARED_LIBS)
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         file(RELATIVE_PATH runner_to_library "${CMAKE_INSTALL_FULL_BINDIR}" "${CMAKE_INSTALL_FULL_LIBDIR}")
@@ -230,6 +231,9 @@ endif()
 
 if(TOXAL_BUILD_TESTS)
     enable_testing()
+    add_test(NAME toxal_runner_version COMMAND "${CMAKE_COMMAND}"
+        "-DRunner=$<TARGET_FILE:toxal-run>" "-DExpected=${PROJECT_VERSION}"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/check_runner_version.cmake")
     add_executable(toxal_tests
         tests/test_main.cpp
         tests/test_thermal_project.cpp

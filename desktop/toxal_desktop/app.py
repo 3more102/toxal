@@ -1,5 +1,4 @@
 """Toxal desktop front end for the versioned thermal solver process."""
-import argparse
 import csv
 import os
 import hashlib
@@ -17,6 +16,7 @@ from PySide6.QtWidgets import (
     QProgressBar, QSplitter, QToolBar, QVBoxLayout, QWidget,
 )
 
+from . import DISPLAY_NAME
 from .editor import ModelEditor
 from .field import FieldView, NodalField
 from .mesh_inspection import MeshInspection, _reals, _uint
@@ -25,7 +25,6 @@ from .step_study import StepStudyDialog
 from .study_bundle import write_study_bundle
 
 
-DISPLAY_NAME = "Toxal Thermal"
 _STRUCTURED_RESULT_KEYS = (
     "project", "study", "nodes", "tetrahedra", "iterations", "initial_residual", "residual",
     "min_K", "max_K", "generated_W", "neumann_out_W", "convection_out_W", "fixed_out_W",
@@ -561,18 +560,21 @@ def configure_application(app):
     app.setApplicationDisplayName(DISPLAY_NAME)
 
 
-def main():
-    parser = argparse.ArgumentParser(description=f"{DISPLAY_NAME} desktop project editor")
-    parser.add_argument("project", nargs="?", type=Path)
-    parser.add_argument("--runner", help="Path to the installed toxal-run executable")
-    args = parser.parse_args()
+def launch(project, runner):
     app = QApplication(sys.argv[:1])
     configure_application(app)
-    window = Window(args.runner)
+    window = Window(runner)
     window.show()
-    if args.project:
-        window.open_path(args.project)
+    if project:
+        window.open_path(project)
     return app.exec()
+
+
+def main():
+    # Retain the older callable for existing launch scripts.
+    from .__main__ import main as cli_main
+
+    return cli_main()
 
 
 if __name__ == "__main__":

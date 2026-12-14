@@ -6,6 +6,7 @@ import json
 import math
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -110,6 +111,13 @@ def installed_file(sdk, name):
         raise ValueError(f"Need exactly one installed {name} contained in the SDK")
     return matches[0]
 
+def sha256_file(path):
+    digest = hashlib.sha256()
+    with path.open("rb") as source:
+        while chunk := source.read(65536):
+            digest.update(chunk)
+    return digest.hexdigest()
+
 
 def verify(sdk, wheelhouse):
     windows = os.name == "nt"
@@ -144,8 +152,9 @@ def verify(sdk, wheelhouse):
                    APPDATA=str(clean_home), LOCALAPPDATA=str(clean_home), QT_QPA_PLATFORM="offscreen")
         env["PATH"] = os.pathsep.join([str(Path(sys.executable).resolve().parent), os.defpath])
 
-        def run(*args):
-            subprocess.run([str(arg) for arg in args], check=True, cwd=work, env=env, timeout=180)
+        def run(*args, **kwargs):
+            return subprocess.run([str(arg) for arg in args], check=True, cwd=work, env=env,
+                                  timeout=180, **kwargs)
 
         # -I and a copied verifier prevent importing anything from the source checkout.
         run(sys.executable, "-I", "-m", "venv", venv_path)
@@ -167,9 +176,23 @@ def verify(sdk, wheelhouse):
         launcher = scripts / ("toxal-desktop.exe" if windows else "toxal-desktop")
         if not launcher.is_file():
             raise RuntimeError("Wheel did not install the desktop launcher")
+        native_version = run(runner, "--version", capture_output=True, text=True).stdout.rstrip("\n")
+        if not re.fullmatch(r"toxal-run [0-9]+\.[0-9]+\.[0-9]+(?:\.[0-9]+)?", native_version):
+            raise RuntimeError("Installed runner did not report a single SDK version.")
+        desktop_version = run(python, "-I", "-m", "toxal_desktop", "--version",
+                              capture_output=True, text=True).stdout.rstrip("\n")
+        # Wheel names encode the version as the component after the distribution.
+        if desktop_version != f"toxal-desktop {wheels[0].name.split('-')[1]}":
+            raise RuntimeError("Installed desktop version does not match the staged wheel.")
         if not windows:
             run(launcher, "--help")
+            launched = run(launcher, "--version", capture_output=True, text=True).stdout.rstrip("\n")
+            if launched != desktop_version:
+                raise RuntimeError("The launcher does not report the installed desktop version.")
         run(python, "-I", script, "--exercise", runner, project)
+        print(f"Installed versions: {native_version}; {desktop_version}")
+        print(f"Tested native executable SHA-256: {sha256_file(runner)}")
+        print(f"Tested desktop wheel SHA-256: {sha256_file(wheels[0])}")
 
 
 def main():

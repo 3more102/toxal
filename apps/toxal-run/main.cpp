@@ -29,7 +29,8 @@ namespace {
 namespace fs = std::filesystem;
 
 constexpr std::string_view usage =
-    "Usage: toxal-run check PROJECT\n"
+    "Usage: toxal-run --version\n"
+    "       toxal-run check PROJECT\n"
     "       toxal-run show PROJECT\n"
     "       toxal-run save-as PROJECT OUTPUT.toxal\n"
     "       toxal-run solve PROJECT [--vtk OUTPUT.vtk]\n"
@@ -309,6 +310,10 @@ int run(std::span<const fs::path> args) {
     const auto argc = args.size();
     if (argc == 2 && args[1] == "--help") {
         std::cout << usage;
+        return 0;
+    }
+    if (argc == 2 && args[1] == "--version") {
+        std::cout << "toxal-run " TOXAL_RUN_VERSION "\n";
         return 0;
     }
     if (argc < 3) {
