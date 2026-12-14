@@ -16,7 +16,18 @@ toxal-desktop
 
 On a minimal Linux system, Qt needs the platform runtime libraries supplied by the distribution. Ubuntu offscreen CI installs `libegl1`, `libgl1`, `libfontconfig1` and `libxkbcommon0`. An interactive X11 or Wayland session additionally needs its Qt platform plugin dependencies. [Qt Linux platform requirements](https://doc.qt.io/qt-6/linux-requirements.html).
 
-The desktop launcher can also be opened from the environment's executable directory. In **Study → Locate solver**, select `toxal-sdk/bin/toxal-run` on Linux or `toxal-sdk/bin/toxal-run.exe` on Windows. The client remembers this path. For automation, pass `--runner PATH` and an optional project path to the launcher.
+The desktop launcher can also be opened from the environment's executable directory.
+In **Study → Locate solver**, select the installed solver you trust:
+`toxal-sdk/bin/toxal-run` on Linux or `toxal-sdk/bin/toxal-run.exe` on Windows.
+The desktop verifies that it starts and reports a Toxal SDK version before
+replacing your current selection. A failed check or cancelling the picker
+keeps your current choice. On launch, an explicit `--runner PATH` takes
+priority for that session without changing the saved choice. Otherwise the
+desktop uses the saved selection if its file still exists, then searches next
+to the Python executable, next to the launcher and on PATH, in that order.
+An unchecked selection saved by an older desktop keeps its previous priority
+between the launcher directory and PATH until you select it again.
+The launcher also accepts an optional project path.
 
 Check a staged installation without opening a window:
 

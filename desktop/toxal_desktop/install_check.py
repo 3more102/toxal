@@ -79,7 +79,8 @@ def _check_qt():
     return True, status
 
 
-def _check_runner(path):
+def probe_runner(path):
+    """Run only the version command of an executable explicitly selected by the user."""
     try:
         runner = Path(path).expanduser().resolve(strict=True)
         if not runner.is_file():
@@ -112,7 +113,7 @@ def check_install(runner, desktop_version):
         print(f"Qt: FAILED. {qt_message}\n"
               "Check PySide6-Essentials in this Python environment and the Qt platform dependencies.",
               flush=True)
-    runner_ok, runner_message = _check_runner(runner)
+    runner_ok, runner_message = probe_runner(runner)
     if runner_ok:
         print(f"Solver: OK ({runner_message})")
     else:

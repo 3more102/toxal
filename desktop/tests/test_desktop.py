@@ -15,11 +15,11 @@ from zipfile import ZipFile
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import QEventLoop, QPoint, QProcess, Qt, QTimer
+from PySide6.QtCore import QEventLoop, QPoint, QProcess, QSettings, Qt, QTimer
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QFileDialog, QToolBar
 
-from toxal_desktop.app import Window, configure_application
+from toxal_desktop.app import Window, configure_application, find_runner
 from toxal_desktop.field import NodalField
 from toxal_desktop.mesh_inspection import MeshInspection, PhysicalGroup
 from toxal_desktop.mesh_bundle import replay
@@ -106,6 +106,68 @@ class DesktopWorkflow(unittest.TestCase):
         self.assertEqual(self.app.applicationDisplayName(), "Toxal Thermal")
         self.assertEqual(self.app.organizationName(), "TOXAL Multiphysics")
         self.assertEqual(self.app.applicationName(), "TOXAL Thermal")
+
+    def isolated_solver_preferences(self):
+        filename = str(self.directory / "solver-prefs.ini")
+
+        def settings():
+            return QSettings(filename, QSettings.Format.IniFormat)
+
+        replacement = patch("toxal_desktop.app.QSettings", side_effect=settings)
+        replacement.start().Status = QSettings.Status
+        self.addCleanup(replacement.stop)
+        return settings
+
+    def test_locate_solver_only_remembers_a_working_selection(self):
+        settings = self.isolated_solver_preferences()
+        original = self.win.runner
+        self.win.runner = None
+        with patch.object(QFileDialog, "getOpenFileName", return_value=(original, "")):
+            self.win.runner_action.trigger()
+        self.assertIn("Solver selected: toxal-run ", self.win.statusBar().currentMessage())
+        self.assertEqual(settings().value("solver/verified_path"), original)
+        with patch.object(QFileDialog, "getOpenFileName", return_value=(sys.executable, "")):
+            self.win.runner_action.trigger()
+        self.assertIn("Solver was not changed", self.win.console.toPlainText())
+        self.assertIn("did not report a Toxal SDK version", self.win.console.toPlainText())
+        self.assertEqual(self.win.runner, original)
+        self.assertEqual(settings().value("solver/verified_path"), original)
+        with patch.object(QFileDialog, "getOpenFileName", return_value=("", "")):
+            self.win.runner_action.trigger()
+        self.assertEqual(self.win.runner, original)
+        self.assertEqual(settings().value("solver/verified_path"), original)
+
+        self.win.close()
+        self.win = Window()
+        self.win.show()
+        self.assertEqual(self.win.runner, original)
+        self.assertTrue(self.wait_for_study(lambda: self.click_action(self.win.run_action)))
+
+    def test_saved_solver_precedes_discovery_but_explicit_launch_takes_priority(self):
+        settings = self.isolated_solver_preferences()()
+        name = Path(RUNNER).name
+        sibling = self.directory / name
+        sibling.touch()
+        explicit = self.directory / "launch override"
+        settings.setValue("solver/verified_path", str(RUNNER))
+        settings.sync()
+        with (patch.object(sys, "executable", str(self.directory / "python")),
+              patch.object(sys, "argv", [str(self.directory / "toxal-desktop")]),
+              patch("toxal_desktop.app.shutil.which", return_value="path-result") as lookup):
+            self.assertEqual(find_runner(explicit), str(explicit.resolve()))
+            self.assertEqual(find_runner(None), str(RUNNER))
+            self.assertEqual(settings.value("solver/verified_path"), str(RUNNER))
+            settings.setValue("solver/verified_path", str(self.directory / "missing runner"))
+            settings.setValue("solver/path", str(RUNNER))
+            settings.sync()
+            self.assertEqual(find_runner(None), str(sibling))
+            lookup.assert_not_called()
+            sibling.unlink()
+            self.assertEqual(find_runner(None), str(RUNNER))
+            settings.remove("solver/path")
+            settings.sync()
+            self.assertEqual(find_runner(None), "path-result")
+            lookup.assert_called_once_with(name)
 
     def test_inspect_mesh_with_installed_runner_keeps_existing_solve(self):
         self.assertTrue(self.wait_for_study(self.win.start_solve))

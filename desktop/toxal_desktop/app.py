@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 from . import DISPLAY_NAME
 from .editor import ModelEditor
 from .field import FieldView, NodalField
+from .install_check import probe_runner
 from .mesh_inspection import MeshInspection, _reals, _uint
 from .mesh_study import MeshStudyDialog
 from .step_study import StepStudyDialog
@@ -57,12 +58,18 @@ def _structured_result(payload):
 def find_runner(explicit):
     if explicit:
         return str(Path(explicit).resolve())
-    saved = QSettings().value("solver/path", "")
+    settings = QSettings()
+    saved = settings.value("solver/verified_path", "")
+    if saved and Path(saved).is_file():
+        return saved
     name = "toxal-run.exe" if os.name == "nt" else "toxal-run"
     for candidate in (Path(sys.executable).with_name(name), Path(sys.argv[0]).resolve().with_name(name)):
         if candidate.is_file():
             return str(candidate)
-    return saved if saved and Path(saved).is_file() else shutil.which(name)
+    # Older versions saved selections without ever launching them. Keep their
+    # old priority until the user chooses a runner that passes the version probe.
+    legacy = settings.value("solver/path", "")
+    return legacy if legacy and Path(legacy).is_file() else shutil.which(name)
 
 
 class Window(QMainWindow):
@@ -191,12 +198,26 @@ class Window(QMainWindow):
         self.statusBar().showMessage(message)
 
     def choose_runner(self):
-        path, _ = QFileDialog.getOpenFileName(self, "Locate the installed toxal-run")
-        if path:
-            self.runner = path
-            QSettings().setValue("solver/path", path)
-            self.statusBar().showMessage("Solver selected")
-        return bool(path)
+        folder = str(Path(self.runner).parent) if self.runner else ""
+        path, _ = QFileDialog.getOpenFileName(self, "Locate the installed toxal-run", folder)
+        if not path:
+            return False
+        ok, details = probe_runner(path)
+        if not ok:
+            self._error(f"Solver was not changed. {details}")
+            return False
+        # Only the user's successful choice replaces the active runner and
+        # persistent preference. Never select an executable from project data.
+        self.runner = path
+        settings = QSettings()
+        settings.setValue("solver/verified_path", path)
+        settings.remove("solver/path")
+        settings.sync()
+        if settings.status() == QSettings.Status.NoError:
+            self.statusBar().showMessage(f"Solver selected: {details}")
+        else:
+            self._error(f"Solver selected for this session: {details}. The preference could not be saved.")
+        return True
 
     def _runner_ready(self):
         return bool(self.runner) or self.choose_runner()
