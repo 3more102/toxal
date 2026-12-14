@@ -824,6 +824,63 @@ class DesktopWorkflow(unittest.TestCase):
         self.assertFalse(self.win.bundle_action.isEnabled())
         self.assertFalse(self.win.export_bundle_to(self.directory / "stale.zip"))
 
+    def test_box_bundle_verifier_checks_export_and_refuses_tampering(self):
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        bundle = self.directory / "study – دراسة.zip"
+        self.assertTrue(self.win.export_bundle_to(bundle))
+        with ZipFile(bundle) as archive:
+            members = {name: archive.read(name) for name in archive.namelist()}
+        manifest = json.loads(members["manifest.json"])
+
+        def run(path, *flags):
+            return subprocess.run([sys.executable, "-m", "toxal_desktop.study_bundle", str(path), *flags],
+                                  capture_output=True, text=True, check=False, timeout=30)
+
+        observed = run(bundle)
+        self.assertEqual(observed.returncode, 0, observed.stderr)
+        self.assertIn("solver not run", observed.stdout)
+        self.assertIn(manifest["entries"]["solution.vtk"]["sha256"], observed.stdout)
+        observed = run(bundle, "--runner", RUNNER)
+        self.assertEqual(observed.returncode, 0, observed.stderr)
+        self.assertIn("Exact replay", observed.stdout)
+
+        def rewrite(name, changed):
+            path = self.directory / name
+            with ZipFile(path, "w") as archive:
+                for member, contents in changed.items():
+                    archive.writestr(member, contents)
+            return path
+
+        vtk = members["solution.vtk"]
+        modified = rewrite("altered.zip", {**members, "solution.vtk": bytes([vtk[0] ^ 1]) + vtk[1:]})
+        observed = run(modified)
+        self.assertEqual(observed.returncode, 1)
+        self.assertIn("digest mismatch", observed.stderr)
+
+        extra = rewrite("extra.zip", {**members, "extra.txt": b"not in the format"})
+        observed = run(extra)
+        self.assertEqual(observed.returncode, 1)
+        self.assertIn("archive entries", observed.stderr)
+
+        duplicate = b'{"version": 2, ' + members["manifest.json"].lstrip()[1:]
+        changed = rewrite("duplicate.zip", {**members, "manifest.json": duplicate})
+        observed = run(changed)
+        self.assertEqual(observed.returncode, 1)
+        self.assertIn("Duplicate field", observed.stderr)
+
+        # Integrity is not provenance: recomputing self-declared hashes can
+        # pass that mode but cannot reproduce the archived solver output.
+        report = members["solver-result.txt"] + b"changed\n"
+        manifest["entries"]["solver-result.txt"] = {
+            "bytes": len(report), "sha256": hashlib.sha256(report).hexdigest(),
+        }
+        altered = rewrite("rehashed.zip", {**members, "solver-result.txt": report,
+                                          "manifest.json": json.dumps(manifest).encode()})
+        self.assertEqual(run(altered).returncode, 0)
+        observed = run(altered, "--runner", RUNNER)
+        self.assertEqual(observed.returncode, 1)
+        self.assertIn("Solver summary differs", observed.stderr)
+
     def test_successful_response_without_its_own_field_cannot_export_old_result(self):
         self.assertTrue(self.wait_for_study(self.win.start_solve))
         returned_summary = self.win.study_output

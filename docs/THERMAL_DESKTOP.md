@@ -98,6 +98,31 @@ channel. Do not use an SDK or Qt wheel for a different platform.
 An automated offscreen pass does not satisfy this human trial, prove support
 for every desktop distribution, or qualify commercial redistribution.
 
+### Verify an exported box study
+
+From the Python environment with the desktop wheel installed, use the exported
+ZIP directly. No Qt window, manual extraction or solver is needed to check its
+declared file sizes and SHA-256 hashes:
+
+```sh
+python -m toxal_desktop.study_bundle "my study.zip"
+```
+
+To reproduce its numerical output, explicitly select a trusted build of the
+same native solver. Keep a shared SDK in its installed layout, and on Windows
+use the path to `toxal-run.exe`:
+
+```sh
+python -m toxal_desktop.study_bundle "my study.zip" --runner /path/to/toxal-run
+```
+
+Replay runs the saved stationary box model in a temporary directory and
+requires the solver summary and VTK output to match the archive byte for byte.
+The original ZIP is not modified. A different build or platform may serialize
+results differently and fail this exact comparison. A matching archive hash
+does not authenticate the author; exact replay is not independent physics
+validation. Use `toxal_desktop.mesh_bundle` instead for imported Gmsh studies.
+
 ### Inspect an external mesh
 
 Choose **File → Inspect Gmsh mesh…** and select a Gmsh 2.2 or 4.1 ASCII mesh.
