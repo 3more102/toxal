@@ -152,18 +152,36 @@ def verify(sdk, wheelhouse):
                    APPDATA=str(clean_home), LOCALAPPDATA=str(clean_home), QT_QPA_PLATFORM="offscreen")
         env["PATH"] = os.pathsep.join([str(Path(sys.executable).resolve().parent), os.defpath])
 
-        def run(*args, **kwargs):
-            return subprocess.run([str(arg) for arg in args], check=True, cwd=work, env=env,
-                                  timeout=180, **kwargs)
+        def run(*args, check=True, env_overrides=None, **kwargs):
+            return subprocess.run([str(arg) for arg in args], check=check, cwd=work,
+                                  env={**env, **(env_overrides or {})}, timeout=180, **kwargs)
 
         # -I and a copied verifier prevent importing anything from the source checkout.
         run(sys.executable, "-I", "-m", "venv", venv_path)
         scripts = venv_path / ("Scripts" if windows else "bin")
         python = scripts / ("python.exe" if windows else "python")
-        run(python, "-I", "-m", "pip", "--isolated", "--disable-pip-version-check", "install",
-            "--no-index", "--only-binary=:all:", "--find-links", wheelhouse, wheels[0],
-            "PySide6-Essentials==6.8.3", "shiboken6==6.8.3")
+        pip_install = (python, "-I", "-m", "pip", "--isolated", "--disable-pip-version-check", "install",
+                       "--no-index", "--only-binary=:all:", "--find-links", wheelhouse)
+
+        def check_preflight(expected, selected_runner=runner, *, env_overrides=None, exit_code=1):
+            attempted = run(python, "-I", "-m", "toxal_desktop", "--check-install", "--runner", selected_runner,
+                            capture_output=True, text=True, check=False, env_overrides=env_overrides)
+            if attempted.returncode != exit_code or any(part not in attempted.stdout for part in expected):
+                raise RuntimeError(f"Unexpected install check ({attempted.returncode}):\n"
+                                   f"{attempted.stdout}{attempted.stderr}")
+
+        run(*pip_install, "--no-deps", wheels[0])
+        check_preflight(("Qt: FAILED.", "No module named 'PySide6'", "Solver: OK (toxal-run "))
+        run(*pip_install, "PySide6-Essentials==6.8.3", "shiboken6==6.8.3")
         run(python, "-I", "-m", "pip", "check")
+        check_preflight(("Qt: OK (PySide6 ", "platform offscreen", "Solver: OK (toxal-run "), exit_code=0)
+        check_preflight(("Qt: OK (PySide6 ", "Solver: FAILED.", "was not found"), work / "missing-solver")
+        check_preflight(("Qt: OK (PySide6 ", "Solver: FAILED.", "did not report a Toxal SDK version"), python)
+        if not windows:
+            # A bogus platform causes a native Qt failure rather than a Python exception.
+            check_preflight(("Qt: FAILED.", "toxal-test-no-qt-platform", "Solver: OK (toxal-run "),
+                            env_overrides={"QT_QPA_PLATFORM": "toxal-test-no-qt-platform"})
+        print("Installed preflight distinguished the working setup from prerequisite failures.")
         # Exercise documented PATH-based discovery without moving the binary out
         # of its SDK or depending on a pre-existing solver on the machine.
         env["PATH"] = os.pathsep.join([str(runner.parent), env["PATH"]])
@@ -189,6 +207,10 @@ def verify(sdk, wheelhouse):
             launched = run(launcher, "--version", capture_output=True, text=True).stdout.rstrip("\n")
             if launched != desktop_version:
                 raise RuntimeError("The launcher does not report the installed desktop version.")
+            launched_check = run(launcher, "--check-install", "--runner", runner,
+                                 capture_output=True, text=True).stdout
+            if "Qt: OK (PySide6 " not in launched_check or f"Solver: OK ({native_version})" not in launched_check:
+                raise RuntimeError("The launcher does not report both healthy prerequisites.")
         run(python, "-I", script, "--exercise", runner, project)
         print(f"Installed versions: {native_version}; {desktop_version}")
         print(f"Tested native executable SHA-256: {sha256_file(runner)}")

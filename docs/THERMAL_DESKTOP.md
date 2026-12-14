@@ -31,6 +31,22 @@ to independently packaged pieces and need not be equal. On Windows use the
 installed `toxal-run.exe` and keep `python -m toxal_desktop --version` for
 console output.
 
+If the desktop does not start or cannot find its solver, run the installed
+preflight from the same Python environment and desktop session:
+
+```sh
+python -m toxal_desktop --check-install --runner ./toxal-sdk/bin/toxal-run
+```
+
+On Windows, pass the installed `toxal-run.exe` (quote paths with spaces).
+Point it at a solver you trust: the check executes only its `--version`
+command and does not use a runner from the project, saved preferences, or
+PATH. Qt initialization runs separately, so a missing platform plugin can
+be reported even if Qt aborts. The command checks both prerequisites, does
+not open a project or solve, and exits with `0` if both pass or `1` if either
+fails. It reports the Qt platform it actually initialized; an `offscreen`
+pass does not verify an interactive display.
+
 ## Create, solve and inspect a study
 
 1. Choose **New**. Enter a project ID under **Project**, box dimensions in metres under **Geometry**, and grid subdivisions under **Mesh**.
@@ -84,7 +100,9 @@ then runs the archived project with the same installed solver. The VTK must
 match byte for byte and the solver summary must match line for line.
 Successful trials report the installed versions and SHA-256 of the tested
 native executable and desktop wheel. These identify those exact files, not
-all shared runtime dependencies or their provenance.
+all shared runtime dependencies or their provenance. They also exercise the
+preflight with working dependencies, missing Qt, and missing or incorrect
+solvers. On Linux the check also verifies a Qt platform startup failure.
 
 ### Independent first-user trial
 
@@ -98,8 +116,8 @@ channel. Do not use an SDK or Qt wheel for a different platform.
    `toxal-thermal-desktop` and `PySide6-Essentials==6.8.3` from the staged
    wheelhouse using `python -m pip install --no-index --find-links wheelhouse
    toxal-thermal-desktop PySide6-Essentials==6.8.3`. Run
-   `python -m pip check` before launch. No administrator privileges are needed
-   for these steps.
+   `python -m pip check` and the installed preflight with the staged native
+   solver before launch. No administrator privileges are needed for these steps.
 2. Launch `toxal-desktop` from that environment. Under **Study → Locate solver**,
    choose the native solver from the staged SDK. Keep the SDK directory intact:
    copying just the executable can leave its shared library behind. Open
