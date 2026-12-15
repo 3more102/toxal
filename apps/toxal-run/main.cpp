@@ -341,7 +341,13 @@ int run(std::span<const fs::path> args) {
     }
     if (save) {
         const auto& output = args[3];
-        if (output.extension() != ".toxal") throw std::invalid_argument("Save destination requires .toxal.");
+        auto extension = output.extension().u8string();
+        for (auto& ch : extension) {
+            if (u8'A' <= ch && ch <= u8'Z') {
+                ch = static_cast<char8_t>(ch - u8'A' + u8'a');
+            }
+        }
+        if (extension != u8".toxal") throw std::invalid_argument("Save destination requires .toxal.");
         toxal::io::save_thermal_project(output, project);
         return 0;
     }

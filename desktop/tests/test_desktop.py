@@ -1091,6 +1091,50 @@ class DesktopWorkflow(unittest.TestCase):
                     self.assertEqual(self.wait_for_study(self.win.start_solve), name == "original")
                 self.assertEqual(self.win.bundle_action.isEnabled(), name == "original")
 
+    def test_save_as_requires_confirmation_for_collision_after_adding_suffix(self):
+        current = self.directory / "current.toxal"
+        self.assertTrue(self.win.save_to(current))
+        current_content = current.read_bytes()
+        self.win.editor.fields["project"].setText("replacement")
+        requested = self.directory / "draft & copy"
+        destination = requested.with_suffix(".toxal")
+        destination.write_bytes(b"existing project")
+        buttons = QMessageBox.StandardButton
+
+        with patch.object(QFileDialog, "getSaveFileName", return_value=(str(requested), "")):
+            with patch.object(QMessageBox, "question", return_value=buttons.No) as confirm:
+                self.assertFalse(self.win.save_as())
+                confirm.assert_called_once()
+                self.assertIn("draft &amp; copy.toxal", confirm.call_args.args[2])
+                self.assertEqual(confirm.call_args.args[-1], buttons.No)
+            self.assertEqual(destination.read_bytes(), b"existing project")
+            self.assertEqual(current.read_bytes(), current_content)
+            self.assertEqual(self.win.path, current)
+            self.assertTrue(self.win.dirty)
+            self.assertFalse(requested.exists())
+
+            with patch.object(QMessageBox, "question", return_value=buttons.Yes):
+                self.assertTrue(self.win.save_as())
+
+        self.assertEqual(self.win.path, destination)
+        self.assertFalse(self.win.dirty)
+        self.assertEqual(current.read_bytes(), current_content)
+        self.assertTrue(self.win.open_path(destination))
+        self.assertEqual(self.win.editor.fields["project"].text(), "replacement")
+
+    def test_save_as_keeps_the_selected_project_suffix(self):
+        destination = self.directory / "Wall.tOxAl"
+        self.win.editor.fields["project"].setText("wall-copy")
+        with (patch.object(QFileDialog, "getSaveFileName", return_value=(str(destination), "")),
+              patch.object(QMessageBox, "question") as unnecessary_prompt):
+            self.assertTrue(self.win.save_as())
+            unnecessary_prompt.assert_not_called()
+        self.assertEqual(self.win.path, destination)
+        self.assertTrue(destination.is_file())
+        self.assertFalse(destination.with_name(destination.name + ".toxal").exists())
+        self.assertTrue(self.win.open_path(destination))
+        self.assertEqual(self.win.editor.fields["project"].text(), "wall-copy")
+
     def test_invalid_save_solve_and_open_preserve_project(self):
         path = self.directory / "saved.toxal"
         self.assertTrue(self.win.save_to(path))

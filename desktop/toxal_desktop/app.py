@@ -286,9 +286,8 @@ class Window(QMainWindow):
     def save_as(self):
         path, _ = QFileDialog.getSaveFileName(self, "Save thermal project", str(self.path or "untitled.toxal"),
                                                "TOXAL projects (*.toxal)")
-        if not path:
-            return False
-        return self.save_to(Path(path if path.endswith(".toxal") else path + ".toxal"))
+        destination = self._dialog_destination(path, ".toxal", operation="save")
+        return destination is not None and self.save_to(destination)
 
     def save_to(self, path):
         if not self._runner_ready():
@@ -454,7 +453,7 @@ class Window(QMainWindow):
         self._controls()
         (self.mesh_inspection_finished if inspecting else self.study_finished).emit(ok)
 
-    def _box_export_destination(self, selection, extension):
+    def _dialog_destination(self, selection, extension, *, operation="export"):
         if not selection:
             return None
         if selection.lower().endswith(extension):
@@ -463,15 +462,18 @@ class Window(QMainWindow):
         try:
             exists = not path.is_symlink() and path.is_file()
         except OSError as error:
-            self._export_error(path, error)
+            if operation == "save":
+                self._error(f"Could not save {path.name}: {error}")
+            else:
+                self._export_error(path, error)
             return None
         if exists:
             # The file picker confirmed the selected name, not one with an
             # extension appended by the application.
             buttons = QMessageBox.StandardButton
             choice = QMessageBox.question(
-                self, "Replace exported file?",
-                f"<p>After adding {extension}, this export would replace <b>{escape(path.name)}</b>. "
+                self, "Replace project?" if operation == "save" else "Replace exported file?",
+                f"<p>After adding {extension}, this {operation} would replace <b>{escape(path.name)}</b>. "
                 "Replace that file?</p>",
                 buttons.Yes | buttons.No, buttons.No,
             )
@@ -486,7 +488,7 @@ class Window(QMainWindow):
         if not self.export_action.isEnabled():
             return
         path, _ = QFileDialog.getSaveFileName(self, "Export result", "temperature.vtk", "VTK result (*.vtk)")
-        destination = self._box_export_destination(path, ".vtk")
+        destination = self._dialog_destination(path, ".vtk")
         if destination is not None:
             self.export_to(destination)
 
@@ -496,7 +498,7 @@ class Window(QMainWindow):
         path, _ = QFileDialog.getSaveFileName(
             self, "Export visible thermal slice", "temperature-slice.csv", "CSV table (*.csv)"
         )
-        destination = self._box_export_destination(path, ".csv")
+        destination = self._dialog_destination(path, ".csv")
         if destination is not None:
             self.export_slice_to(destination)
 
@@ -573,7 +575,7 @@ class Window(QMainWindow):
         path, _ = QFileDialog.getSaveFileName(
             self, "Export study bundle", "study.zip", "Toxal study bundle (*.zip)"
         )
-        destination = self._box_export_destination(path, ".zip")
+        destination = self._dialog_destination(path, ".zip")
         if destination is not None:
             self.export_bundle_to(destination)
 

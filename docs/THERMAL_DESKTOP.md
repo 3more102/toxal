@@ -62,7 +62,7 @@ pass does not verify an interactive display.
 
 1. Choose **New**. Enter a project ID under **Project**, box dimensions in metres under **Geometry**, and grid subdivisions under **Mesh**.
 2. Choose **Isotropic** or **Anisotropic tensor** under **Material**. For an anisotropic material, enter Kxx, Kyy, Kzz, Kxy, Kxz and Kyz in global Cartesian axes. In **Boundaries**, choose a condition per box side and enter the displayed SI values. **Study** controls heat generation, iteration budget, tolerances and preconditioner.
-3. Choose **Save** to keep a native project. **Open** restores all supported settings by asking the solver to read the file. Saving uses the C++ canonical writer.
+3. Choose **Save** to keep a native project. **Open** restores all supported settings by asking the solver to read the file. Saving uses the C++ canonical writer. **Save As** preserves any capitalization of `.toxal`. If Toxal appends `.toxal` and the resulting file already exists, it asks before replacing it; declining keeps your edits and current project path.
 4. Choose **Solve** (F5). The desktop submits an immutable working copy and displays progress while the process runs. **Cancel solve** (Esc) stops the job. Errors appear in the diagnostics panel. Editing the model clears the previous field.
 5. Choose XY, XZ or YZ and use the slider to select a nodal plane. Click a colored sample to read its actual coordinates in metres and nodal temperature in kelvin. The scale covers the entire computed field. The display uses nearest nodal samples. Cell heat flux and generation are available through **File → Export result VTK**.
 6. Choose **File → Export visible slice CSV…** to save the displayed box plane as
