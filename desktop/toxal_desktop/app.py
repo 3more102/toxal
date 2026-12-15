@@ -2,6 +2,7 @@
 import csv
 import os
 import hashlib
+from html import escape
 import math
 from pathlib import Path
 import shutil
@@ -453,10 +454,41 @@ class Window(QMainWindow):
         self._controls()
         (self.mesh_inspection_finished if inspecting else self.study_finished).emit(ok)
 
+    def _box_export_destination(self, selection, extension):
+        if not selection:
+            return None
+        if selection.lower().endswith(extension):
+            return Path(selection)
+        path = Path(selection + extension)
+        try:
+            exists = not path.is_symlink() and path.is_file()
+        except OSError as error:
+            self._export_error(path, error)
+            return None
+        if exists:
+            # The file picker confirmed the selected name, not one with an
+            # extension appended by the application.
+            buttons = QMessageBox.StandardButton
+            choice = QMessageBox.question(
+                self, "Replace exported file?",
+                f"<p>After adding {extension}, this export would replace <b>{escape(path.name)}</b>. "
+                "Replace that file?</p>",
+                buttons.Yes | buttons.No, buttons.No,
+            )
+            if choice != buttons.Yes:
+                return None
+        return path
+
+    def _export_error(self, path, error):
+        self._error(f"Could not export {path.name}: {error}")
+
     def export_dialog(self):
+        if not self.export_action.isEnabled():
+            return
         path, _ = QFileDialog.getSaveFileName(self, "Export result", "temperature.vtk", "VTK result (*.vtk)")
-        if path:
-            self.export_to(Path(path if path.endswith(".vtk") else path + ".vtk"))
+        destination = self._box_export_destination(path, ".vtk")
+        if destination is not None:
+            self.export_to(destination)
 
     def export_slice_dialog(self):
         if not self.slice_export_action.isEnabled():
@@ -464,8 +496,9 @@ class Window(QMainWindow):
         path, _ = QFileDialog.getSaveFileName(
             self, "Export visible thermal slice", "temperature-slice.csv", "CSV table (*.csv)"
         )
-        if path:
-            self.export_slice_to(Path(path if path.lower().endswith(".csv") else path + ".csv"))
+        destination = self._box_export_destination(path, ".csv")
+        if destination is not None:
+            self.export_slice_to(destination)
 
     def export_slice_to(self, path):
         if not self.slice_export_action.isEnabled():
@@ -481,12 +514,14 @@ class Window(QMainWindow):
                     writer.writerows(canvas.field.slice_samples(canvas.normal, canvas.level))
                 self._atomic_export(pending, path)
         except (ValueError, OSError) as error:
-            self._error(error)
+            self._export_error(path, error)
             return False
         self.statusBar().showMessage("Exported visible temperature slice")
         return True
 
     def _check_export_destination(self, path):
+        if not path.parent.is_dir():
+            raise OSError("Destination folder is unavailable. Choose an existing, writable folder and try again.")
         if path.is_symlink() or (path.exists() and not path.is_file()):
             raise ValueError("Result destination must be a regular file.")
         for original in (self.path, self.study_project, self.vtk):
@@ -527,17 +562,20 @@ class Window(QMainWindow):
             self._check_export_destination(path)
             self._atomic_export(self.vtk, path, expected=self.study_field_digest)
         except (ValueError, OSError) as error:
-            self._error(error)
+            self._export_error(path, error)
             return False
         self.statusBar().showMessage("Exported VTK result")
         return True
 
     def export_bundle_dialog(self):
+        if not self.bundle_action.isEnabled():
+            return
         path, _ = QFileDialog.getSaveFileName(
             self, "Export study bundle", "study.zip", "Toxal study bundle (*.zip)"
         )
-        if path:
-            self.export_bundle_to(Path(path if path.endswith(".zip") else path + ".zip"))
+        destination = self._box_export_destination(path, ".zip")
+        if destination is not None:
+            self.export_bundle_to(destination)
 
     def export_bundle_to(self, path):
         if not self.bundle_action.isEnabled():
@@ -553,7 +591,7 @@ class Window(QMainWindow):
                 )
                 self._atomic_export(archive, path)
         except (ValueError, OSError) as error:
-            self._error(error)
+            self._export_error(path, error)
             return False
         self.statusBar().showMessage("Exported reproducible study bundle")
         return True

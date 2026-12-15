@@ -17,7 +17,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import QEventLoop, QPoint, QProcess, QSettings, Qt, QTimer
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QFileDialog, QToolBar
+from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox, QToolBar
 
 from toxal_desktop.app import Window, configure_application, find_runner
 from toxal_desktop.field import NodalField
@@ -818,7 +818,8 @@ class DesktopWorkflow(unittest.TestCase):
             with self.subTest(normal=normal):
                 view.plane.setCurrentIndex(normal)
                 view.slider.setValue(index)
-                with patch.object(QFileDialog, "getSaveFileName", return_value=(str(dest.with_suffix("")), "")):
+                requested = dest.with_suffix("") if normal == 0 else dest
+                with patch.object(QFileDialog, "getSaveFileName", return_value=(str(requested), "")):
                     self.win.slice_export_action.trigger()
                 with dest.open(newline="", encoding="ascii") as stream:
                     rows = list(csv.reader(stream))
@@ -847,6 +848,57 @@ class DesktopWorkflow(unittest.TestCase):
         self.assertTrue(self.win.slice_export_action.isEnabled())
         self.assertTrue(self.win.export_slice_to(dest))
         self.assertNotEqual(dest.read_bytes(), before)
+
+    def test_box_exports_retry_after_unavailable_folder_without_changing_chosen_name(self):
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        accepted = self.win.view.canvas.field
+        vtk = self.win.vtk.read_bytes()
+        unavailable = self.directory / "unavailable folder"
+        for action, suffix in ((self.win.export_action, ".VTK"),
+                               (self.win.slice_export_action, ".CSV"),
+                               (self.win.bundle_action, ".ZIP")):
+            with self.subTest(format=suffix):
+                intended = self.directory / ("résultat " + suffix)
+                wrong_name = intended.with_name(intended.name + suffix.lower())
+                wrong_name.write_bytes(b"another file")
+                with patch.object(QFileDialog, "getSaveFileName", return_value=(str(unavailable / intended.name), "")):
+                    action.trigger()
+                self.assertFalse(unavailable.exists())
+                diagnostic = self.win.statusBar().currentMessage()
+                self.assertIn(intended.name, diagnostic)
+                self.assertIn("Choose an existing, writable folder", diagnostic)
+                self.assertIs(accepted, self.win.view.canvas.field)
+                self.assertTrue(action.isEnabled())
+                with (patch.object(QFileDialog, "getSaveFileName", return_value=(str(intended), "")),
+                      patch.object(QMessageBox, "question") as unnecessary_prompt):
+                    action.trigger()
+                    unnecessary_prompt.assert_not_called()
+                self.assertEqual(wrong_name.read_bytes(), b"another file")
+                if suffix == ".VTK":
+                    self.assertEqual(intended.read_bytes(), vtk)
+                elif suffix == ".CSV":
+                    self.assertTrue(intended.read_bytes().startswith(b"x_m,y_m,z_m,temperature_K\n"))
+                else:
+                    with ZipFile(intended) as archive:
+                        self.assertEqual(archive.read("solution.vtk"), vtk)
+
+    def test_box_export_asks_before_overwriting_a_path_with_an_added_suffix(self):
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        requested = self.directory / "existing export"
+        destination = requested.with_suffix(".vtk")
+        destination.write_bytes(b"previous export")
+        buttons = QMessageBox.StandardButton
+        with patch.object(QFileDialog, "getSaveFileName", return_value=(str(requested), "")):
+            with patch.object(QMessageBox, "question", return_value=buttons.No) as confirm:
+                self.win.export_action.trigger()
+                confirm.assert_called_once()
+                self.assertIn(destination.name, confirm.call_args.args[2])
+                self.assertEqual(confirm.call_args.args[-1], buttons.No)
+            self.assertEqual(destination.read_bytes(), b"previous export")
+            self.assertFalse(requested.exists())
+            with patch.object(QMessageBox, "question", return_value=buttons.Yes):
+                self.win.export_action.trigger()
+            self.assertEqual(destination.read_bytes(), self.win.vtk.read_bytes())
 
     def test_study_zip_replays_the_exact_accepted_input_and_field(self):
         self.assertFalse(self.win.bundle_action.isEnabled())

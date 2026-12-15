@@ -73,6 +73,12 @@ pass does not verify an interactive display.
    dialog; use VTK there.
 7. For the shipped wall, the cold face is 325 K and the convective heat rate is 75 W. The status panel also reports the mesh size, CG iteration count and signed heat balance. [Model equations and supported scope](THERMAL_PROJECT.md).
 
+For box study exports, an unavailable destination leaves the displayed result
+intact. Choose an existing, writable folder and export again without rerunning
+the solve. VTK, CSV and study ZIP exports keep the extension you typed
+regardless of case. If Toxal adds the extension and the resulting file already
+exists, it asks before replacing that file.
+
 **File formats and scope.** The client reads schema-1 and schema-2 canonical responses from `toxal-run show PROJECT` and accepts solver response protocol `TOXAL_RESULT 1`. It reads temperatures from the solver's private VTK file and checks its coordinates against the structured grid. Save, open and solve use argument arrays with no shell. The project file contains no executable commands or external output paths. The viewer supports structured box slices, with the full VTK available for external visualization.
 
 The desktop is a separately installed development client. Free-form CAD editing, arbitrary mesh viewing, resumable jobs, recovery after a machine failure, signed installers and user acceptance testing remain open. Qt dependency provenance, license choice and distribution obligations require the owner's review before bundling. [Qt for Python commercial use](https://doc.qt.io/qtforpython-6/commercial/index.html).
