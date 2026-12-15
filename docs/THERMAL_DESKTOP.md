@@ -126,25 +126,47 @@ solvers. On Linux the check also verifies a Qt platform startup failure.
 The CI wheelhouse is a test input, not a redistributed Qt bundle or signed
 installer. For a human trial, use a clean Windows or Linux desktop with no
 previous Toxal configuration. The owner supplies the exact tested revision,
-the platform-specific SDK and wheelhouse, and their checksums through a trusted
-channel. Do not use an SDK or Qt wheel for a different platform.
+the platform-specific SDK and wheelhouse, and their SHA-256 checksums through
+a trusted channel. Check the supplied hashes before using the files. A hash
+from the same untrusted download does not establish who supplied it.
 
-1. Create a fresh Python 3.12 environment. With its Python, install
-   `toxal-thermal-desktop` and `PySide6-Essentials==6.8.3` from the staged
-   wheelhouse using `python -m pip install --no-index --find-links wheelhouse
-   toxal-thermal-desktop PySide6-Essentials==6.8.3`. Run
-   `python -m pip check` and the installed preflight with the staged native
-   solver before launch. No administrator privileges are needed for these steps.
-2. Launch `toxal-desktop` from that environment. Under **Study → Locate solver**,
+1. From a new working directory outside the source checkout, create a fresh
+   Python 3.12 environment. These Linux commands use the current desktop wheel
+   filename as an example; use the exact filename supplied for the trial:
+
+   ~~~sh
+   python3.12 -m venv pilot-venv
+   ./pilot-venv/bin/python -m pip --isolated --disable-pip-version-check install --no-index --only-binary=:all: --find-links ./wheelhouse ./wheelhouse/toxal_thermal_desktop-0.1.0-py3-none-any.whl "PySide6-Essentials==6.8.3" "shiboken6==6.8.3"
+   ./pilot-venv/bin/python -m pip check
+   ./pilot-venv/bin/python -m toxal_desktop --check-install --runner ./toxal-sdk/bin/toxal-run
+   ~~~
+
+   On Windows, run `-m venv pilot-venv` with Python 3.12 (for example,
+   `py -3.12 -m venv pilot-venv` if the Python launcher is installed), then
+   use `.\pilot-venv\Scripts\python.exe` in place of
+   `./pilot-venv/bin/python`. No environment activation or administrator
+   access is needed when Python and the OS runtime dependencies are already
+   installed. For a nondefault SDK layout, use the supplied executable's
+   actual path (with `.exe` on Windows). Quote paths with spaces.
+2. Launch `python -m toxal_desktop` with that same environment's Python.
+   Under **Study → Locate solver**,
    choose the native solver from the staged SDK. Keep the SDK directory intact:
    copying just the executable can leave its shared library behind. Open
    `share/toxal/projects/convecting_wall.toxal` under the same SDK.
 3. Press **F5**. Check that the solve completes and shows 108 nodes, with a
    400 K hot face, 325 K cold face, and 75 W of convective heat flow.
-4. Select **File → Export study bundle…** into a new writable directory. Save
-   the bundle and note the exact source revision, OS, CPU architecture, trial
-   duration, and any step that needed help. For any failure, keep the earliest
-   visible diagnostic rather than marking the trial passed.
+4. Select **File → Export study bundle…** into a new writable directory. Run
+   the [archive verification and exact replay](#verify-an-exported-box-study)
+   commands using the installed Python and the same native executable.
+
+Keep one record per OS and CPU architecture:
+
+| Record | What to capture |
+| --- | --- |
+| What was tested | Exact commit, SDK and wheelhouse identities and hashes, OS release, CPU architecture, Python version, desktop and solver versions |
+| Install and launch | Offline install and `pip check` outcome; preflight status and reported Qt platform; whether a person could open the desktop without help |
+| First study | Visible node count, temperature range and convective power; export and replay outcomes |
+| Decision | Pass, fail or blocked for each step; elapsed time, any assistance needed and the earliest diagnostic. Redact local paths when sharing diagnostics; use only the shipped sample. |
 
 An automated offscreen pass does not satisfy this human trial, prove support
 for every desktop distribution, or qualify commercial redistribution.

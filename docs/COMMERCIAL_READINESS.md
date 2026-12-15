@@ -30,3 +30,10 @@ Earned **12/12** for this workflow. This score describes Engineering Alpha evide
 | Documentation | Format contract, equations, independent checker, benchmark and SDK installation guide | Product manuals, support and release maintenance procedures |
 
 See the [pinned wall verification report](verification/thermal-project-v1.md), [heated cube comparison](verification/heated-cube.md) and [desktop workflow tests](THERMAL_DESKTOP.md). Gate 2 needs clean installation and external evaluation. Gates 3 and 4 additionally require platform qualification, completed security and licensing reviews, acceptance testing and owner approval for distribution.
+
+Use the [desktop pilot record](THERMAL_DESKTOP.md#independent-first-user-trial)
+to collect Gate 2 evidence separately for each intended platform. Keep the
+hosted CI run and installed-package smoke test as engineering evidence; neither
+replaces an interactive first-user trial or approves shipping the tested
+dependencies. Even a successful pilot leaves the commercial release decision
+at **NO-GO** until the later gates are evidenced and approved.
