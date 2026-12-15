@@ -10,6 +10,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 from zipfile import ZipFile
 
@@ -119,6 +120,42 @@ def sha256_file(path):
     return digest.hexdigest()
 
 
+def sdk_manifest(sdk):
+    """Compare SDK layout, file bytes and relative symbolic links."""
+    entries = {}
+    for path in sdk.rglob("*"):
+        name = path.relative_to(sdk).as_posix()
+        if path.is_symlink():
+            target = path.readlink()
+            resolved = path.resolve(strict=True)
+            if target.is_absolute() or not resolved.is_relative_to(sdk):
+                raise ValueError(f"SDK link must resolve within its own installation: {name}")
+            entries[name] = ("link", str(target))
+        elif path.is_dir():
+            entries[name] = ("directory",)
+        elif path.is_file():
+            entries[name] = ("file", sha256_file(path))
+        else:
+            raise ValueError(f"Unsupported SDK entry: {name}")
+    return entries
+
+
+def archive_roundtrip(sdk, root, relocated_sdk):
+    """Exercise a newly created archive, not an arbitrary download."""
+    expected = sdk_manifest(sdk)
+    archive = root / "staged-sdk.tar.gz"
+    with tarfile.open(archive, "w:gz", format=tarfile.PAX_FORMAT) as output:
+        output.add(sdk, arcname=relocated_sdk.name)
+    with tarfile.open(archive, "r:gz") as source:
+        source.extractall(root, filter="data")
+    actual = sdk_manifest(relocated_sdk)
+    if actual != expected:
+        changed = sorted(key for key in expected.keys() | actual.keys()
+                         if expected.get(key) != actual.get(key))
+        raise RuntimeError("Packaged SDK layout or bytes changed: " + ", ".join(changed[:5]))
+    print(f"Staged SDK archive SHA-256: {sha256_file(archive)} ({len(actual)} entries verified).")
+
+
 def verify(sdk, wheelhouse):
     windows = os.name == "nt"
     name = "toxal-run.exe" if windows else "toxal-run"
@@ -137,9 +174,8 @@ def verify(sdk, wheelhouse):
         work.mkdir()
         venv_path = root / "desktop environment"
         relocated_sdk = root / "installed SDK"
-        # A shared build must retain its DLL or origin-relative library layout.
-        # Moving only the native runner leaves the staged package incomplete.
-        shutil.copytree(sdk, relocated_sdk, symlinks=True)
+        # Solve from the unpacked archive, not the originally staged SDK.
+        archive_roundtrip(sdk, root, relocated_sdk)
         runner = installed_file(relocated_sdk, name)
         relocated_source = installed_file(relocated_sdk, "convecting_wall.toxal")
         if (runner != relocated_sdk / expected or relocated_source != relocated_sdk / source):

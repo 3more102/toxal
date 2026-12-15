@@ -101,7 +101,7 @@ python -m pip download --only-binary=:all: --dest wheelhouse "PySide6-Essentials
 python verification/verify_desktop_first_run.py ./toxal-sdk ./wheelhouse
 ~~~
 
-The verifier then works offline. It creates a new virtual environment in a
+The verifier then works offline. It archives and unpacks the staged SDK in a temporary folder, compares the extracted layout and file hashes, and runs the native solver from the unpacked copy. The temporary archive is verification evidence, not a published installer. It creates a new virtual environment in a
 relocated path containing spaces and non-ASCII characters, installs the wheel without access to an
 index, checks dependencies, and uses a fresh preferences directory. It copies
 the full staged SDK without modifying its layout, discovers the relocated solver
