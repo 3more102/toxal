@@ -143,6 +143,30 @@ class DesktopWorkflow(unittest.TestCase):
         self.assertEqual(self.win.runner, original)
         self.assertTrue(self.wait_for_study(lambda: self.click_action(self.win.run_action)))
 
+    def test_missing_solver_can_be_relocated_without_losing_an_accepted_study(self):
+        settings = self.isolated_solver_preferences()()
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        field = self.win.view.canvas.field
+        missing = str(self.directory / "moved-solver" / Path(RUNNER).name)
+        self.win.runner = missing
+        settings.setValue("solver/verified_path", missing)
+        settings.sync()
+        with patch.object(QFileDialog, "getOpenFileName", return_value=("", "")) as picker:
+            self.click_action(self.win.run_action)
+            picker.assert_called_once()
+        self.assertIsNone(self.win.job)
+        self.assertIs(self.win.view.canvas.field, field)
+        self.assertTrue(self.win.export_action.isEnabled())
+        self.assertEqual(settings.value("solver/verified_path"), missing)
+        self.assertIn("unavailable", self.win.console.toPlainText())
+
+        with patch.object(QFileDialog, "getOpenFileName", return_value=(str(RUNNER), "")):
+            self.assertTrue(self.wait_for_study(lambda: self.click_action(self.win.run_action)))
+        self.assertEqual(self.win.runner, RUNNER)
+        self.assertEqual(settings.value("solver/verified_path"), RUNNER)
+        self.assertIsNot(self.win.view.canvas.field, field)
+        self.assertTrue(self.win.export_action.isEnabled())
+
     def test_saved_solver_precedes_discovery_but_explicit_launch_takes_priority(self):
         settings = self.isolated_solver_preferences()()
         name = Path(RUNNER).name

@@ -221,7 +221,14 @@ class Window(QMainWindow):
         return True
 
     def _runner_ready(self):
-        return bool(self.runner) or self.choose_runner()
+        if self.runner:
+            try:
+                if Path(self.runner).is_file():
+                    return True
+            except OSError:
+                pass
+            self._error("The selected solver is unavailable. Locate the installed toxal-run to continue.")
+        return self.choose_runner()
 
     def _invoke(self, *args):
         result = subprocess.run([self.runner, *map(str, args)], capture_output=True,
