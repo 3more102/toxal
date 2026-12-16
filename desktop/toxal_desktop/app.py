@@ -255,10 +255,9 @@ class Window(QMainWindow):
         self.statusBar().showMessage("New thermal project")
 
     def open_dialog(self):
-        if self._discard_or_save():
-            path, _ = QFileDialog.getOpenFileName(self, "Open thermal project", "", "TOXAL projects (*.toxal);;Legacy projects (*." + bytes.fromhex("6e6f7661").decode("ascii") + ")")
-            if path:
-                self.open_path(Path(path))
+        path, _ = QFileDialog.getOpenFileName(self, "Open thermal project", "", "TOXAL projects (*.toxal);;Legacy projects (*." + bytes.fromhex("6e6f7661").decode("ascii") + ")")
+        if path and self._discard_or_save():
+            self.open_path(Path(path))
 
     def open_path(self, path):
         if not self._runner_ready():

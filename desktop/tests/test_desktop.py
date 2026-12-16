@@ -1135,6 +1135,62 @@ class DesktopWorkflow(unittest.TestCase):
         self.assertTrue(self.win.open_path(destination))
         self.assertEqual(self.win.editor.fields["project"].text(), "wall-copy")
 
+    def test_cancelling_open_picker_never_prompts_to_save(self):
+        current = self.directory / "current.toxal"
+        self.assertTrue(self.win.save_to(current))
+        original = current.read_bytes()
+        self.win.editor.fields["project"].setText("unsaved-wall")
+        with (patch.object(QFileDialog, "getOpenFileName", return_value=("", "")) as picker,
+              patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Save) as prompt):
+            self.click_action(self.win.open_action)
+
+        picker.assert_called_once()
+        prompt.assert_not_called()
+        self.assertEqual(current.read_bytes(), original)
+        self.assertEqual(self.win.path, current)
+        self.assertTrue(self.win.dirty)
+        self.assertEqual(self.win.editor.fields["project"].text(), "unsaved-wall")
+
+    def test_open_selection_respects_save_discard_and_cancel(self):
+        current = self.directory / "current.toxal"
+        incoming = self.directory / "incoming.toxal"
+        editor = self.win.editor
+        editor.fields["project"].setText("incoming-wall")
+        self.assertTrue(self.win.save_to(incoming))
+        editor.fields["project"].setText("saved-wall")
+        self.assertTrue(self.win.save_to(current))
+        original = current.read_bytes()
+        buttons = QMessageBox.StandardButton
+
+        for choice in (buttons.Cancel, buttons.Discard, buttons.Save):
+            with self.subTest(choice=choice):
+                self.assertTrue(self.win.open_path(current))
+                editor.fields["project"].setText("unsaved-wall")
+                calls = []
+                def pick(*_):
+                    calls.append("pick")
+                    return str(incoming), ""
+                def confirm(*_):
+                    calls.append("confirm")
+                    return choice
+                with (patch.object(QFileDialog, "getOpenFileName", side_effect=pick),
+                      patch.object(QMessageBox, "question", side_effect=confirm)):
+                    self.click_action(self.win.open_action)
+                self.assertEqual(calls, ["pick", "confirm"])
+                if choice == buttons.Cancel:
+                    self.assertEqual(self.win.path, current)
+                    self.assertTrue(self.win.dirty)
+                    self.assertEqual(editor.fields["project"].text(), "unsaved-wall")
+                else:
+                    self.assertEqual(self.win.path, incoming)
+                    self.assertFalse(self.win.dirty)
+                    self.assertEqual(editor.fields["project"].text(), "incoming-wall")
+                if choice == buttons.Save:
+                    self.assertTrue(self.win.open_path(current))
+                    self.assertEqual(editor.fields["project"].text(), "unsaved-wall")
+                else:
+                    self.assertEqual(current.read_bytes(), original)
+
     def test_invalid_save_solve_and_open_preserve_project(self):
         path = self.directory / "saved.toxal"
         self.assertTrue(self.win.save_to(path))
