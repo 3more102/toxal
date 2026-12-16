@@ -139,7 +139,9 @@ def main():
     parser = argparse.ArgumentParser(description="Verify an exported stationary box-study ZIP.")
     parser.add_argument("bundle", type=Path, help="Desktop study ZIP; no manual extraction required")
     parser.add_argument("--runner", type=Path, help="Run exact replay using a trusted installed toxal-run")
+    parser.add_argument("--json", action="store_true", help="Print a versioned result for CI scripts")
     args = parser.parse_args()
+    report = {"schema_version": 1, "mode": "integrity" if args.runner is None else "exact_replay"}
     try:
         if args.runner is None:
             digest = verify(args.bundle)
@@ -148,8 +150,14 @@ def main():
             digest = replay(args.bundle, args.runner)
             message = "Exact replay: solver summary and VTK match."
     except (BadZipFile, CompressionError, OSError, RuntimeError, ValueError, subprocess.TimeoutExpired) as error:
+        if args.json:
+            print(json.dumps({**report, "ok": False, "error": str(error)}, sort_keys=True))
+            return 1
         parser.exit(1, f"Study verification refused: {error}\n")
-    print(f"{message} VTK SHA-256 {digest}")
+    if args.json:
+        print(json.dumps({**report, "ok": True, "vtk_sha256": digest}, sort_keys=True))
+    else:
+        print(f"{message} VTK SHA-256 {digest}")
     return 0
 
 

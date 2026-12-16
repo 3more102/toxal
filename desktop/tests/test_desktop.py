@@ -998,6 +998,17 @@ class DesktopWorkflow(unittest.TestCase):
         observed = run(bundle, "--runner", RUNNER)
         self.assertEqual(observed.returncode, 0, observed.stderr)
         self.assertIn("Exact replay", observed.stdout)
+        bundle_bytes = bundle.read_bytes()
+        for mode, flags in (("integrity", ()), ("exact_replay", ("--runner", RUNNER))):
+            with self.subTest(mode=mode):
+                observed = run(bundle, "--json", *flags)
+                self.assertEqual(observed.returncode, 0, observed.stderr)
+                self.assertEqual(observed.stderr, "")
+                self.assertEqual(json.loads(observed.stdout), {
+                    "schema_version": 1, "mode": mode, "ok": True,
+                    "vtk_sha256": manifest["entries"]["solution.vtk"]["sha256"],
+                })
+        self.assertEqual(bundle.read_bytes(), bundle_bytes)
 
         def rewrite(name, changed):
             path = self.directory / name
@@ -1011,6 +1022,12 @@ class DesktopWorkflow(unittest.TestCase):
         observed = run(modified)
         self.assertEqual(observed.returncode, 1)
         self.assertIn("digest mismatch", observed.stderr)
+        observed = run(modified, "--json")
+        self.assertEqual(observed.returncode, 1)
+        failure = json.loads(observed.stdout)
+        self.assertEqual(set(failure), {"schema_version", "mode", "ok", "error"})
+        self.assertEqual((failure["schema_version"], failure["mode"], failure["ok"]), (1, "integrity", False))
+        self.assertIn("digest mismatch", failure["error"])
 
         extra = rewrite("extra.zip", {**members, "extra.txt": b"not in the format"})
         observed = run(extra)
@@ -1035,6 +1052,12 @@ class DesktopWorkflow(unittest.TestCase):
         observed = run(altered, "--runner", RUNNER)
         self.assertEqual(observed.returncode, 1)
         self.assertIn("Solver summary differs", observed.stderr)
+        observed = run(altered, "--runner", RUNNER, "--json")
+        self.assertEqual(observed.returncode, 1)
+        self.assertEqual(json.loads(observed.stdout), {
+            "schema_version": 1, "mode": "exact_replay", "ok": False,
+            "error": "Solver summary differs from the archived study.",
+        })
 
     def test_missing_new_field_keeps_only_previous_accepted_result(self):
         self.assertTrue(self.wait_for_study(self.win.start_solve))

@@ -196,6 +196,13 @@ results differently and fail this exact comparison. A matching archive hash
 does not authenticate the author; exact replay is not independent physics
 validation. Use `toxal_desktop.mesh_bundle` instead for imported Gmsh studies.
 
+For a CI script, add `--json` to either box-study command. The verifier writes
+one JSON object to stdout with `schema_version: 1`, `mode` (`integrity` or
+`exact_replay`), and `ok`. A success exits 0 and includes `vtk_sha256`; a refused
+verification exits 1 and includes an `error` string instead. Invalid CLI
+arguments still use argparse diagnostics and exit 2; handle that exit before
+parsing JSON.
+
 ### Inspect an external mesh
 
 Choose **File → Inspect Gmsh mesh…** and select a Gmsh 2.2 or 4.1 ASCII mesh.
