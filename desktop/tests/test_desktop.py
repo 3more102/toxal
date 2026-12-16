@@ -1081,6 +1081,37 @@ class DesktopWorkflow(unittest.TestCase):
             "error": "Solver summary differs from the archived study.",
         })
 
+    def test_file_menu_restores_bundle_without_replacing_active_project(self):
+        path = self.directory / "active.toxal"
+        self.assertTrue(self.win.save_to(path))
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        bundle = self.directory / "archive.zip"
+        self.assertTrue(self.win.export_bundle_to(bundle))
+        with ZipFile(bundle) as zipped:
+            expected = zipped.read("project.toxal")
+        self.win.editor.fields["k"].setText("3")
+        current = self.win.editor.text()
+        root = self.directory / "نسخة محفوظة"
+        dest = Path(str(root) + ".toxal")
+        with (patch.object(QFileDialog, "getOpenFileName", return_value=(str(bundle), "")),
+              patch.object(QFileDialog, "getSaveFileName", return_value=(str(root), "")),
+              patch.object(QMessageBox, "question") as prompt):
+            self.win.restore_action.trigger()
+            self.assertEqual(dest.read_bytes(), expected)
+            self.assertIn("Restored project", self.win.statusBar().currentMessage())
+            dest.write_text("keep existing", encoding="ascii")
+            self.win.restore_action.trigger()
+            self.assertEqual(dest.read_text(encoding="ascii"), "keep existing")
+            self.assertIn("already exists", self.win.statusBar().currentMessage())
+            prompt.assert_not_called()
+        with (patch.object(QFileDialog, "getOpenFileName", return_value=("", "")),
+              patch.object(QFileDialog, "getSaveFileName") as save_picker):
+            self.win.restore_action.trigger()
+            save_picker.assert_not_called()
+        self.assertEqual(self.win.path, path)
+        self.assertTrue(self.win.dirty)
+        self.assertEqual(self.win.editor.text(), current)
+
     def test_missing_new_field_keeps_only_previous_accepted_result(self):
         self.assertTrue(self.wait_for_study(self.win.start_solve))
         returned_summary = self.win.study_output

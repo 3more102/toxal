@@ -196,7 +196,10 @@ results differently and fail this exact comparison. A matching archive hash
 does not authenticate the author; exact replay is not independent physics
 validation. Use `toxal_desktop.mesh_bundle` instead for imported Gmsh studies.
 
-To recover the saved input from a trusted study ZIP, select a new output path:
+To recover the saved input from a trusted study ZIP, use **File → Restore
+project from study ZIP…** and select a new output path. The current project
+and unsaved edits stay open. Use **File → Open** when ready to edit the new
+file. The same operation is available without the desktop:
 
 ```sh
 python -m toxal_desktop.study_bundle "my study.zip" --restore-project "restored.toxal"

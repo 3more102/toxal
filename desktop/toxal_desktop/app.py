@@ -10,6 +10,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from zipfile import BadZipFile
+from zlib import error as CompressionError
 
 from PySide6.QtCore import QIODevice, QProcess, QSaveFile, QSettings, Qt, Signal
 from PySide6.QtGui import QAction, QKeySequence
@@ -25,7 +27,7 @@ from .install_check import probe_runner
 from .mesh_inspection import MeshInspection, _reals, _uint
 from .mesh_study import MeshStudyDialog
 from .step_study import StepStudyDialog
-from .study_bundle import write_study_bundle
+from .study_bundle import restore_project, write_study_bundle
 
 
 _STRUCTURED_RESULT_KEYS = (
@@ -165,6 +167,7 @@ class Window(QMainWindow):
         self.step_action = action(files, "Convert STEP with Gmsh…", self.convert_step_dialog)
         self.mesh_action = action(files, "Inspect Gmsh mesh…", self.inspect_mesh_dialog, on_toolbar=True)
         self.bundle_action = action(files, "Export study bundle…", self.export_bundle_dialog)
+        self.restore_action = action(files, "Restore project from study ZIP…", self.restore_bundle_dialog)
         toolbar.addSeparator()
         self.run_action = action(study, "Solve", self.start_solve, "F5", True)
         self.mesh_solve_action = action(study, "Solve imported Gmsh mesh…", self.mesh_solve_dialog)
@@ -178,7 +181,7 @@ class Window(QMainWindow):
         idle = self.job is None
         self.editor.setEnabled(idle)
         for action in (self.new_action, self.open_action, self.save_action, self.save_as_action,
-                       self.run_action, self.runner_action, self.mesh_action, self.mesh_solve_action, self.step_action):
+                       self.restore_action, self.run_action, self.runner_action, self.mesh_action, self.mesh_solve_action, self.step_action):
             action.setEnabled(idle)
         self.cancel_action.setEnabled(not idle and not self.cancelled)
         self.cancel_action.setText("Cancel inspection" if self.mesh_path else "Cancel solve")
@@ -615,6 +618,26 @@ class Window(QMainWindow):
             return False
         self.statusBar().showMessage("Exported VTK result")
         return True
+
+    def restore_bundle_dialog(self):
+        if not self.restore_action.isEnabled():
+            return
+        archive, _ = QFileDialog.getOpenFileName(
+            self, "Select stationary box study ZIP", "", "Toxal study bundle (*.zip)")
+        if not archive:
+            return
+        selection, _ = QFileDialog.getSaveFileName(
+            self, "Restore as a new project", str(Path(archive).with_suffix(".toxal")),
+            "TOXAL projects (*.toxal)", options=QFileDialog.Option.DontConfirmOverwrite)
+        if not selection:
+            return
+        target = Path(selection if selection.lower().endswith(".toxal") else selection + ".toxal")
+        try:
+            restore_project(archive, target)
+        except (BadZipFile, CompressionError, OSError, RuntimeError, ValueError) as error:
+            self._error(f"Could not restore {target.name}: {error}")
+            return
+        self.statusBar().showMessage(f"Restored project {target.name}. Use File → Open to edit it.")
 
     def export_bundle_dialog(self):
         if not self.bundle_action.isEnabled():
