@@ -1009,6 +1009,22 @@ class DesktopWorkflow(unittest.TestCase):
                     "vtk_sha256": manifest["entries"]["solution.vtk"]["sha256"],
                 })
         self.assertEqual(bundle.read_bytes(), bundle_bytes)
+        restored = self.directory / "استعادة.TOXAL"
+        observed = run(bundle, "--restore-project", str(restored), "--json")
+        self.assertEqual(observed.returncode, 0, observed.stderr)
+        self.assertEqual(json.loads(observed.stdout), {
+            "schema_version": 1, "mode": "restore_project", "ok": True,
+            "vtk_sha256": manifest["entries"]["solution.vtk"]["sha256"],
+        })
+        self.assertEqual(restored.read_bytes(), members["project.toxal"])
+        self.assertTrue(self.win.open_path(restored))
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        self.assertEqual(self.win.vtk.read_bytes(), members["solution.vtk"])
+        restored.write_bytes(b"existing project")
+        observed = run(bundle, "--restore-project", str(restored))
+        self.assertEqual(observed.returncode, 1)
+        self.assertEqual(restored.read_bytes(), b"existing project")
+        self.assertEqual(bundle.read_bytes(), bundle_bytes)
 
         def rewrite(name, changed):
             path = self.directory / name
@@ -1028,6 +1044,12 @@ class DesktopWorkflow(unittest.TestCase):
         self.assertEqual(set(failure), {"schema_version", "mode", "ok", "error"})
         self.assertEqual((failure["schema_version"], failure["mode"], failure["ok"]), (1, "integrity", False))
         self.assertIn("digest mismatch", failure["error"])
+        no_output = self.directory / "not-restored.toxal"
+        observed = run(modified, "--restore-project", str(no_output))
+        self.assertEqual(observed.returncode, 1)
+        self.assertIn("digest mismatch", observed.stderr)
+        self.assertFalse(no_output.exists())
+        self.assertEqual(list(self.directory.glob(".toxal-restore-*")), [])
 
         extra = rewrite("extra.zip", {**members, "extra.txt": b"not in the format"})
         observed = run(extra)

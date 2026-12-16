@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -113,6 +114,23 @@ def verify(bundle):
     return _verified_entries(Path(bundle))["solution.vtk"]["sha256"]
 
 
+def restore_project(bundle, destination):
+    """Verify the whole ZIP, then publish its saved input without overwriting."""
+    destination = Path(destination)
+    if destination.suffix.lower() != ".toxal":
+        raise ValueError("Restore destination requires a .toxal extension.")
+    with tempfile.TemporaryDirectory(prefix=".toxal-restore-", dir=destination.parent) as directory:
+        staged = Path(directory) / "project.toxal"
+        entries = _verified_entries(Path(bundle), staged)
+        try:
+            # Staging on the same filesystem makes publication atomic. A link
+            # never replaces an existing entry, including a concurrent creator.
+            os.link(staged, destination)
+        except FileExistsError as error:
+            raise ValueError("Restore destination already exists; choose a new file.") from error
+        return entries["solution.vtk"]["sha256"]
+
+
 def replay(bundle, runner):
     """Use an explicitly supplied trusted runner and require exact output."""
     executable = Path(runner).resolve(strict=True)
@@ -138,12 +156,19 @@ def replay(bundle, runner):
 def main():
     parser = argparse.ArgumentParser(description="Verify an exported stationary box-study ZIP.")
     parser.add_argument("bundle", type=Path, help="Desktop study ZIP; no manual extraction required")
-    parser.add_argument("--runner", type=Path, help="Run exact replay using a trusted installed toxal-run")
+    operation = parser.add_mutually_exclusive_group()
+    operation.add_argument("--runner", type=Path, help="Run exact replay using a trusted installed toxal-run")
+    operation.add_argument("--restore-project", type=Path, metavar="NEW.toxal",
+                           help="Verify the ZIP and save its input to a new project file without running the solver")
     parser.add_argument("--json", action="store_true", help="Print a versioned result for CI scripts")
     args = parser.parse_args()
-    report = {"schema_version": 1, "mode": "integrity" if args.runner is None else "exact_replay"}
+    mode = "restore_project" if args.restore_project is not None else "exact_replay" if args.runner else "integrity"
+    report = {"schema_version": 1, "mode": mode}
     try:
-        if args.runner is None:
+        if args.restore_project is not None:
+            digest = restore_project(args.bundle, args.restore_project)
+            message = "Archive verified; project restored. Solver not run."
+        elif args.runner is None:
             digest = verify(args.bundle)
             message = "Archive hashes and sizes match; solver not run."
         else:
