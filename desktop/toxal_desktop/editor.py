@@ -199,11 +199,25 @@ class ModelEditor(QWidget):
         values.update(material_values)
         values.update(zip(("lx", "ly", "lz"), geometry[3:6], strict=True))
         values.update(zip(("nx", "ny", "nz"), mesh[4:7], strict=True))
+        # Decode all boundary rows before applying any values to the editor.
+        # In particular, passing malformed rows to set_boundary can otherwise
+        # leave the editor showing a different model from the accepted result.
+        selections = {}
+        for row in rows[8:-1]:
+            if len(row) < 5:
+                raise ValueError("The solver returned an invalid boundary record.")
+            record, study_id, geometry_id, side, kind, *parameters = row
+            arity = {"temperature": 1, "outward_flux": 1, "convection": 2}
+            if (record != "boundary" or study_id != values["study"] or
+                    geometry_id != values["geometry"] or side not in SIDES or
+                    side in selections or len(parameters) != arity.get(kind)):
+                raise ValueError("The solver returned an invalid boundary record.")
+            selections[side] = (kind, *parameters)
+
         self.material_mode.setCurrentIndex(self.material_mode.findData(material_mode))
         for key, value in values.items():
             self.fields[key].setText(value)
         self._material_mode_changed()
         self.preconditioner.setCurrentText(solver[3])
-        selections = {row[3]: row[4:] for row in rows[8:-1]}
         for side in SIDES:
             self.set_boundary(side, *selections.get(side, ["insulated"]))

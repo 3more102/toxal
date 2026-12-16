@@ -1151,6 +1151,36 @@ class DesktopWorkflow(unittest.TestCase):
         self.assertEqual(self.win.editor.fields["k"].text(), "-1")
         self.assertEqual(self.win.path, path)
 
+    def test_malformed_show_boundary_does_not_replace_current_project(self):
+        current = self.directory / "current.toxal"
+        incoming = self.directory / "incoming.toxal"
+        editor = self.win.editor
+        editor.fields["project"].setText("current-wall")
+        self.assertTrue(self.win.save_to(current))
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        accepted = self.win.view.canvas.field
+        output = self.win.study_output
+        before = editor.text()
+        # Use real canonical output, then simulate a successful runner giving a
+        # malformed response for a different (non-current) project.
+        canonical = self.win._invoke("show", current).replace("project current-wall", "project incoming-wall")
+        boundary = next(line for line in canonical.splitlines() if " xmax convection " in line)
+        for record in ("boundary", boundary + " extra",
+                       boundary.replace("convection", "unknown"),
+                       boundary.replace("xmax", "xcenter"),
+                       boundary.replace("xmax", "xmin")):
+            with self.subTest(record=record), patch.object(
+                self.win, "_invoke", return_value=canonical.replace(boundary, record)
+            ):
+                self.assertFalse(self.win.open_path(incoming))
+                self.assertIn("boundary record", self.win.console.toPlainText())
+                self.assertEqual(editor.text(), before)
+                self.assertEqual(self.win.path, current)
+                self.assertFalse(self.win.dirty)
+                self.assertIs(self.win.view.canvas.field, accepted)
+                self.assertIs(self.win.study_output, output)
+                self.assertTrue(self.win.export_action.isEnabled())
+
     def test_schema_two_anisotropic_editor_round_trip_and_solve(self):
         editor = self.win.editor
         editor.fields["project"].setText("anisotropic-wall")
