@@ -1,5 +1,6 @@
 """Toxal desktop front end for the versioned thermal solver process."""
 import csv
+from dataclasses import dataclass
 import os
 import hashlib
 from html import escape
@@ -73,6 +74,15 @@ def find_runner(explicit):
     return legacy if legacy and Path(legacy).is_file() else shutil.which(name)
 
 
+@dataclass(frozen=True)
+class PendingBoxStudy:
+    workspace: tempfile.TemporaryDirectory
+    project: Path
+    vtk: Path
+    geometry: tuple[str, ...]
+    input_digest: dict
+
+
 class Window(QMainWindow):
     study_finished = Signal(bool)
     mesh_inspection_finished = Signal(bool)
@@ -83,10 +93,10 @@ class Window(QMainWindow):
         self.workspace = tempfile.TemporaryDirectory(prefix="toxal-thermal-")
         self.snapshot = Path(self.workspace.name) / "snapshot.toxal"
         self.study_workspace = None
+        self.pending_study = None
         self.study_project = None
         self.study_output = None
         self.study_input_digest = self.study_field_digest = None
-        self.study_geometry = None
         self.vtk = None
         self.path = None
         self.dirty = False
@@ -181,7 +191,6 @@ class Window(QMainWindow):
         self.summary.clear()
         self.study_project = self.vtk = self.study_output = None
         self.study_input_digest = self.study_field_digest = None
-        self.study_geometry = None
         if self.study_workspace is not None:
             self.study_workspace.cleanup()
             self.study_workspace = None
@@ -310,28 +319,35 @@ class Window(QMainWindow):
         self.statusBar().showMessage("Saved project")
         return True
 
+    def _show_solve_failure(self):
+        if self.study_output is not None:
+            status = self.statusBar().currentMessage().rstrip(".")
+            self.statusBar().showMessage(f"{status}. Showing the previous accepted study.")
+
     def start_solve(self):
         if self.job is not None or not self._runner_ready():
             return
-        self._clear_result()
         self.console.clear()
+        workspace = None
         try:
-            text = self.editor.text()
-            self.study_geometry = tuple(self.editor.fields[key].text().strip()
-                                        for key in ("nx", "ny", "nz", "lx", "ly", "lz"))
-            self.study_workspace = tempfile.TemporaryDirectory(prefix="study-", dir=self.workspace.name)
-            job_path = Path(self.study_workspace.name)
-            self.study_project = job_path / "project.toxal"
-            self.vtk = job_path / "solution.vtk"
-            self.study_project.write_text(text, encoding="ascii")
-            serialized = self.study_project.read_bytes()
-            self.study_input_digest = {"bytes": len(serialized), "sha256": hashlib.sha256(serialized).hexdigest()}
+            serialized = self.editor.text().encode("ascii")
+            geometry = tuple(self.editor.fields[key].text().strip()
+                             for key in ("nx", "ny", "nz", "lx", "ly", "lz"))
+            workspace = tempfile.TemporaryDirectory(prefix="study-", dir=self.workspace.name)
+            job_path = Path(workspace.name)
+            project = job_path / "project.toxal"
+            vtk = job_path / "solution.vtk"
+            project.write_bytes(serialized)
+            digest = {"bytes": len(serialized), "sha256": hashlib.sha256(serialized).hexdigest()}
+            self.pending_study = PendingBoxStudy(workspace, project, vtk, geometry, digest)
         except (OSError, ValueError) as error:
-            self._clear_result()
+            if workspace is not None:
+                workspace.cleanup()
             self._error(error)
+            self._show_solve_failure()
             self._controls()
             return
-        self._start_job(["solve", str(self.study_project), "--vtk", str(self.vtk)],
+        self._start_job(["solve", str(project), "--vtk", str(vtk)],
                         "Solving stationary heat conduction…")
 
     def convert_step_dialog(self):
@@ -422,14 +438,21 @@ class Window(QMainWindow):
                 if (data["project"] != self.editor.fields["project"].text().strip() or
                         data["study"] != self.editor.fields["study"].text().strip()):
                     raise ValueError("Result belongs to a different project or study.")
-                if self.study_geometry is None:
+                pending = self.pending_study
+                if pending is None:
                     raise ValueError("The staged structured study is no longer active.")
-                divisions = tuple(map(int, self.study_geometry[:3]))
-                lengths = tuple(map(float, self.study_geometry[3:]))
+                # A result may only replace the one associated with the same current input.
+                current_digest = hashlib.sha256(self.editor.text().encode("ascii")).hexdigest()
+                with pending.project.open("rb") as source:
+                    staged_digest = hashlib.sha256(source.read(pending.input_digest["bytes"] + 1)).hexdigest()
+                if current_digest != pending.input_digest["sha256"] or staged_digest != current_digest:
+                    raise ValueError("The structured study input changed while solving.")
+                divisions = tuple(map(int, pending.geometry[:3]))
+                lengths = tuple(map(float, pending.geometry[3:]))
                 if (data["nodes"] != math.prod(n + 1 for n in divisions)
                         or data["tetrahedra"] != 6 * math.prod(divisions)):
                     raise ValueError("Mesh counts disagree with the structured solver summary.")
-                field = NodalField.read(self.vtk, divisions)
+                field = NodalField.read(pending.vtk, divisions)
                 field.verify_box_axes(divisions, lengths)
                 # Both native writers serialize the same doubles at round-trip precision.
                 if (min(field.values), max(field.values)) != (data["min_K"], data["max_K"]):
@@ -438,6 +461,14 @@ class Window(QMainWindow):
                            f"Temperature {float(data['min_K']):.8g} – {float(data['max_K']):.8g} K    "
                            f"Convective power {float(data['convection_out_W']):.8g} W    "
                            f"Heat balance defect {float(data['balance_defect_W']):.4g} W")
+                # Adopt the new workspace only after its response and field agree.
+                if self.study_workspace is not None:
+                    self.study_workspace.cleanup()
+                self.study_workspace = pending.workspace
+                self.study_project = pending.project
+                self.vtk = pending.vtk
+                self.study_input_digest = pending.input_digest
+                self.pending_study = None
                 self.view.set_field(field)
                 self.study_output = accepted_output
                 self.study_field_digest = field.source_digest
@@ -454,8 +485,11 @@ class Window(QMainWindow):
         self.job = None
         inspecting = self.mesh_path is not None
         self.mesh_path = None
+        if self.pending_study is not None:
+            self.pending_study.workspace.cleanup()
+            self.pending_study = None
         if not ok and not inspecting:
-            self._clear_result()
+            self._show_solve_failure()
         self._controls()
         (self.mesh_inspection_finished if inspecting else self.study_finished).emit(ok)
 

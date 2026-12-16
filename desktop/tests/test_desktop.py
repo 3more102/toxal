@@ -1019,10 +1019,12 @@ class DesktopWorkflow(unittest.TestCase):
         self.assertEqual(observed.returncode, 1)
         self.assertIn("Solver summary differs", observed.stderr)
 
-    def test_successful_response_without_its_own_field_cannot_export_old_result(self):
+    def test_missing_new_field_keeps_only_previous_accepted_result(self):
         self.assertTrue(self.wait_for_study(self.win.start_solve))
         returned_summary = self.win.study_output
         previous_vtk = self.win.vtk
+        previous_field = self.win.view.canvas.field
+        previous_summary = self.win.summary.text()
         self.assertTrue(previous_vtk.is_file())
 
         class SummaryOnlyProcess(QProcess):
@@ -1034,8 +1036,67 @@ class DesktopWorkflow(unittest.TestCase):
 
         with patch("toxal_desktop.app.QProcess", SummaryOnlyProcess):
             self.assertFalse(self.wait_for_study(self.win.start_solve))
+        self.assertTrue(previous_vtk.is_file())
+        self.assertEqual(self.win.vtk, previous_vtk)
+        self.assertIs(self.win.view.canvas.field, previous_field)
+        self.assertEqual(self.win.summary.text(), previous_summary)
+        self.assertIn("Showing the previous accepted study", self.win.statusBar().currentMessage())
+        self.assertTrue(self.win.export_action.isEnabled())
+        self.assertTrue(self.win.slice_export_action.isEnabled())
+        self.assertTrue(self.win.bundle_action.isEnabled())
+        archive = self.directory / "retained.zip"
+        self.assertTrue(self.win.export_bundle_to(archive))
+        with ZipFile(archive) as bundle:
+            self.assertEqual(bundle.read("solver-result.txt"), returned_summary)
+            self.assertEqual(bundle.read("solution.vtk"), previous_vtk.read_bytes())
+        self.assertEqual(list(Path(self.win.workspace.name).glob("study-*")), [previous_vtk.parent])
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        self.assertNotEqual(self.win.vtk, previous_vtk)
         self.assertFalse(previous_vtk.exists())
-        self.assertFalse(self.win.export_action.isEnabled())
+        self.assertTrue(self.win.vtk.is_file())
+
+    def test_repeat_solve_cancel_and_exit_preserve_result_until_model_edit(self):
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        previous = self.win.vtk
+
+        class RepeatProcess(QProcess):
+            script = "import sys; sys.stderr.write('synthetic solve failure'); sys.exit(4)"
+
+            def setProgram(self, _program):
+                super().setProgram(sys.executable)
+
+            def setArguments(self, _arguments):
+                super().setArguments(["-c", self.script])
+
+        with patch("toxal_desktop.app.QProcess", RepeatProcess):
+            self.assertFalse(self.wait_for_study(self.win.start_solve))
+        self.assertEqual(self.win.vtk, previous)
+        self.assertIn("synthetic solve failure", self.win.console.toPlainText())
+
+        class MissingRepeatProcess(QProcess):
+            def setProgram(process, _program):
+                QProcess.setProgram(process, str(self.directory / "missing-repeat-solver"))
+
+        with patch("toxal_desktop.app.QProcess", MissingRepeatProcess):
+            self.assertFalse(self.wait_for_study(self.win.start_solve))
+        self.assertEqual(self.win.vtk, previous)
+        self.assertIn("Showing the previous accepted study", self.win.statusBar().currentMessage())
+
+        def start_and_cancel():
+            self.click_action(self.win.run_action)
+            self.assertTrue(self.win.job.waitForStarted(5000))
+            self.assertEqual(self.win.vtk, previous)
+            self.assertFalse(self.win.export_action.isEnabled())
+            self.click_action(self.win.cancel_action)
+
+        with (patch.object(RepeatProcess, "script", "import time; time.sleep(30)"),
+              patch("toxal_desktop.app.QProcess", RepeatProcess)):
+            self.assertFalse(self.wait_for_study(start_and_cancel))
+        self.assertIn("Solve cancelled. Showing the previous accepted study", self.win.statusBar().currentMessage())
+        self.assertTrue(self.win.bundle_action.isEnabled())
+        self.assertTrue(previous.is_file())
+        self.win.editor.fields["lx"].setText("0.137")
+        self.assertFalse(previous.exists())
         self.assertFalse(self.win.bundle_action.isEnabled())
         self.assertIsNone(self.win.view.canvas.field)
 
@@ -1069,6 +1130,7 @@ class DesktopWorkflow(unittest.TestCase):
             with patch("toxal_desktop.app.QProcess", FieldAndSummaryProcess):
                 return self.wait_for_study(self.win.start_solve)
 
+        self.win.new_project()
         for payload in fixtures:
             with self.subTest(payload=payload[:320]):
                 self.assertFalse(run_response(payload))
@@ -1113,7 +1175,9 @@ class DesktopWorkflow(unittest.TestCase):
                 fixture.write_text("\n".join(modified) + "\n", encoding="ascii")
                 with patch("toxal_desktop.app.QProcess", FieldAndSummaryProcess):
                     self.assertEqual(self.wait_for_study(self.win.start_solve), name == "original")
-                self.assertEqual(self.win.bundle_action.isEnabled(), name == "original")
+                self.assertTrue(self.win.bundle_action.isEnabled())
+                if name != "original":
+                    self.assertIn("Showing the previous accepted study", self.win.statusBar().currentMessage())
 
     def test_save_as_requires_confirmation_for_collision_after_adding_suffix(self):
         current = self.directory / "current.toxal"
@@ -1330,7 +1394,11 @@ class DesktopWorkflow(unittest.TestCase):
 
     def test_missing_solver_and_damaged_result_are_reported(self):
         self.win.runner = str(self.directory / "absent-solver")
-        self.assertFalse(self.wait_for_study(self.win.start_solve))
+        with patch.object(QFileDialog, "getOpenFileName", return_value=("", "")) as picker:
+            self.click_action(self.win.run_action)
+            picker.assert_called_once()
+        self.assertIsNone(self.win.job)
+        self.assertIn("unavailable", self.win.console.toPlainText())
         self.assertTrue(self.win.run_action.isEnabled())
         self.win.runner = RUNNER
         self.assertTrue(self.wait_for_study(self.win.start_solve))
