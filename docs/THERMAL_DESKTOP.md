@@ -168,6 +168,10 @@ Keep one record per OS and CPU architecture:
 | First study | Visible node count, temperature range and convective power; export and replay outcomes |
 | Decision | Pass, fail or blocked for each step; elapsed time, any assistance needed and the earliest diagnostic. Redact local paths when sharing diagnostics; use only the shipped sample. |
 
+The clean-install automated check also verifies and restores the exported ZIP
+using the installed wheel, verifies that an existing file cannot be overwritten,
+and re-solves the restored wall to compare the field and solver summary.
+
 An automated offscreen pass does not satisfy this human trial, prove support
 for every desktop distribution, or qualify commercial redistribution.
 

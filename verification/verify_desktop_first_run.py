@@ -69,7 +69,7 @@ def exercise(runner, project):
             raise RuntimeError("First-run bundle export failed: " + window.console.toPlainText())
         verify_export(runner, archive)
         print(f"Clean installed desktop solved {len(field.values)} nodes; max error {error:.9g} K.")
-        print("First-run exported package reproduced the field and solver summary exactly.")
+        print("First-run ZIP passed installed verification, recovery and exact re-solve.")
     finally:
         window.close()
         app.processEvents()
@@ -94,8 +94,39 @@ def verify_export(runner, archive):
             raise RuntimeError(f"First-run bundle integrity mismatch: {name}")
     with tempfile.TemporaryDirectory(prefix="Toxal first replay ", dir=archive.parent) as tmp:
         work = Path(tmp)
-        source = work / "project.toxal"
-        source.write_bytes(files["project.toxal"])
+        source = work / "restored – استعادة.toxal"
+        archive_digest = sha256_file(archive)
+        field_digest = manifest["entries"]["solution.vtk"]["sha256"]
+
+        def installed_verifier(*args):
+            return subprocess.run(
+                [sys.executable, "-I", "-m", "toxal_desktop.study_bundle", str(archive),
+                 "--json", *map(str, args)],
+                cwd=work, capture_output=True, text=True, check=False, timeout=30,
+            )
+
+        def require_success(mode, *args):
+            checked = installed_verifier(*args)
+            expected = {"schema_version": 1, "mode": mode, "ok": True,
+                        "vtk_sha256": field_digest}
+            if checked.returncode or json.loads(checked.stdout) != expected:
+                raise RuntimeError(f"Installed verifier failed {mode}: {checked.stdout}{checked.stderr}")
+
+        require_success("integrity")
+        require_success("restore_project", "--restore-project", source)
+        if source.read_bytes() != files["project.toxal"]:
+            raise RuntimeError("Installed restore did not recover the exported project bytes")
+        existing = b"preserve this existing file"
+        source.write_bytes(existing)
+        refused = installed_verifier("--restore-project", source)
+        if (refused.returncode != 1 or json.loads(refused.stdout).get("ok") is not False
+                or source.read_bytes() != existing):
+            raise RuntimeError(f"Installed restore did not protect an existing file: {refused.stdout}{refused.stderr}")
+        source.unlink()
+        require_success("restore_project", "--restore-project", source)
+        require_success("exact_replay", "--runner", runner)
+        if sha256_file(archive) != archive_digest:
+            raise RuntimeError("Installed verification or restore modified the input archive")
         result = work / "replayed.vtk"
         solved = subprocess.run(
             [str(runner), "solve", str(source), "--vtk", str(result)],
