@@ -108,6 +108,9 @@ class Window(QMainWindow):
         self.view = FieldView()
         self.summary = QLabel()
         self.summary.setWordWrap(True)
+        self.result_notice = QLabel("Showing the previous accepted study. The latest solve did not complete.")
+        self.result_notice.setWordWrap(True)
+        self.result_notice.hide()
         self.console = QPlainTextEdit()
         self.console.setReadOnly(True)
         self.console.setAccessibleName("Solver diagnostics")
@@ -122,6 +125,7 @@ class Window(QMainWindow):
         layout = QVBoxLayout(result)
         layout.addWidget(self.view, 1)
         layout.addWidget(self.summary)
+        layout.addWidget(self.result_notice)
         layout.addWidget(self.mesh_details)
         layout.addWidget(self.console)
         split = QSplitter(Qt.Orientation.Horizontal)
@@ -189,6 +193,7 @@ class Window(QMainWindow):
     def _clear_result(self):
         self.view.set_field(None)
         self.summary.clear()
+        self.result_notice.hide()
         self.study_project = self.vtk = self.study_output = None
         self.study_input_digest = self.study_field_digest = None
         if self.study_workspace is not None:
@@ -321,6 +326,7 @@ class Window(QMainWindow):
 
     def _show_solve_failure(self):
         if self.study_output is not None:
+            self.result_notice.show()
             status = self.statusBar().currentMessage().rstrip(".")
             self.statusBar().showMessage(f"{status}. Showing the previous accepted study.")
 
@@ -473,6 +479,7 @@ class Window(QMainWindow):
                 self.study_output = accepted_output
                 self.study_field_digest = field.source_digest
                 self.summary.setText(summary)
+                self.result_notice.hide()
                 self.console.setPlainText("\n".join(output))
                 self.statusBar().showMessage("Study complete")
                 ok = True

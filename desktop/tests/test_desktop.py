@@ -873,6 +873,23 @@ class DesktopWorkflow(unittest.TestCase):
         self.assertTrue(self.win.export_slice_to(dest))
         self.assertNotEqual(dest.read_bytes(), before)
 
+    def test_repeat_box_solve_keeps_compared_slice_until_model_changes(self):
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        view = self.win.view
+        view.plane.setCurrentIndex(0)
+        view.slider.setValue(view.slider.maximum())
+        self.assertEqual(view.slider.value(), 8)
+        first = self.directory / "first.csv"
+        second = self.directory / "second.csv"
+        self.assertTrue(self.win.export_slice_to(first))
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        self.assertTrue(self.win.export_slice_to(second))
+        self.assertEqual((view.canvas.normal, view.canvas.level), (0, 8))
+        self.assertEqual(first.read_bytes(), second.read_bytes())
+        self.win.editor.fields["nx"].setText("10")
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        self.assertEqual(view.slider.value(), 5)
+
     def test_box_exports_retry_after_unavailable_folder_without_changing_chosen_name(self):
         self.assertTrue(self.wait_for_study(self.win.start_solve))
         accepted = self.win.view.canvas.field
@@ -1046,12 +1063,15 @@ class DesktopWorkflow(unittest.TestCase):
         self.assertTrue(self.win.bundle_action.isEnabled())
         archive = self.directory / "retained.zip"
         self.assertTrue(self.win.export_bundle_to(archive))
+        self.assertTrue(self.win.result_notice.isVisible())  # Export status is unrelated.
+        self.assertIn("previous accepted study", self.win.result_notice.text())
         with ZipFile(archive) as bundle:
             self.assertEqual(bundle.read("solver-result.txt"), returned_summary)
             self.assertEqual(bundle.read("solution.vtk"), previous_vtk.read_bytes())
         self.assertEqual(list(Path(self.win.workspace.name).glob("study-*")), [previous_vtk.parent])
         self.assertTrue(self.wait_for_study(self.win.start_solve))
         self.assertNotEqual(self.win.vtk, previous_vtk)
+        self.assertFalse(self.win.result_notice.isVisible())
         self.assertFalse(previous_vtk.exists())
         self.assertTrue(self.win.vtk.is_file())
 

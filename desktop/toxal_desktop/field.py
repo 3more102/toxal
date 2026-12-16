@@ -286,10 +286,16 @@ class FieldView(QWidget):
         self.set_field(None)
 
     def set_field(self, field):
+        previous = self.canvas.field
+        same_grid = field is not None and previous is not None and field.axes == previous.axes
         self.canvas.set_field(field)
         self.plane.setEnabled(field is not None)
         self.slider.setEnabled(field is not None)
-        self._plane_changed()
+        if same_grid:
+            # Keep the user's comparison plane and level across a repeat solve.
+            self._slice_changed()
+        else:
+            self._plane_changed()
 
     def _plane_changed(self):
         field = self.canvas.field
