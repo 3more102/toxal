@@ -694,6 +694,11 @@ class Window(QMainWindow):
         return True
 
     def closeEvent(self, event):
+        # Cancelling the unsaved-project dialog (or its Save as picker)
+        # means the window stays open. Do not stop its running study.
+        if not self._discard_or_save():
+            event.ignore()
+            return
         if self.job is not None:
             job = self.job
             self.cancel()
@@ -701,9 +706,6 @@ class Window(QMainWindow):
             if self.job is not None:
                 event.ignore()
                 return
-        if not self._discard_or_save():
-            event.ignore()
-            return
         self._clear_result()
         self.workspace.cleanup()
         event.accept()

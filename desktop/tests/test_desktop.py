@@ -1534,6 +1534,38 @@ class DesktopWorkflow(unittest.TestCase):
         self.assertAlmostEqual(min(field.values), 325.0, delta=2e-8)
         self.assertAlmostEqual(max(field.values), 400.0, delta=2e-8)
 
+    def test_cancel_close_keeps_running_unsaved_solve(self):
+        self.win.editor.fields["lx"].setText("0.137")
+        buttons = QMessageBox.StandardButton
+
+        class SlowProcess(QProcess):
+            def setProgram(self, _program):
+                super().setProgram(sys.executable)
+
+            def setArguments(self, _arguments):
+                super().setArguments(["-c", "import time; time.sleep(30)"])
+
+        with patch("toxal_desktop.app.QProcess", SlowProcess):
+            self.click_action(self.win.run_action)
+            running = self.win.job
+            self.assertTrue(running.waitForStarted(5000))
+            pending = self.win.pending_study.project
+            for choice in (buttons.Cancel, buttons.Save):
+                # The Save path also declines closure if its file picker is cancelled.
+                with (patch.object(QMessageBox, "question", return_value=choice),
+                      patch.object(QFileDialog, "getSaveFileName", return_value=("", ""))):
+                    self.assertFalse(self.win.close())
+                self.assertIs(self.win.job, running)
+                self.assertFalse(self.win.cancelled)
+                self.assertEqual(running.state(), QProcess.ProcessState.Running)
+                self.assertTrue(pending.is_file())
+                self.assertTrue(self.win.dirty)
+
+            with patch.object(QMessageBox, "question", return_value=buttons.Discard):
+                self.assertTrue(self.win.close())
+            self.assertIsNone(self.win.job)
+            self.assertFalse(pending.exists())
+
     def test_cancel_then_solve_a_new_snapshot(self):
         for key in ("nx", "ny", "nz"):
             self.win.editor.fields[key].setText("32")
