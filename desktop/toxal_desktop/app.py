@@ -101,6 +101,7 @@ class Window(QMainWindow):
         self.study_input_digest = self.study_field_digest = None
         self.vtk = None
         self.path = None
+        self.project_fingerprint = None
         self.dirty = False
         self.loading = False
         self.job = None
@@ -272,6 +273,7 @@ class Window(QMainWindow):
         finally:
             self.loading = False
         self.path = None
+        self.project_fingerprint = None
         self.dirty = False
         self._clear_result()
         self.console.clear()
@@ -283,11 +285,22 @@ class Window(QMainWindow):
         if path and self._discard_or_save():
             self.open_path(Path(path))
 
+    @staticmethod
+    def _project_fingerprint(path):
+        digest = hashlib.sha256()
+        with path.open("rb") as source:
+            while chunk := source.read(65536):
+                digest.update(chunk)
+        return digest.digest()
+
     def open_path(self, path):
         if not self._runner_ready():
             return False
         try:
+            fingerprint = self._project_fingerprint(path)
             canonical = self._invoke("show", path)
+            if self._project_fingerprint(path) != fingerprint:
+                raise ValueError("Project file changed while opening. Try again.")
             self.loading = True
             self.editor.load_canonical(canonical)
         except (ValueError, IndexError, OSError, subprocess.TimeoutExpired) as error:
@@ -296,6 +309,7 @@ class Window(QMainWindow):
         finally:
             self.loading = False
         self.path = path
+        self.project_fingerprint = fingerprint
         self.dirty = False
         self._clear_result()
         self.console.clear()
@@ -316,12 +330,23 @@ class Window(QMainWindow):
         if not self._runner_ready():
             return False
         try:
+            # Detect edits made before Save; this check is not a filesystem lock.
+            if self.path is not None and path.resolve() == self.path.resolve():
+                try:
+                    current = self._project_fingerprint(path)
+                except FileNotFoundError:
+                    current = None
+                if current is None or current != self.project_fingerprint:
+                    raise ValueError("Project file changed or was removed on disk. "
+                                     "Use Save as to keep your edits in a new file.")
             self.snapshot.write_text(self.editor.text(), encoding="ascii")
             self._invoke("save-as", self.snapshot, path)
+            fingerprint = self._project_fingerprint(path)
         except (ValueError, OSError, subprocess.TimeoutExpired) as error:
             self._error(error)
             return False
         self.path = path
+        self.project_fingerprint = fingerprint
         self.dirty = False
         self._controls()
         self.statusBar().showMessage("Saved project")

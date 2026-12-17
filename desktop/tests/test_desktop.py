@@ -1375,6 +1375,70 @@ class DesktopWorkflow(unittest.TestCase):
                 else:
                     self.assertEqual(current.read_bytes(), original)
 
+    def test_external_project_change_cannot_be_overwritten_by_save(self):
+        current = self.directory / "current.toxal"
+        editor = self.win.editor
+        editor.fields["project"].setText("original-wall")
+        self.assertTrue(self.win.save_to(current))
+        original = current.read_bytes()
+        self.assertTrue(self.win.open_path(current))
+        editor.fields["project"].setText("local-wall")
+        external = original.replace(b"original-wall", b"external-wall")
+        self.assertNotEqual(external, original)
+        current.write_bytes(external)
+
+        self.click_action(self.win.save_action)
+        self.assertEqual(current.read_bytes(), external)
+        self.assertTrue(self.win.dirty)
+        self.assertEqual(self.win.path, current)
+        self.assertIn("Save as", self.win.statusBar().currentMessage())
+
+        copy = self.directory / "local-copy.toxal"
+        with patch.object(QFileDialog, "getSaveFileName", return_value=(str(copy), "")):
+            self.assertTrue(self.win.save_as())
+        self.assertEqual(current.read_bytes(), external)
+        self.assertTrue(self.win.open_path(copy))
+        self.assertEqual(editor.fields["project"].text(), "local-wall")
+        for name in ("second-save", "third-save"):
+            editor.fields["project"].setText(name)
+            self.assertTrue(self.win.save())
+            self.assertIn(name.encode("ascii"), copy.read_bytes())
+            self.assertFalse(self.win.dirty)
+
+    def test_deleted_project_stays_deleted_until_save_as(self):
+        current = self.directory / "deleted.toxal"
+        self.assertTrue(self.win.save_to(current))
+        self.win.editor.fields["project"].setText("unsaved-wall")
+        current.unlink()
+        self.assertFalse(self.win.save())
+        self.assertFalse(current.exists())
+        self.assertTrue(self.win.dirty)
+        self.assertEqual(self.win.path, current)
+        self.assertIn("Save as", self.win.statusBar().currentMessage())
+
+    def test_project_changed_during_open_keeps_current_editor(self):
+        current = self.directory / "current.toxal"
+        incoming = self.directory / "incoming.toxal"
+        editor = self.win.editor
+        editor.fields["project"].setText("incoming-wall")
+        self.assertTrue(self.win.save_to(incoming))
+        editor.fields["project"].setText("current-wall")
+        self.assertTrue(self.win.save_to(current))
+        invoke = self.win._invoke
+
+        def replace_after_show(*args):
+            canonical = invoke(*args)
+            incoming.write_bytes(incoming.read_bytes().replace(b"incoming-wall", b"external-wall"))
+            return canonical
+
+        with patch.object(self.win, "_invoke", side_effect=replace_after_show):
+            self.assertFalse(self.win.open_path(incoming))
+        self.assertEqual(self.win.path, current)
+        self.assertEqual(editor.fields["project"].text(), "current-wall")
+        self.assertIn("changed while opening", self.win.statusBar().currentMessage())
+        self.assertTrue(self.win.open_path(incoming))
+        self.assertEqual(editor.fields["project"].text(), "external-wall")
+
     def test_invalid_save_solve_and_open_preserve_project(self):
         path = self.directory / "saved.toxal"
         self.assertTrue(self.win.save_to(path))
@@ -1403,6 +1467,7 @@ class DesktopWorkflow(unittest.TestCase):
         before = editor.text()
         # Use real canonical output, then simulate a successful runner giving a
         # malformed response for a different (non-current) project.
+        incoming.write_bytes(current.read_bytes())
         canonical = self.win._invoke("show", current).replace("project current-wall", "project incoming-wall")
         boundary = next(line for line in canonical.splitlines() if " xmax convection " in line)
         for record in ("boundary", boundary + " extra",
