@@ -42,6 +42,16 @@ constexpr std::string_view usage =
 // Bound memory read from the selected regular file even if it grows after stat.
 constexpr std::uintmax_t mesh_byte_limit = 16U * 1024U * 1024U;
 
+bool has_extension(const fs::path& path, std::u8string_view expected) {
+    auto extension = path.extension().u8string();
+    for (auto& ch : extension) {
+        if (u8'A' <= ch && ch <= u8'Z') {
+            ch = static_cast<char8_t>(ch - u8'A' + u8'a');
+        }
+    }
+    return extension == expected;
+}
+
 double positive_number(const fs::path& argument, std::string_view name) {
     const auto text = argument.generic_string();
     double value{};
@@ -341,13 +351,7 @@ int run(std::span<const fs::path> args) {
     }
     if (save) {
         const auto& output = args[3];
-        auto extension = output.extension().u8string();
-        for (auto& ch : extension) {
-            if (u8'A' <= ch && ch <= u8'Z') {
-                ch = static_cast<char8_t>(ch - u8'A' + u8'a');
-            }
-        }
-        if (extension != u8".toxal") throw std::invalid_argument("Save destination requires .toxal.");
+        if (!has_extension(output, u8".toxal")) throw std::invalid_argument("Save destination requires .toxal.");
         toxal::io::save_thermal_project(output, project);
         return 0;
     }
@@ -360,7 +364,7 @@ int run(std::span<const fs::path> args) {
     fs::path output;
     if (export_vtk) {
         output = args[4];
-        if (output.extension() != ".vtk" || (fs::exists(output) && fs::equivalent(input, output))) {
+        if (!has_extension(output, u8".vtk") || (fs::exists(output) && fs::equivalent(input, output))) {
             throw std::invalid_argument("VTK destination must be a .vtk file distinct from the input project.");
         }
     }

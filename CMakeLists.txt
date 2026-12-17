@@ -234,6 +234,11 @@ if(TOXAL_BUILD_TESTS)
     add_test(NAME toxal_runner_version COMMAND "${CMAKE_COMMAND}"
         "-DRunner=$<TARGET_FILE:toxal-run>" "-DExpected=${PROJECT_VERSION}"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/check_runner_version.cmake")
+    add_test(NAME toxal_box_vtk_suffix COMMAND "${CMAKE_COMMAND}"
+        "-DRunner=$<TARGET_FILE:toxal-run>"
+        "-DProject=${CMAKE_CURRENT_SOURCE_DIR}/examples/projects/convecting_wall.toxal"
+        "-DWork=${CMAKE_CURRENT_BINARY_DIR}/box-vtk-suffix"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/check_box_vtk_suffix.cmake")
     add_executable(toxal_tests
         tests/test_main.cpp
         tests/test_thermal_project.cpp
