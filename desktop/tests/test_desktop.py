@@ -1486,6 +1486,38 @@ class DesktopWorkflow(unittest.TestCase):
                 self.assertIs(self.win.study_output, output)
                 self.assertTrue(self.win.export_action.isEnabled())
 
+    def test_open_rejects_inconsistent_core_records_before_replacing_study(self):
+        current = self.directory / "current.toxal"
+        incoming = self.directory / "incoming.toxal"
+        editor = self.win.editor
+        editor.fields["project"].setText("current-wall")
+        self.assertTrue(self.win.save_to(current))
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        before = editor.text()
+        field = self.win.view.canvas.field
+        result = self.win.study_output
+        incoming.write_bytes(current.read_bytes())
+        native = self.win._invoke("show", current).replace("project current-wall", "project incoming-wall")
+        for original, replacement in (
+            ("geometry box box", "geometry box other"),
+            ("mesh mesh box", "mesh mesh other"),
+            ("study heat steady_heat mesh solid", "study heat steady_heat wrong solid"),
+            ("source heat", "source other"),
+            ("solver heat cg jacobi", "solver heat unsupported jacobi"),
+            ("solver heat cg jacobi", "solver heat cg unavailable"),
+        ):
+            with self.subTest(record=replacement):
+                self.assertIn(original, native)
+                with patch.object(self.win, "_invoke", return_value=native.replace(original, replacement)):
+                    self.assertFalse(self.win.open_path(incoming))
+                self.assertIn("record", self.win.console.toPlainText())
+                self.assertEqual(self.win.path, current)
+                self.assertEqual(editor.text(), before)
+                self.assertFalse(self.win.dirty)
+                self.assertIs(self.win.view.canvas.field, field)
+                self.assertIs(self.win.study_output, result)
+                self.assertTrue(self.win.export_action.isEnabled())
+
     def test_schema_two_anisotropic_editor_round_trip_and_solve(self):
         editor = self.win.editor
         editor.fields["project"].setText("anisotropic-wall")

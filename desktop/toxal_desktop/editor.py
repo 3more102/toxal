@@ -174,12 +174,22 @@ class ModelEditor(QWidget):
     def load_canonical(self, text):
         # Input comes exclusively from the C++ runner's canonical 'show' response.
         rows = [line.split() for line in text.splitlines()]
-        if (not rows or len(rows[0]) != 2 or rows[0][0] not in {"TOXAL_PROJECT", "\x4e\x4f\x56\x41_PROJECT"} or
+        if (len(rows) < 9 or len(rows[0]) != 2 or rows[0][0] not in {"TOXAL_PROJECT", "\x4e\x4f\x56\x41_PROJECT"} or
                 rows[0][1] not in {"1", "2"} or rows[-1] != ["end"]):
             raise ValueError("The solver returned an unsupported project format.")
         version = rows[0][1]
         project, geometry, mesh, material, study, source, solver = rows[1:8]
-        if material[0] != "material" or len(material) < 3:
+        for row, name, width in (
+            (project, "project", 2), (geometry, "geometry", 6), (mesh, "mesh", 7),
+            (study, "study", 5), (source, "source", 3), (solver, "solver", 7),
+        ):
+            if len(row) != width or row[0] != name:
+                raise ValueError(f"The solver returned an invalid {name} record.")
+        if geometry[2] != "box":
+            raise ValueError("The solver returned an unsupported geometry record.")
+        if mesh[2:4] != [geometry[1], "structured_tet"]:
+            raise ValueError("The solver returned an inconsistent mesh record.")
+        if len(material) < 3 or material[0] != "material":
             raise ValueError("The solver returned an invalid material record.")
         if material[2] == "isotropic" and len(material) == 4:
             material_mode = "isotropic"
@@ -192,6 +202,14 @@ class ModelEditor(QWidget):
             ))
         else:
             raise ValueError("The solver returned an unsupported conductivity record.")
+
+        if study[2:] != ["steady_heat", mesh[1], material[1]]:
+            raise ValueError("The solver returned an inconsistent study record.")
+        if source[1] != study[1]:
+            raise ValueError("The solver returned an inconsistent source record.")
+        if (solver[1:3] != [study[1], "cg"] or
+                self.preconditioner.findText(solver[3]) < 0):
+            raise ValueError("The solver returned an unsupported solver record.")
 
         values = {"project": project[1], "geometry": geometry[1], "mesh": mesh[1],
                   "material": material[1], "study": study[1], "source": source[2],
