@@ -1449,6 +1449,36 @@ class DesktopWorkflow(unittest.TestCase):
         self.assertEqual(self.win.study_output, original)
         self.assertEqual(self.win.vtk.read_bytes(), field_path.read_bytes())
 
+    def test_balanced_summary_must_match_staged_heat_generation(self):
+        self.win.editor.fields["source"].setText("80")
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        original, accepted = self.win.study_output, self.win.vtk
+        rows = dict(line.split() for line in original.decode("ascii").splitlines()[1:])
+        self.assertAlmostEqual(float(rows["generated_W"]), 10.0)
+        # Alter both sides of the reported balance by the same amount so it
+        # still passes the signed identity and the VTK is unchanged.
+        rows["generated_W"] = str(float(rows["generated_W"]) + 10.0)
+        rows["fixed_out_W"] = str(float(rows["fixed_out_W"]) + 10.0)
+        wrong = ("TOXAL_RESULT 1\n" + "".join(f"{k} {v}\n" for k, v in rows.items())).encode("ascii")
+
+        class InconsistentSourceProcess(QProcess):
+            def setProgram(self, _program):
+                super().setProgram(sys.executable)
+
+            def setArguments(self, arguments):
+                super().setArguments([
+                    "-c", "import shutil, sys; shutil.copyfile(sys.argv[1], sys.argv[2]); "
+                    "sys.stdout.buffer.write(" + repr(wrong) + ")",
+                    str(accepted), arguments[-1],
+                ])
+
+        with patch("toxal_desktop.app.QProcess", InconsistentSourceProcess):
+            self.assertFalse(self.wait_for_study(self.win.start_solve))
+        self.assertIn("staged heat generation", self.win.statusBar().currentMessage())
+        self.assertEqual(self.win.vtk, accepted)
+        self.assertEqual(self.win.study_output, original)
+        self.assertTrue(self.win.export_action.isEnabled())
+
     def test_box_summary_must_satisfy_staged_solver_settings(self):
         # A successful exit and a valid VTK must not hide an inconsistent CG report.
         options = self.win.editor.fields

@@ -116,6 +116,7 @@ class PendingBoxStudy:
     geometry: tuple[str, ...]
     fixed_temperatures: tuple[tuple[str, str], ...]
     solver_settings: tuple[str, str, str]
+    source_density: str
     input_digest: dict
 
 
@@ -429,7 +430,8 @@ class Window(QMainWindow):
             solver_settings = tuple(self.editor.fields[key].text().strip()
                                     for key in ("iterations", "relative", "absolute"))
             self.pending_study = PendingBoxStudy(
-                workspace, project, vtk, geometry, fixed_temperatures, solver_settings, digest)
+                workspace, project, vtk, geometry, fixed_temperatures, solver_settings,
+                self.editor.fields["source"].text().strip(), digest)
         except (OSError, ValueError) as error:
             if workspace is not None:
                 workspace.cleanup()
@@ -543,6 +545,18 @@ class Window(QMainWindow):
                 if (data["nodes"] != math.prod(n + 1 for n in divisions)
                         or data["tetrahedra"] != 6 * math.prod(divisions)):
                     raise ValueError("Mesh counts disagree with the structured solver summary.")
+                source = _reals(pending.source_density, 1)[0]
+                # Staged boxes have a uniform source. Compute its independent
+                # volume integral without an overflowing intermediate product.
+                factors = [math.frexp(value) for value in (source, *lengths)]
+                try:
+                    generated = math.ldexp(math.prod(m for m, _ in factors),
+                                           sum(e for _, e in factors))
+                except OverflowError as error:
+                    raise ValueError("The staged heat generation is out of range.") from error
+                if not math.isclose(data["generated_W"], generated, rel_tol=1e-10,
+                                    abs_tol=16 * math.ulp(generated) if generated else 0.0):
+                    raise ValueError("Solver summary disagrees with the staged heat generation.")
                 field = NodalField.read(pending.vtk, divisions)
                 field.verify_box_axes(divisions, lengths)
                 field.verify_fixed_temperatures(pending.fixed_temperatures)
