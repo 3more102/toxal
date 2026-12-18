@@ -56,6 +56,13 @@ def _structured_result(payload):
             data[key] = _reals(value, 1)[0]
     if any(data[key] < 0 for key in ("initial_residual", "residual", "max_free_residual_W")):
         raise ValueError("Negative residual in structured solver summary.")
+    # Native diagnostics compute the defect before rounding each term to
+    # double. Check the signed identity, not that the measured defect is zero.
+    terms = (data["generated_W"], -data["neumann_out_W"], -data["convection_out_W"],
+             -data["fixed_out_W"], -data["balance_defect_W"])
+    scale = max(map(abs, terms))
+    if scale and abs(math.fsum(term / scale for term in terms)) > 8 * (math.ulp(scale) / scale):
+        raise ValueError("Inconsistent signed heat balance in structured solver summary.")
     return lines, data
 
 

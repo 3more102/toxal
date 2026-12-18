@@ -1230,6 +1230,10 @@ class DesktopWorkflow(unittest.TestCase):
             original.replace(b"max_K " + values["max_K"].encode(), b"max_K 999"),
             original.replace(b"convection_out_W " + values["convection_out_W"].encode(),
                              b"convection_out_W nan"),
+            original.replace(b"generated_W " + values["generated_W"].encode(),
+                             b"generated_W 12345"),
+            original.replace(b"balance_defect_W " + values["balance_defect_W"].encode(),
+                             b"balance_defect_W -54321"),
             original + b"iterations 0\n",
             original + b"x" * 4096,
         )
