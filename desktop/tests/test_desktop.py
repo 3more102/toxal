@@ -1547,6 +1547,49 @@ class DesktopWorkflow(unittest.TestCase):
         self.assertTrue(self.win.open_path(incoming))
         self.assertEqual(editor.fields["project"].text(), "external-wall")
 
+    def test_box_open_parses_the_bytes_it_fingerprinted(self):
+        incoming = self.directory / "incoming.toxal"
+        editor = self.win.editor
+        editor.fields["project"].setText("incoming-wall")
+        self.assertTrue(self.win.save_to(incoming))
+        original = incoming.read_bytes()
+        temporary = original.replace(b"incoming-wall", b"temporary-wall")
+        self.assertNotEqual(original, temporary)
+        invoke = self.win._invoke
+
+        def refreshed_while_runner_reads(*args):
+            self.assertEqual(args[0], "show")
+            incoming.write_bytes(temporary)
+            try:
+                return invoke(*args)
+            finally:
+                incoming.write_bytes(original)
+
+        with patch.object(self.win, "_invoke", side_effect=refreshed_while_runner_reads):
+            self.assertTrue(self.win.open_path(incoming))
+        self.assertEqual(self.win.path, incoming)
+        self.assertEqual(editor.fields["project"].text(), "incoming-wall")
+        self.assertEqual(incoming.read_bytes(), original)
+        self.assertEqual(self.win.project_fingerprint, hashlib.sha256(original).digest())
+
+    def test_box_open_checks_project_size_before_launching_runner(self):
+        current = self.directory / "current.toxal"
+        self.assertTrue(self.win.save_to(current))
+        good = current.read_bytes()
+        incoming = self.directory / "size-limit.toxal"
+        exact_limit = good + b"#" + b" " * (65536 - len(good) - 2) + b"\n"
+        self.assertEqual(len(exact_limit), 65536)
+        incoming.write_bytes(exact_limit)
+        self.assertTrue(self.win.open_path(incoming))
+        self.assertTrue(self.win.open_path(current))
+        incoming.write_bytes(exact_limit + b"\n")
+
+        with patch.object(self.win, "_invoke", wraps=self.win._invoke) as invoke:
+            self.assertFalse(self.win.open_path(incoming))
+            invoke.assert_not_called()
+        self.assertEqual(self.win.path, current)
+        self.assertIn("64 KiB", self.win.statusBar().currentMessage())
+
     def test_box_invalid_setting_reveals_the_field_in_save_and_solve(self):
         editor = self.win.editor
         geometry = editor.fields["lx"]

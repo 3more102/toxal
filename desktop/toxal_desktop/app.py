@@ -7,6 +7,7 @@ from html import escape
 import math
 from pathlib import Path
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -28,6 +29,10 @@ from .mesh_inspection import MeshInspection, _reals, _uint
 from .mesh_study import MeshStudyDialog
 from .step_study import StepStudyDialog
 from .study_bundle import restore_project, write_study_bundle
+
+
+# Match the native thermal project reader.
+_PROJECT_LIMIT = 64 * 1024
 
 
 _STRUCTURED_RESULT_KEYS = (
@@ -295,19 +300,31 @@ class Window(QMainWindow):
             self.open_path(Path(path))
 
     @staticmethod
-    def _project_fingerprint(path):
-        digest = hashlib.sha256()
+    def _read_project(path):
+        if not stat.S_ISREG(path.stat().st_mode):
+            raise ValueError("Thermal project must be a regular file.")
         with path.open("rb") as source:
-            while chunk := source.read(65536):
-                digest.update(chunk)
-        return digest.digest()
+            payload = source.read(_PROJECT_LIMIT + 1)
+        if len(payload) > _PROJECT_LIMIT:
+            raise ValueError("Thermal project exceeds 64 KiB.")
+        return payload
+
+    def _project_fingerprint(self, path):
+        return hashlib.sha256(self._read_project(path)).digest()
 
     def open_path(self, path):
         if not self._runner_ready():
             return False
         try:
-            fingerprint = self._project_fingerprint(path)
-            canonical = self._invoke("show", path)
+            payload = self._read_project(path)
+            fingerprint = hashlib.sha256(payload).digest()
+            # Bind the editor to the bytes used for the fingerprint. Running
+            # show against the original path could parse a transient version
+            # that disappears before the second fingerprint check.
+            with tempfile.TemporaryDirectory(prefix="open-", dir=self.workspace.name) as work:
+                staged = Path(work) / "project.toxal"
+                staged.write_bytes(payload)
+                canonical = self._invoke("show", staged)
             if self._project_fingerprint(path) != fingerprint:
                 raise ValueError("Project file changed while opening. Try again.")
             self.loading = True
@@ -343,7 +360,7 @@ class Window(QMainWindow):
             if self.path is not None and path.resolve() == self.path.resolve():
                 try:
                     current = self._project_fingerprint(path)
-                except FileNotFoundError:
+                except (FileNotFoundError, ValueError):
                     current = None
                 if current is None or current != self.project_fingerprint:
                     raise ValueError("Project file changed or was removed on disk. "
