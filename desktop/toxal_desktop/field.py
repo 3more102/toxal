@@ -42,6 +42,20 @@ class NodalField:
                 if abs(axis[i] - expected) > 2 * math.ulp(expected):
                     raise ValueError(f"Solver field {name}-coordinates disagree with the staged box.")
 
+    def verify_fixed_temperatures(self, prescribed):
+        """Check each prescribed face against the solver's nodal temperatures."""
+        for side, token in prescribed:
+            expected = float(token)
+            if not math.isfinite(expected) or expected < 0:
+                raise ValueError(f"Invalid fixed temperature for the {side} face.")
+            axis = "xyz".index(side[0])
+            level = 0 if side.endswith("min") else len(self.axes[axis]) - 1
+            for _, _, _, actual in self.slice_samples(axis, level):
+                # Native box solves pin these degrees of freedom to the exact
+                # input double and serialize VTK with round-trip precision.
+                if actual != expected:
+                    raise ValueError(f"Solver field violates the fixed temperature on the {side} face.")
+
     @classmethod
     def read(cls, path, divisions):
         shape = tuple(n + 1 for n in divisions)
