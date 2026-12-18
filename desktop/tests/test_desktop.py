@@ -815,6 +815,33 @@ class DesktopWorkflow(unittest.TestCase):
         self.assertIsNone(self.win.view.canvas.field)
         self.assertTrue(self.win.dirty)
 
+    def test_box_temperature_probe_works_with_keyboard_only(self):
+        canvas = self.win.view.canvas
+        self.assertEqual(canvas.focusPolicy(), Qt.FocusPolicy.NoFocus)
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        self.assertEqual(canvas.focusPolicy(), Qt.FocusPolicy.StrongFocus)
+        canvas.setFocus()
+        self.assertTrue(canvas.hasFocus())
+
+        QTest.keyClick(canvas, Qt.Key.Key_Return)
+        i, j = canvas.selected
+        self.assertEqual((i, j), ((canvas.w - 1) // 2, (canvas.h - 1) // 2))
+        self.assertIn(" K", self.win.view.probe.text())
+        previous = self.win.view.probe.text()
+        QTest.keyClick(canvas, Qt.Key.Key_Right)
+        self.assertEqual(canvas.selected, (i + 1, j))
+        self.assertNotEqual(self.win.view.probe.text(), previous)
+        for _ in range(canvas.h + 1):
+            QTest.keyClick(canvas, Qt.Key.Key_Up)
+        self.assertEqual(canvas.selected, (i + 1, canvas.h - 1))
+
+        self.win.view.plane.setCurrentIndex(0)
+        self.assertIsNone(canvas.selected)
+        QTest.keyClick(canvas, Qt.Key.Key_Space)
+        self.assertEqual(canvas.selected, ((canvas.w - 1) // 2, (canvas.h - 1) // 2))
+        self.win.editor.fields["lx"].setText("0.45")
+        self.assertEqual(canvas.focusPolicy(), Qt.FocusPolicy.NoFocus)
+
     def test_box_summary_exposes_signed_heat_budget(self):
         self.win.editor.fields["source"].setText("80")
         self.win.editor.set_boundary("ymin", "outward_flux", "16")

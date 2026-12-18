@@ -178,10 +178,12 @@ class SliceCanvas(QWidget):
         self.level = 0
         self.selected = None
         self.setMinimumSize(260, 230)
-        self.setAccessibleName("Temperature field. Click a node to probe kelvin and position.")
+        self.setAccessibleName("Temperature field")
+        self.setAccessibleDescription("Click a node or press Enter to probe. Use arrow keys to move.")
 
     def set_field(self, field):
         self.field = field
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus if field is not None else Qt.FocusPolicy.NoFocus)
         self.selected = None
         if field:
             self.low, self.high = min(field.values), max(field.values)
@@ -222,6 +224,10 @@ class SliceCanvas(QWidget):
         rect = self.plot_rect()
         painter.drawImage(rect, self.image, QRectF(0.5, 0.5, self.w - 1, self.h - 1))
         painter.drawRect(rect)
+        if self.hasFocus():
+            painter.setPen(self.palette().highlight().color())
+            painter.drawRect(self.rect().adjusted(1, 1, -2, -2))
+            painter.setPen(self.palette().text().color())
         painter.drawText(QPointF(rect.left(), rect.bottom() + 20),
                          f"{'XYZ'[self.u]}   0 – {self.field.axes[self.u][-1]:.6g} m")
         painter.drawText(QPointF(rect.left(), rect.top() - 9),
@@ -243,6 +249,30 @@ class SliceCanvas(QWidget):
             painter.drawEllipse(point, 5, 5)
             painter.setPen(Qt.GlobalColor.black)
             painter.drawEllipse(point, 6, 6)
+
+    def focusInEvent(self, event):
+        super().focusInEvent(event)
+        self.update()
+
+    def focusOutEvent(self, event):
+        super().focusOutEvent(event)
+        self.update()
+
+    def keyPressEvent(self, event):
+        if self.field is None:
+            return super().keyPressEvent(event)
+        key = event.key()
+        offsets = {
+            Qt.Key.Key_Left: (-1, 0), Qt.Key.Key_Right: (1, 0),
+            Qt.Key.Key_Down: (0, -1), Qt.Key.Key_Up: (0, 1),
+            Qt.Key.Key_Return: (0, 0), Qt.Key.Key_Enter: (0, 0), Qt.Key.Key_Space: (0, 0),
+        }
+        if key not in offsets:
+            return super().keyPressEvent(event)
+        i, j = self.selected if self.selected is not None else ((self.w - 1) // 2, (self.h - 1) // 2)
+        dx, dy = offsets[key]
+        self.probe_node(min(self.w - 1, max(0, i + dx)), min(self.h - 1, max(0, j + dy)))
+        event.accept()
 
     def mousePressEvent(self, event):
         if not self.field or event.button() != Qt.MouseButton.LeftButton:
@@ -318,4 +348,4 @@ class FieldView(QWidget):
         self.canvas.set_plane(axis, index)
         field = self.canvas.field
         self.position.setText(f"{'XYZ'[axis]} = {field.axes[axis][index]:.7g} m" if field else "")
-        self.probe.setText("Click a node to read temperature." if field else "")
+        self.probe.setText("Click a node or focus the field and press Enter. Use arrows to move." if field else "")
