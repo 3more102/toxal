@@ -645,8 +645,13 @@ class Window(QMainWindow):
     def export_slice_dialog(self):
         if not self.slice_export_action.isEnabled():
             return
+        canvas = self.view.canvas
+        project = self.editor.fields["project"].text().strip()[:40]
+        study = self.editor.fields["study"].text().strip()[:40]
+        axis = "xyz"[canvas.normal]
+        filename = f"{project}-{study}-slice-{axis}{canvas.level:03d}.csv"
         path, _ = QFileDialog.getSaveFileName(
-            self, "Export visible thermal slice", "temperature-slice.csv", "CSV table (*.csv)"
+            self, "Export visible thermal slice", filename, "CSV table (*.csv)"
         )
         destination = self._dialog_destination(path, ".csv")
         if destination is not None:

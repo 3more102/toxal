@@ -946,6 +946,22 @@ class DesktopWorkflow(unittest.TestCase):
             self.assertIn(f"{label} {float(records[key]):.8g} W", summary)
         self.assertIn("Outward power is positive", summary)
 
+    def test_slice_export_suggests_project_plane_and_index(self):
+        self.win.editor.fields["project"].setText("thermal-wall")
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        view = self.win.view
+        for plane, level, filename in (
+                (2, 1, "thermal-wall-heat-slice-z001.csv"),
+                (0, 5, "thermal-wall-heat-slice-x005.csv"),
+                (0, 8, "thermal-wall-heat-slice-x008.csv")):
+            with self.subTest(filename=filename):
+                view.plane.setCurrentIndex(plane)
+                view.slider.setValue(level)
+                with patch.object(QFileDialog, "getSaveFileName", return_value=("", "")) as picker:
+                    self.win.export_slice_dialog()
+                self.assertEqual(picker.call_args.args[2], filename)
+                self.assertTrue(self.win.slice_export_action.isEnabled())
+
     def test_export_visible_slice_csv_tracks_plane_level_and_accepted_field(self):
         project = self.directory / "wall.toxal"
         dest = self.directory / "درجة الحرارة.csv"
