@@ -35,6 +35,7 @@ class ModelEditor(QWidget):
         super().__init__()
         self.fields = {}
         self.field_labels = {}
+        self.token_locations = {}
         self.sides = {}
         self.tree = QTreeWidget()
         self.tree.setHeaderLabel("Model builder")
@@ -53,6 +54,7 @@ class ModelEditor(QWidget):
                 field.setMaxLength(100)
                 field.textChanged.connect(self.changed)
                 self.fields[key] = field
+                self.token_locations[field] = item, label
                 form.addRow(label, field)
                 self.field_labels[key] = form.labelForField(field)
             if page == "Material":
@@ -79,6 +81,8 @@ class ModelEditor(QWidget):
                     value.setAccessibleName(side + " boundary value")
                     ambient.setAccessibleName(side + " ambient kelvin")
                     self.sides[side] = kind, value, ambient
+                    self.token_locations[value] = item, f"{side} boundary value"
+                    self.token_locations[ambient] = item, f"{side} ambient temperature (K)"
                     for column, widget in enumerate((QLabel(side), kind, value, ambient)):
                         table.addWidget(widget, row, column)
                     kind.currentIndexChanged.connect(lambda _index, s=side: self._boundary_changed(s))
@@ -130,13 +134,18 @@ class ModelEditor(QWidget):
         self.set_boundary("xmax", "convection", "12", "300")
         self.preconditioner.setCurrentText("jacobi")
 
-    def text(self):
+    def text(self, *, focus_error=False):
         # Only single tokens are interpolated. Physical and reference validation
         # remains the responsibility of toxal-run for both save and solve.
         def token(widget):
             value = widget.text().strip()
             if not value or not value.isascii() or "#" in value or any(c.isspace() for c in value):
-                raise ValueError("Each active setting needs a single ASCII value.")
+                item, label = self.token_locations[widget]
+                if focus_error:
+                    self.tree.setCurrentItem(item)
+                    widget.setFocus()
+                    widget.selectAll()
+                raise ValueError(f"{label}: enter one ASCII value with no spaces or #.")
             return value
 
         common = ("project", "geometry", "lx", "ly", "lz", "mesh", "nx", "ny", "nz",

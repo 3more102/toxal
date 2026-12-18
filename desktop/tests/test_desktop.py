@@ -1520,6 +1520,28 @@ class DesktopWorkflow(unittest.TestCase):
         self.assertTrue(self.win.open_path(incoming))
         self.assertEqual(editor.fields["project"].text(), "external-wall")
 
+    def test_box_invalid_setting_reveals_the_field_in_save_and_solve(self):
+        editor = self.win.editor
+        geometry = editor.fields["lx"]
+        geometry.setText("0.5 m")
+        destination = self.directory / "not-saved.toxal"
+        self.assertFalse(self.win.save_to(destination))
+        self.assertFalse(destination.exists())
+        self.assertEqual(editor.tree.currentItem().text(0), "Geometry")
+        self.assertTrue(geometry.hasFocus())
+        self.assertEqual(geometry.selectedText(), "0.5 m")
+        self.assertIn("Length X (m)", self.win.statusBar().currentMessage())
+
+        geometry.setText("0.5")
+        editor.set_boundary("xmax", "convection", "12", "")
+        self.win.start_solve()
+        self.assertIsNone(self.win.job)
+        self.assertEqual(editor.tree.currentItem().text(0), "Boundaries")
+        self.assertTrue(editor.sides["xmax"][2].hasFocus())
+        self.assertIn("xmax ambient temperature", self.win.statusBar().currentMessage())
+        editor.sides["xmax"][2].setText("300")
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+
     def test_invalid_save_solve_and_open_preserve_project(self):
         path = self.directory / "saved.toxal"
         self.assertTrue(self.win.save_to(path))

@@ -346,7 +346,7 @@ class Window(QMainWindow):
                 if current is None or current != self.project_fingerprint:
                     raise ValueError("Project file changed or was removed on disk. "
                                      "Use Save as to keep your edits in a new file.")
-            self.snapshot.write_text(self.editor.text(), encoding="ascii")
+            self.snapshot.write_text(self.editor.text(focus_error=True), encoding="ascii")
             self._invoke("save-as", self.snapshot, path)
             fingerprint = self._project_fingerprint(path)
         except (ValueError, OSError, subprocess.TimeoutExpired) as error:
@@ -371,7 +371,7 @@ class Window(QMainWindow):
         self.console.clear()
         workspace = None
         try:
-            serialized = self.editor.text().encode("ascii")
+            serialized = self.editor.text(focus_error=True).encode("ascii")
             geometry = tuple(self.editor.fields[key].text().strip()
                              for key in ("nx", "ny", "nz", "lx", "ly", "lz"))
             workspace = tempfile.TemporaryDirectory(prefix="study-", dir=self.workspace.name)
