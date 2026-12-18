@@ -736,470 +736,1213 @@ class DesktopWorkflow(unittest.TestCase):
         for name, altered in (
             ("truncated", contents[:-1]),
             ("trailing", contents + "1"),
-            ("wrong type", contents.replace("CELL_TYPES 12\n10"…20554 tokens truncated…rprint check.
-            with tempfile.TemporaryDirectory(prefix="open-", dir=self.workspace.name) as work:
-                staged = Path(work) / "project.toxal"
-                staged.write_bytes(payload)
-                canonical = self._invoke("show", staged)
-            if self._project_fingerprint(path) != fingerprint:
-                raise ValueError("Project file changed while opening. Try again.")
-            self.loading = True
-            self.editor.load_canonical(canonical)
-        except (ValueError, IndexError, OSError, subprocess.TimeoutExpired) as error:
-            self._error(error)
-            return False
-        finally:
-            self.loading = False
-        self.path = path
-        self.project_fingerprint = fingerprint
-        self.dirty = False
-        self._clear_result()
-        self.console.clear()
-        self._controls()
-        self.statusBar().showMessage("Opened project")
-        return True
+            ("wrong type", contents.replace("CELL_TYPES 12\n10", "CELL_TYPES 12\n11", 1)),
+            ("bad flux", contents.rsplit("\n", 2)[0] + "\ninf 0 0\n"),
+            ("changed temperature bounds", contents.replace("LOOKUP_TABLE default\n300",
+                                                            "LOOKUP_TABLE default\n200", 1)),
+        ):
+            with self.subTest(case=name), self.assertRaises(ValueError):
+                self.assertNotEqual(contents, altered)
+                bad = self.directory / "bad.vtk"
+                bad.write_text(altered, encoding="ascii")
+                MeshField.read(bad, dialog.summary)
+            with self.subTest(case=name, mode="replay"), self.assertRaises(ValueError):
+                MeshField.validate(bad, dialog.summary)
+        self.assertIsNone(MeshField.validate(dialog.vtk, dialog.summary))
+        with self.assertRaises(ValueError):
+            MeshSummary.read(b"TOXAL_MESH_RESULT 99\n")
 
-    def save(self):
-        return self.save_to(self.path) if self.path else self.save_as()
+    def test_mesh_response_decoder_rejects_invalid_metadata(self):
+        data = Path(__file__).resolve().parents[2] / "tests" / "data" / "unit_tetrahedron.msh"
+        report = subprocess.run([RUNNER, "inspect-mesh", str(data)], capture_output=True,
+                                check=True, timeout=15).stdout
+        self.assertEqual(MeshInspection.read(report).tetrahedra, 1)
+        for old, new in (
+            (b"TOXAL_MESH 1", b"TOXAL_MESH 2"),
+            (b"nodes 4", b"nodes 4\nnodes 4"),
+            (b"nodes 4", b"nodes -4"),
+            (b"bounds_min 0 0 0", b"bounds_min nan 0 0"),
+            (b"bounds_max 1 1 1", b"bounds_max 0 0 0"),
+            (b"worst_tetrahedron 0", b"worst_tetrahedron 1"),
+            (b"group 3 42 1 736f6c6964", b"group 3 42 2 736f6c6964"),
+            (b"736f6c6964", b"z"),
+            (b"736f6c6964", b"7"),
+        ):
+            with self.subTest(old=old, new=new), self.assertRaises(ValueError):
+                self.assertIn(old, report)
+                MeshInspection.read(report.replace(old, new, 1))
 
-    def save_as(self):
-        path, _ = QFileDialog.getSaveFileName(self, "Save thermal project", str(self.path or "untitled.toxal"),
-                                               "TOXAL projects (*.toxal)")
-        destination = self._dialog_destination(path, ".toxal", operation="save")
-        return destination is not None and self.save_to(destination)
+    def test_create_save_reopen_solve_probe_and_export(self):
+        project = self.directory / "قياس thermal model.toxal"
+        exported = self.directory / "exported.vtk"
+        field = self.win.editor.fields["project"]
+        field.selectAll()
+        QTest.keyClicks(field, "thermal-wall")
+        with patch.object(QFileDialog, "getSaveFileName", return_value=(str(project), "")):
+            self.click_action(self.win.save_action)
+        self.assertTrue(project.is_file(), self.win.console.toPlainText())
+        self.assertFalse(self.win.dirty)
+        self.click_action(self.win.new_action)
+        self.assertEqual(field.text(), "untitled")
+        with patch.object(QFileDialog, "getOpenFileName", return_value=(str(project), "")):
+            self.click_action(self.win.open_action)
+        self.assertEqual(field.text(), "thermal-wall")
+        self.assertTrue(self.wait_for_study(lambda: self.click_action(self.win.run_action)),
+                        self.win.console.toPlainText())
+        self.assertIn("Convective power 75 W", self.win.summary.text())
+        view = self.win.view
+        self.assertEqual(len(view.canvas.field.values), 108)
+        for normal in range(3):
+            view.plane.setCurrentIndex(normal)
+            view.slider.setValue(view.slider.maximum())
+            index = [0, 0, 0]
+            index[normal] = view.slider.value()
+            # Click the center of an actual node sample in the displayed axes.
+            index[view.canvas.u] = (view.canvas.w - 1) // 2
+            index[view.canvas.v] = (view.canvas.h - 1) // 2
+            rect = view.canvas.plot_rect()
+            point = QPoint(round(rect.left() + rect.width() * index[view.canvas.u] / (view.canvas.w - 1)),
+                           round(rect.bottom() - rect.height() * index[view.canvas.v] / (view.canvas.h - 1)))
+            QTest.mouseClick(view.canvas, Qt.MouseButton.LeftButton, pos=point)
+            actual = float(view.probe.text().split()[-2])
+            x = view.canvas.field.axes[0][index[0]]
+            self.assertAlmostEqual(actual, 400 - 150 * x, delta=2e-7)
+        with patch.object(QFileDialog, "getSaveFileName", return_value=(str(exported), "")):
+            self.win.export_action.trigger()
+        self.assertEqual(exported.read_bytes(), self.win.vtk.read_bytes())
+        self.win.editor.fields["nx"].setText("10")
+        self.assertFalse(self.win.export_action.isEnabled())
+        self.assertIsNone(self.win.view.canvas.field)
+        self.assertTrue(self.win.dirty)
 
-    def save_to(self, path):
-        if not self._runner_ready():
-            return False
-        try:
-            # Detect edits made before Save; this check is not a filesystem lock.
-            if self.path is not None and path.resolve() == self.path.resolve():
-                try:
-                    current = self._project_fingerprint(path)
-                except (FileNotFoundError, ValueError):
-                    current = None
-                if current is None or current != self.project_fingerprint:
-                    raise ValueError("Project file changed or was removed on disk. "
-                                     "Use Save as to keep your edits in a new file.")
-            self.snapshot.write_text(self.editor.text(focus_error=True), encoding="ascii")
-            self._invoke("save-as", self.snapshot, path)
-            fingerprint = self._project_fingerprint(path)
-        except (ValueError, OSError, subprocess.TimeoutExpired) as error:
-            self._error(error)
-            return False
-        self.path = path
-        self.project_fingerprint = fingerprint
-        self.dirty = False
-        self._controls()
-        self.statusBar().showMessage("Saved project")
-        return True
+    def test_thin_box_fill_plot_is_readable_without_changing_data(self):
+        view = self.win.view
+        canvas = view.canvas
+        self.win.editor.fields["ly"].setText("0.005")
+        self.win.editor.fields["relative"].setText("1e-11")
+        self.assertTrue(self.wait_for_study(self.win.start_solve), self.win.console.toPlainText())
+        view.plane.setCurrentIndex(2)
+        original = canvas.plot_rect()
+        self.assertAlmostEqual(original.width() / original.height(), 100)
+        original_csv = self.directory / "original.csv"
+        self.assertTrue(self.win.export_slice_to(original_csv))
+        accepted_vtk = self.win.vtk.read_bytes()
+        canvas.probe_node(2, 1)
+        selected = view.probe.text()
 
-    def _show_solve_failure(self):
-        if self.study_output is not None:
-            self.result_notice.show()
-            status = self.statusBar().currentMessage().rstrip(".")
-            self.statusBar().showMessage(f"{status}. Showing the previous accepted study.")
+        # Thin slices are hard to select accurately at physical aspect ratio.
+        QTest.mouseClick(view.fill_plot, Qt.MouseButton.LeftButton)
+        fitted = canvas.plot_rect()
+        self.assertGreater(fitted.height(), 4 * original.height())
+        self.assertIn("not to scale", view.fill_plot.toolTip().lower())
+        self.assertEqual(canvas.selected, (2, 1))
+        self.assertEqual(view.probe.text(), selected)
 
-    def start_solve(self):
-        if self.job is not None or not self._runner_ready():
-            return
-        self.console.clear()
-        workspace = None
-        try:
-            serialized = self.editor.text(focus_error=True).encode("ascii")
-            geometry = tuple(self.editor.fields[key].text().strip()
-                             for key in ("nx", "ny", "nz", "lx", "ly", "lz"))
-            workspace = tempfile.TemporaryDirectory(prefix="study-", dir=self.workspace.name)
-            job_path = Path(workspace.name)
-            project = job_path / "project.toxal"
-            vtk = job_path / "solution.vtk"
-            project.write_bytes(serialized)
-            digest = {"bytes": len(serialized), "sha256": hashlib.sha256(serialized).hexdigest()}
-            fixed_temperatures = tuple(
-                (side, value.text().strip())
-                for side, (condition, value, _) in self.editor.sides.items()
-                if condition.currentData() == "temperature"
+        point = QPoint(round(fitted.left() + fitted.width() * 3 / (canvas.w - 1)),
+                       round(fitted.bottom() - fitted.height() / (canvas.h - 1)))
+        QTest.mouseClick(canvas, Qt.MouseButton.LeftButton, pos=point)
+        self.assertEqual(canvas.selected, (3, 1))
+        self.assertAlmostEqual(float(view.probe.text().split()[-2]),
+                               400 - 150 * (3 / 16), delta=2e-7)
+        fitted_csv = self.directory / "fitted.csv"
+        self.assertTrue(self.win.export_slice_to(fitted_csv))
+        self.assertEqual(original_csv.read_bytes(), fitted_csv.read_bytes())
+        self.assertEqual(self.win.vtk.read_bytes(), accepted_vtk)
+
+        QTest.mouseClick(view.fill_plot, Qt.MouseButton.LeftButton)
+        self.assertEqual(canvas.plot_rect(), original)
+        self.win.editor.fields["ly"].setText("0.01")
+        self.assertFalse(view.fill_plot.isEnabled())
+
+    def test_box_temperature_probe_works_with_keyboard_only(self):
+        canvas = self.win.view.canvas
+        self.assertEqual(canvas.focusPolicy(), Qt.FocusPolicy.NoFocus)
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        self.assertEqual(canvas.focusPolicy(), Qt.FocusPolicy.StrongFocus)
+        canvas.setFocus()
+        self.assertTrue(canvas.hasFocus())
+
+        QTest.keyClick(canvas, Qt.Key.Key_Return)
+        i, j = canvas.selected
+        self.assertEqual((i, j), ((canvas.w - 1) // 2, (canvas.h - 1) // 2))
+        self.assertIn(" K", self.win.view.probe.text())
+        previous = self.win.view.probe.text()
+        QTest.keyClick(canvas, Qt.Key.Key_Right)
+        self.assertEqual(canvas.selected, (i + 1, j))
+        self.assertNotEqual(self.win.view.probe.text(), previous)
+        for _ in range(canvas.h + 1):
+            QTest.keyClick(canvas, Qt.Key.Key_Up)
+        self.assertEqual(canvas.selected, (i + 1, canvas.h - 1))
+
+        self.win.view.plane.setCurrentIndex(0)
+        self.assertIsNone(canvas.selected)
+        QTest.keyClick(canvas, Qt.Key.Key_Space)
+        self.assertEqual(canvas.selected, ((canvas.w - 1) // 2, (canvas.h - 1) // 2))
+        self.win.editor.fields["lx"].setText("0.45")
+        self.assertEqual(canvas.focusPolicy(), Qt.FocusPolicy.NoFocus)
+
+    def test_copy_box_study_summary_uses_only_the_accepted_result(self):
+        clipboard = QApplication.clipboard()
+        clipboard.setText("untouched")
+        action = self.win.copy_summary_action
+        self.assertFalse(action.isEnabled())
+        action.trigger()
+        self.assertEqual(clipboard.text(), "untouched")
+
+        self.win.editor.fields["project"].setText("thermal-wall")
+        self.win.editor.fields["source"].setText("80")
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        self.assertTrue(action.isEnabled())
+        action.trigger()
+        self.assertIn("Project: thermal-wall", clipboard.text())
+        self.assertIn("Study: heat", clipboard.text())
+        self.assertIn(self.win.summary.text(), clipboard.text())
+        self.assertIn("Generated heat 10 W", clipboard.text())
+        self.assertIn("Copied", self.win.statusBar().currentMessage())
+
+        self.win.editor.fields["source"].setText("120")
+        self.assertFalse(action.isEnabled())
+        clipboard.setText("after-edit")
+        action.trigger()
+        self.assertEqual(clipboard.text(), "after-edit")
+
+    def test_box_summary_exposes_signed_heat_budget(self):
+        self.win.editor.fields["source"].setText("80")
+        self.win.editor.set_boundary("ymin", "outward_flux", "16")
+        self.assertTrue(self.wait_for_study(self.win.start_solve), self.win.console.toPlainText())
+        records = dict(line.split(" ", 1)
+                       for line in self.win.study_output.decode("ascii").splitlines()[1:])
+        # 0.5 m cube: 80 W/m³ times its volume; 16 W/m² over one face.
+        self.assertAlmostEqual(float(records["generated_W"]), 10.0, places=8)
+        self.assertAlmostEqual(float(records["neumann_out_W"]), 4.0, places=8)
+        self.assertLess(float(records["fixed_out_W"]), 0)
+        outward = sum(float(records[key]) for key in
+                      ("neumann_out_W", "convection_out_W", "fixed_out_W"))
+        self.assertAlmostEqual(outward, float(records["generated_W"]), places=8)
+        summary = self.win.summary.text()
+        for label, key in (
+            ("Generated heat", "generated_W"),
+            ("Prescribed outward flux power", "neumann_out_W"),
+            ("Convective power", "convection_out_W"),
+            ("Fixed-temperature power", "fixed_out_W"),
+        ):
+            self.assertIn(f"{label} {float(records[key]):.8g} W", summary)
+        self.assertIn("Outward power is positive", summary)
+
+    def test_export_visible_slice_csv_tracks_plane_level_and_accepted_field(self):
+        project = self.directory / "wall.toxal"
+        dest = self.directory / "درجة الحرارة.csv"
+        self.assertTrue(self.win.save_to(project))
+        project_bytes = project.read_bytes()
+        self.assertFalse(self.win.slice_export_action.isEnabled())
+        self.assertFalse(self.win.export_slice_to(dest))
+        self.assertFalse(dest.exists())
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        view = self.win.view
+        self.assertTrue(self.win.slice_export_action.isEnabled())
+        self.assertFalse(self.win.export_slice_to(project))
+        self.assertEqual(project.read_bytes(), project_bytes)
+        if os.name != "nt":
+            link = self.directory / "slice-link.csv"
+            link.symlink_to(project)
+            self.assertFalse(self.win.export_slice_to(link))
+            self.assertEqual(project.read_bytes(), project_bytes)
+        self.assertFalse(self.win.export_slice_to(self.directory))
+
+        # The grid sizes differ by axis, so swapping orientation or indexing
+        # cannot silently pass. Replacing the same CSV also exercises atomic output.
+        for normal, index, count, fixed in (
+                (0, 8, 12, 0.5), (1, 1, 27, 1/6), (2, 2, 36, 0.5)):
+            with self.subTest(normal=normal):
+                view.plane.setCurrentIndex(normal)
+                view.slider.setValue(index)
+                requested = dest.with_suffix("") if normal == 0 else dest
+                with patch.object(QFileDialog, "getSaveFileName", return_value=(str(requested), "")):
+                    self.win.slice_export_action.trigger()
+                with dest.open(newline="", encoding="ascii") as stream:
+                    rows = list(csv.reader(stream))
+                self.assertEqual(rows[0], ["x_m", "y_m", "z_m", "temperature_K"])
+                self.assertEqual(len(rows[1:]), count)
+                points = set()
+                for row in rows[1:]:
+                    x, y, z, t = map(float, row)
+                    point = (x, y, z)
+                    points.add(point)
+                    self.assertAlmostEqual(point[normal], fixed)
+                    self.assertAlmostEqual(t, 400 - 150*x, delta=2e-7)
+                self.assertEqual(len(points), count)
+                dimensions = [range(9), range(4), range(3)]
+                dimensions[normal] = (index,)
+                self.assertEqual({tuple(round(v, 12) for v in point) for point in points},
+                                 {(round(i/16, 12), round(j/6, 12), round(k/4, 12))
+                                  for i, j, k in product(*dimensions)})
+
+        before = dest.read_bytes()
+        self.win.editor.fields["nx"].setText("10")
+        self.assertFalse(self.win.slice_export_action.isEnabled())
+        self.assertFalse(self.win.export_slice_to(dest))
+        self.assertEqual(dest.read_bytes(), before)
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        self.assertTrue(self.win.slice_export_action.isEnabled())
+        self.assertTrue(self.win.export_slice_to(dest))
+        self.assertNotEqual(dest.read_bytes(), before)
+
+    def test_repeat_box_solve_keeps_compared_slice_until_model_changes(self):
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        view = self.win.view
+        view.plane.setCurrentIndex(0)
+        view.slider.setValue(view.slider.maximum())
+        self.assertEqual(view.slider.value(), 8)
+        first = self.directory / "first.csv"
+        second = self.directory / "second.csv"
+        self.assertTrue(self.win.export_slice_to(first))
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        self.assertTrue(self.win.export_slice_to(second))
+        self.assertEqual((view.canvas.normal, view.canvas.level), (0, 8))
+        self.assertEqual(first.read_bytes(), second.read_bytes())
+        self.win.editor.fields["nx"].setText("10")
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        self.assertEqual(view.slider.value(), 5)
+
+    def test_repeat_box_solve_keeps_node_probe_only_on_same_slice(self):
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        view = self.win.view
+        view.plane.setCurrentIndex(0)
+        view.slider.setValue(2)
+        rect = view.canvas.plot_rect()
+        point = QPoint(round(rect.center().x()), round(rect.center().y()))
+        QTest.mouseClick(view.canvas, Qt.MouseButton.LeftButton, pos=point)
+        selected = view.canvas.selected
+        first_reading = view.probe.text()
+        self.assertIsNotNone(selected)
+        self.assertIn(" K", first_reading)
+
+        previous_field = view.canvas.field
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        self.assertIsNot(view.canvas.field, previous_field)
+        self.assertEqual(view.canvas.selected, selected)
+        self.assertEqual(view.probe.text(), first_reading)
+
+        view.slider.setValue(3)
+        self.assertIsNone(view.canvas.selected)
+        self.assertNotEqual(view.probe.text(), first_reading)
+        self.win.editor.fields["nx"].setText("10")
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        self.assertIsNone(view.canvas.selected)
+        self.assertEqual(view.slider.value(), 5)
+
+    def test_box_exports_retry_after_unavailable_folder_without_changing_chosen_name(self):
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        accepted = self.win.view.canvas.field
+        vtk = self.win.vtk.read_bytes()
+        unavailable = self.directory / "unavailable folder"
+        for action, suffix in ((self.win.export_action, ".VTK"),
+                               (self.win.slice_export_action, ".CSV"),
+                               (self.win.bundle_action, ".ZIP")):
+            with self.subTest(format=suffix):
+                intended = self.directory / ("résultat " + suffix)
+                wrong_name = intended.with_name(intended.name + suffix.lower())
+                wrong_name.write_bytes(b"another file")
+                with patch.object(QFileDialog, "getSaveFileName", return_value=(str(unavailable / intended.name), "")):
+                    action.trigger()
+                self.assertFalse(unavailable.exists())
+                diagnostic = self.win.statusBar().currentMessage()
+                self.assertIn(intended.name, diagnostic)
+                self.assertIn("Choose an existing, writable folder", diagnostic)
+                self.assertIs(accepted, self.win.view.canvas.field)
+                self.assertTrue(action.isEnabled())
+                with (patch.object(QFileDialog, "getSaveFileName", return_value=(str(intended), "")),
+                      patch.object(QMessageBox, "question") as unnecessary_prompt):
+                    action.trigger()
+                    unnecessary_prompt.assert_not_called()
+                self.assertEqual(wrong_name.read_bytes(), b"another file")
+                if suffix == ".VTK":
+                    self.assertEqual(intended.read_bytes(), vtk)
+                elif suffix == ".CSV":
+                    self.assertTrue(intended.read_bytes().startswith(b"x_m,y_m,z_m,temperature_K\n"))
+                else:
+                    with ZipFile(intended) as archive:
+                        self.assertEqual(archive.read("solution.vtk"), vtk)
+
+    def test_box_export_asks_before_overwriting_a_path_with_an_added_suffix(self):
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        requested = self.directory / "existing export"
+        destination = requested.with_suffix(".vtk")
+        destination.write_bytes(b"previous export")
+        buttons = QMessageBox.StandardButton
+        with patch.object(QFileDialog, "getSaveFileName", return_value=(str(requested), "")):
+            with patch.object(QMessageBox, "question", return_value=buttons.No) as confirm:
+                self.win.export_action.trigger()
+                confirm.assert_called_once()
+                self.assertIn(destination.name, confirm.call_args.args[2])
+                self.assertEqual(confirm.call_args.args[-1], buttons.No)
+            self.assertEqual(destination.read_bytes(), b"previous export")
+            self.assertFalse(requested.exists())
+            with patch.object(QMessageBox, "question", return_value=buttons.Yes):
+                self.win.export_action.trigger()
+            self.assertEqual(destination.read_bytes(), self.win.vtk.read_bytes())
+
+    def test_study_zip_replays_the_exact_accepted_input_and_field(self):
+        self.assertFalse(self.win.bundle_action.isEnabled())
+        project = self.directory / "saved.toxal"
+        self.assertTrue(self.win.save_to(project))
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        self.assertTrue(self.win.bundle_action.isEnabled())
+        original_project = project.read_bytes()
+        self.assertFalse(self.win.export_bundle_to(project))
+        self.assertEqual(project.read_bytes(), original_project)
+
+        archive = self.directory / "study bundle.zip"
+        with patch.object(QFileDialog, "getSaveFileName", return_value=(str(archive), "")):
+            self.win.bundle_action.trigger()
+        self.assertTrue(archive.is_file())
+        with ZipFile(archive) as zipped:
+            self.assertEqual(set(zipped.namelist()),
+                             {"manifest.json", "project.toxal", "solution.vtk", "solver-result.txt"})
+            manifest = json.loads(zipped.read("manifest.json"))
+            self.assertEqual((manifest["format"], manifest["version"]), ("toxal.study-bundle", 1))
+            self.assertEqual(set(manifest["entries"]), {"project.toxal", "solution.vtk", "solver-result.txt"})
+            for name, entry in manifest["entries"].items():
+                content = zipped.read(name)
+                self.assertEqual(entry, {
+                    "bytes": len(content), "sha256": hashlib.sha256(content).hexdigest(),
+                })
+            restored = self.directory / "restored.toxal"
+            restored.write_bytes(zipped.read("project.toxal"))
+            replay = self.directory / "replayed.vtk"
+            results = subprocess.run(
+                [RUNNER, "solve", str(restored), "--vtk", str(replay)],
+                capture_output=True, check=True, timeout=30,
             )
-            self.pending_study = PendingBoxStudy(
-                workspace, project, vtk, geometry, fixed_temperatures, digest)
-        except (OSError, ValueError) as error:
-            if workspace is not None:
-                workspace.cleanup()
-            self._error(error)
-            self._show_solve_failure()
-            self._controls()
-            return
-        self._start_job(["solve", str(project), "--vtk", str(vtk)],
-                        "Solving stationary heat conduction…")
+            self.assertEqual(results.stdout, zipped.read("solver-result.txt"))
+            self.assertEqual(replay.read_bytes(), zipped.read("solution.vtk"))
+        self.win.editor.fields["k"].setText("3")
+        self.assertFalse(self.win.bundle_action.isEnabled())
+        self.assertFalse(self.win.export_bundle_to(self.directory / "stale.zip"))
 
-    def convert_step_dialog(self):
-        if self.job is not None or not self._runner_ready():
-            return
-        path, _ = QFileDialog.getOpenFileName(self, "Convert a STEP solid", "",
-                                             "STEP solids (*.step *.stp)")
-        if not path:
-            return
-        gmsh, _ = QFileDialog.getOpenFileName(
-            self, "Select the trusted installed Gmsh executable", shutil.which("gmsh") or "")
-        if not gmsh:
-            self.statusBar().showMessage("STEP conversion needs a separately installed Gmsh.")
-            return
-        dialog = StepStudyDialog(self, self.runner, gmsh, Path(path), self._atomic_export)
-        try:
-            dialog.exec()
-        finally:
-            dialog.deleteLater()
+    def test_box_bundle_verifier_checks_export_and_refuses_tampering(self):
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        bundle = self.directory / "study – دراسة.zip"
+        self.assertTrue(self.win.export_bundle_to(bundle))
+        with ZipFile(bundle) as archive:
+            members = {name: archive.read(name) for name in archive.namelist()}
+        manifest = json.loads(members["manifest.json"])
 
-    def mesh_solve_dialog(self):
-        if self.job is not None or not self._runner_ready():
-            return
-        path, _ = QFileDialog.getOpenFileName(self, "Solve imported Gmsh mesh", "", "Gmsh meshes (*.msh)")
-        if path:
-            dialog = MeshStudyDialog(self, self.runner, Path(path), self._atomic_export)
+        def run(path, *flags):
+            return subprocess.run([sys.executable, "-m", "toxal_desktop.study_bundle", str(path), *flags],
+                                  capture_output=True, text=True, check=False, timeout=30)
+
+        observed = run(bundle)
+        self.assertEqual(observed.returncode, 0, observed.stderr)
+        self.assertIn("solver not run", observed.stdout)
+        self.assertIn(manifest["entries"]["solution.vtk"]["sha256"], observed.stdout)
+        observed = run(bundle, "--runner", RUNNER)
+        self.assertEqual(observed.returncode, 0, observed.stderr)
+        self.assertIn("Exact replay", observed.stdout)
+        bundle_bytes = bundle.read_bytes()
+        for mode, flags in (("integrity", ()), ("exact_replay", ("--runner", RUNNER))):
+            with self.subTest(mode=mode):
+                observed = run(bundle, "--json", *flags)
+                self.assertEqual(observed.returncode, 0, observed.stderr)
+                self.assertEqual(observed.stderr, "")
+                self.assertEqual(json.loads(observed.stdout), {
+                    "schema_version": 1, "mode": mode, "ok": True,
+                    "vtk_sha256": manifest["entries"]["solution.vtk"]["sha256"],
+                })
+        self.assertEqual(bundle.read_bytes(), bundle_bytes)
+        restored = self.directory / "استعادة.TOXAL"
+        observed = run(bundle, "--restore-project", str(restored), "--json")
+        self.assertEqual(observed.returncode, 0, observed.stderr)
+        self.assertEqual(json.loads(observed.stdout), {
+            "schema_version": 1, "mode": "restore_project", "ok": True,
+            "vtk_sha256": manifest["entries"]["solution.vtk"]["sha256"],
+        })
+        self.assertEqual(restored.read_bytes(), members["project.toxal"])
+        self.assertTrue(self.win.open_path(restored))
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        self.assertEqual(self.win.vtk.read_bytes(), members["solution.vtk"])
+        restored.write_bytes(b"existing project")
+        observed = run(bundle, "--restore-project", str(restored))
+        self.assertEqual(observed.returncode, 1)
+        self.assertEqual(restored.read_bytes(), b"existing project")
+        self.assertEqual(bundle.read_bytes(), bundle_bytes)
+
+        def rewrite(name, changed):
+            path = self.directory / name
+            with ZipFile(path, "w") as archive:
+                for member, contents in changed.items():
+                    archive.writestr(member, contents)
+            return path
+
+        vtk = members["solution.vtk"]
+        modified = rewrite("altered.zip", {**members, "solution.vtk": bytes([vtk[0] ^ 1]) + vtk[1:]})
+        observed = run(modified)
+        self.assertEqual(observed.returncode, 1)
+        self.assertIn("digest mismatch", observed.stderr)
+        observed = run(modified, "--json")
+        self.assertEqual(observed.returncode, 1)
+        failure = json.loads(observed.stdout)
+        self.assertEqual(set(failure), {"schema_version", "mode", "ok", "error"})
+        self.assertEqual((failure["schema_version"], failure["mode"], failure["ok"]), (1, "integrity", False))
+        self.assertIn("digest mismatch", failure["error"])
+        no_output = self.directory / "not-restored.toxal"
+        observed = run(modified, "--restore-project", str(no_output))
+        self.assertEqual(observed.returncode, 1)
+        self.assertIn("digest mismatch", observed.stderr)
+        self.assertFalse(no_output.exists())
+        self.assertEqual(list(self.directory.glob(".toxal-restore-*")), [])
+
+        extra = rewrite("extra.zip", {**members, "extra.txt": b"not in the format"})
+        observed = run(extra)
+        self.assertEqual(observed.returncode, 1)
+        self.assertIn("archive entries", observed.stderr)
+
+        duplicate = b'{"version": 2, ' + members["manifest.json"].lstrip()[1:]
+        changed = rewrite("duplicate.zip", {**members, "manifest.json": duplicate})
+        observed = run(changed)
+        self.assertEqual(observed.returncode, 1)
+        self.assertIn("Duplicate field", observed.stderr)
+
+        # Integrity is not provenance: recomputing self-declared hashes can
+        # pass that mode but cannot reproduce the archived solver output.
+        report = members["solver-result.txt"] + b"changed\n"
+        manifest["entries"]["solver-result.txt"] = {
+            "bytes": len(report), "sha256": hashlib.sha256(report).hexdigest(),
+        }
+        altered = rewrite("rehashed.zip", {**members, "solver-result.txt": report,
+                                          "manifest.json": json.dumps(manifest).encode()})
+        self.assertEqual(run(altered).returncode, 0)
+        observed = run(altered, "--runner", RUNNER)
+        self.assertEqual(observed.returncode, 1)
+        self.assertIn("Solver summary differs", observed.stderr)
+        observed = run(altered, "--runner", RUNNER, "--json")
+        self.assertEqual(observed.returncode, 1)
+        self.assertEqual(json.loads(observed.stdout), {
+            "schema_version": 1, "mode": "exact_replay", "ok": False,
+            "error": "Solver summary differs from the archived study.",
+        })
+
+    def test_file_menu_restores_bundle_without_replacing_active_project(self):
+        path = self.directory / "active.toxal"
+        self.assertTrue(self.win.save_to(path))
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        bundle = self.directory / "archive.zip"
+        self.assertTrue(self.win.export_bundle_to(bundle))
+        with ZipFile(bundle) as zipped:
+            expected = zipped.read("project.toxal")
+        self.win.editor.fields["k"].setText("3")
+        current = self.win.editor.text()
+        root = self.directory / "نسخة محفوظة"
+        dest = Path(str(root) + ".toxal")
+        with (patch.object(QFileDialog, "getOpenFileName", return_value=(str(bundle), "")),
+              patch.object(QFileDialog, "getSaveFileName", return_value=(str(root), "")),
+              patch.object(QMessageBox, "question") as prompt):
+            self.win.restore_action.trigger()
+            self.assertEqual(dest.read_bytes(), expected)
+            self.assertIn("Restored project", self.win.statusBar().currentMessage())
+            dest.write_text("keep existing", encoding="ascii")
+            self.win.restore_action.trigger()
+            self.assertEqual(dest.read_text(encoding="ascii"), "keep existing")
+            self.assertIn("already exists", self.win.statusBar().currentMessage())
+            prompt.assert_not_called()
+        with (patch.object(QFileDialog, "getOpenFileName", return_value=("", "")),
+              patch.object(QFileDialog, "getSaveFileName") as save_picker):
+            self.win.restore_action.trigger()
+            save_picker.assert_not_called()
+        self.assertEqual(self.win.path, path)
+        self.assertTrue(self.win.dirty)
+        self.assertEqual(self.win.editor.text(), current)
+
+    def test_missing_new_field_keeps_only_previous_accepted_result(self):
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        returned_summary = self.win.study_output
+        previous_vtk = self.win.vtk
+        previous_field = self.win.view.canvas.field
+        previous_summary = self.win.summary.text()
+        self.assertTrue(previous_vtk.is_file())
+
+        class SummaryOnlyProcess(QProcess):
+            def setProgram(self, _program):
+                super().setProgram(sys.executable)
+
+            def setArguments(self, _arguments):
+                super().setArguments(["-c", "import sys; sys.stdout.buffer.write(" + repr(returned_summary) + ")"])
+
+        with patch("toxal_desktop.app.QProcess", SummaryOnlyProcess):
+            self.assertFalse(self.wait_for_study(self.win.start_solve))
+        self.assertTrue(previous_vtk.is_file())
+        self.assertEqual(self.win.vtk, previous_vtk)
+        self.assertIs(self.win.view.canvas.field, previous_field)
+        self.assertEqual(self.win.summary.text(), previous_summary)
+        self.assertIn("Showing the previous accepted study", self.win.statusBar().currentMessage())
+        self.assertTrue(self.win.export_action.isEnabled())
+        self.assertTrue(self.win.slice_export_action.isEnabled())
+        self.assertTrue(self.win.bundle_action.isEnabled())
+        archive = self.directory / "retained.zip"
+        self.assertTrue(self.win.export_bundle_to(archive))
+        self.assertTrue(self.win.result_notice.isVisible())  # Export status is unrelated.
+        self.assertIn("previous accepted study", self.win.result_notice.text())
+        self.win.copy_summary_action.trigger()
+        self.assertIn("previous accepted study", QApplication.clipboard().text())
+        with ZipFile(archive) as bundle:
+            self.assertEqual(bundle.read("solver-result.txt"), returned_summary)
+            self.assertEqual(bundle.read("solution.vtk"), previous_vtk.read_bytes())
+        self.assertEqual(list(Path(self.win.workspace.name).glob("study-*")), [previous_vtk.parent])
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        self.assertNotEqual(self.win.vtk, previous_vtk)
+        self.assertFalse(self.win.result_notice.isVisible())
+        self.assertFalse(previous_vtk.exists())
+        self.assertTrue(self.win.vtk.is_file())
+
+    def test_repeat_solve_cancel_and_exit_preserve_result_until_model_edit(self):
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        previous = self.win.vtk
+
+        class RepeatProcess(QProcess):
+            script = "import sys; sys.stderr.write('synthetic solve failure'); sys.exit(4)"
+
+            def setProgram(self, _program):
+                super().setProgram(sys.executable)
+
+            def setArguments(self, _arguments):
+                super().setArguments(["-c", self.script])
+
+        with patch("toxal_desktop.app.QProcess", RepeatProcess):
+            self.assertFalse(self.wait_for_study(self.win.start_solve))
+        self.assertEqual(self.win.vtk, previous)
+        self.assertIn("synthetic solve failure", self.win.console.toPlainText())
+
+        class MissingRepeatProcess(QProcess):
+            def setProgram(process, _program):
+                QProcess.setProgram(process, str(self.directory / "missing-repeat-solver"))
+
+        with patch("toxal_desktop.app.QProcess", MissingRepeatProcess):
+            self.assertFalse(self.wait_for_study(self.win.start_solve))
+        self.assertEqual(self.win.vtk, previous)
+        self.assertIn("Showing the previous accepted study", self.win.statusBar().currentMessage())
+
+        def start_and_cancel():
+            self.click_action(self.win.run_action)
+            self.assertTrue(self.win.job.waitForStarted(5000))
+            self.assertEqual(self.win.vtk, previous)
+            self.assertFalse(self.win.export_action.isEnabled())
+            self.click_action(self.win.cancel_action)
+
+        with (patch.object(RepeatProcess, "script", "import time; time.sleep(30)"),
+              patch("toxal_desktop.app.QProcess", RepeatProcess)):
+            self.assertFalse(self.wait_for_study(start_and_cancel))
+        self.assertIn("Solve cancelled. Showing the previous accepted study", self.win.statusBar().currentMessage())
+        self.assertTrue(self.win.bundle_action.isEnabled())
+        self.assertTrue(previous.is_file())
+        self.win.editor.fields["lx"].setText("0.137")
+        self.assertFalse(previous.exists())
+        self.assertFalse(self.win.bundle_action.isEnabled())
+        self.assertIsNone(self.win.view.canvas.field)
+
+    def test_structured_summary_must_match_its_field_and_protocol(self):
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        original = self.win.study_output
+        field_path = self.directory / "accepted.vtk"
+        field_path.write_bytes(self.win.vtk.read_bytes())
+        values = dict(line.split() for line in original.decode("ascii").splitlines()[1:])
+        fixtures = (
+            original.replace(b"tetrahedra " + values["tetrahedra"].encode(), b"tetrahedra 1"),
+            original.replace(b"max_K " + values["max_K"].encode(), b"max_K 999"),
+            original.replace(b"convection_out_W " + values["convection_out_W"].encode(),
+                             b"convection_out_W nan"),
+            original.replace(b"generated_W " + values["generated_W"].encode(),
+                             b"generated_W 12345"),
+            original.replace(b"balance_defect_W " + values["balance_defect_W"].encode(),
+                             b"balance_defect_W -54321"),
+            original + b"iterations 0\n",
+            original + b"x" * 4096,
+        )
+
+        def run_response(payload):
+            class FieldAndSummaryProcess(QProcess):
+                def setProgram(self, _program):
+                    super().setProgram(sys.executable)
+
+                def setArguments(self, arguments):
+                    super().setArguments([
+                        "-c", "import shutil, sys; shutil.copyfile(sys.argv[1], sys.argv[2]); "
+                        "sys.stdout.buffer.write(" + repr(payload) + ")",
+                        str(field_path), arguments[-1],
+                    ])
+
+            with patch("toxal_desktop.app.QProcess", FieldAndSummaryProcess):
+                return self.wait_for_study(self.win.start_solve)
+
+        self.win.new_project()
+        for payload in fixtures:
+            with self.subTest(payload=payload[:320]):
+                self.assertFalse(run_response(payload))
+                self.assertFalse(self.win.export_action.isEnabled())
+                self.assertFalse(self.win.bundle_action.isEnabled())
+                self.assertIsNone(self.win.view.canvas.field)
+        self.assertTrue(run_response(original))
+        self.assertEqual(self.win.study_output, original)
+        self.assertEqual(self.win.vtk.read_bytes(), field_path.read_bytes())
+
+    def test_structured_field_must_match_box_coordinates(self):
+        self.win.editor.fields["lx"].setText("0.137")
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        summary = self.win.study_output
+        records = self.win.vtk.read_text(encoding="ascii").splitlines()
+        point_start = next(i + 1 for i, line in enumerate(records) if line.startswith("POINTS "))
+        point_end = next(i for i, line in enumerate(records) if line.startswith("CELLS "))
+        fixture = self.directory / "response.vtk"
+
+        class FieldAndSummaryProcess(QProcess):
+            def setProgram(self, _program):
+                super().setProgram(sys.executable)
+
+            def setArguments(self, arguments):
+                super().setArguments([
+                    "-c", "import shutil, sys; shutil.copyfile(sys.argv[1], sys.argv[2]); "
+                    "sys.stdout.buffer.write(" + repr(summary) + ")",
+                    str(fixture), arguments[-1],
+                ])
+
+        for name, transform in (
+            ("translated", lambda x: x + 0.01),
+            ("scaled", lambda x: x * 1.25),
+            ("warped interior", lambda x: x + 0.001 if 0.04 < x < 0.06 else x),
+            ("original", lambda x: x),
+        ):
+            with self.subTest(geometry=name):
+                modified = records.copy()
+                for i in range(point_start, point_end):
+                    x, y, z = records[i].split()
+                    modified[i] = f"{transform(float(x)):.17g} {y} {z}"
+                fixture.write_text("\n".join(modified) + "\n", encoding="ascii")
+                with patch("toxal_desktop.app.QProcess", FieldAndSummaryProcess):
+                    self.assertEqual(self.wait_for_study(self.win.start_solve), name == "original")
+                self.assertTrue(self.win.bundle_action.isEnabled())
+                if name != "original":
+                    self.assertIn("Showing the previous accepted study", self.win.statusBar().currentMessage())
+
+    def test_structured_field_respects_prescribed_face_temperatures(self):
+        self.win.editor.fields["nx"].setText("2")
+        self.win.editor.fields["ny"].setText("2")
+        self.win.editor.fields["nz"].setText("2")
+        self.win.editor.set_boundary("xmin", "insulated")
+        self.win.editor.set_boundary("xmax", "insulated")
+        fixture = self.directory / "face-response.vtk"
+
+        for normal, axis in enumerate("xyz"):
+            self.win.editor.set_boundary(axis + "min", "temperature", "400")
+            self.win.editor.set_boundary(axis + "max", "temperature", "320")
+            self.assertTrue(self.wait_for_study(self.win.start_solve))
+            summary, previous = self.win.study_output, self.win.vtk
+            records = previous.read_text(encoding="ascii").splitlines()
+            temperatures = records.index("LOOKUP_TABLE default") + 1
+
+            class FieldAndSummaryProcess(QProcess):
+                def setProgram(self, _program):
+                    super().setProgram(sys.executable)
+
+                def setArguments(self, arguments):
+                    super().setArguments([
+                        "-c", "import shutil, sys; shutil.copyfile(sys.argv[1], sys.argv[2]); "
+                        "sys.stdout.buffer.write(" + repr(summary) + ")",
+                        str(fixture), arguments[-1],
+                    ])
+
+            for high in (False, True):
+                side = axis + ("max" if high else "min")
+                with self.subTest(side=side):
+                    index = [1, 1, 1]
+                    index[normal] = 2 if high else 0
+                    x, y, z = index
+                    wrong = records.copy()
+                    # Other nodes on the face still set the same global extremum.
+                    wrong[temperatures + x + 3 * (y + 3 * z)] = "360"
+                    fixture.write_text("\n".join(wrong) + "\n", encoding="ascii")
+                    with patch("toxal_desktop.app.QProcess", FieldAndSummaryProcess):
+                        self.assertFalse(self.wait_for_study(self.win.start_solve))
+                    self.assertIn(side + " face", self.win.console.toPlainText())
+                    self.assertEqual(self.win.vtk, previous)
+                    self.assertTrue(self.win.export_action.isEnabled())
+            self.win.editor.set_boundary(axis + "min", "insulated")
+            self.win.editor.set_boundary(axis + "max", "insulated")
+
+        # Shared edges with matching non-integer constraints are valid.
+        self.win.editor.set_boundary("xmin", "temperature", "401.1234567890123")
+        self.win.editor.set_boundary("ymin", "temperature", "401.1234567890123")
+        self.assertTrue(self.wait_for_study(self.win.start_solve),
+                        self.win.console.toPlainText())
+
+    def test_save_as_requires_confirmation_for_collision_after_adding_suffix(self):
+        current = self.directory / "current.toxal"
+        self.assertTrue(self.win.save_to(current))
+        current_content = current.read_bytes()
+        self.win.editor.fields["project"].setText("replacement")
+        requested = self.directory / "draft & copy"
+        destination = requested.with_suffix(".toxal")
+        destination.write_bytes(b"existing project")
+        buttons = QMessageBox.StandardButton
+
+        with patch.object(QFileDialog, "getSaveFileName", return_value=(str(requested), "")):
+            with patch.object(QMessageBox, "question", return_value=buttons.No) as confirm:
+                self.assertFalse(self.win.save_as())
+                confirm.assert_called_once()
+                self.assertIn("draft &amp; copy.toxal", confirm.call_args.args[2])
+                self.assertEqual(confirm.call_args.args[-1], buttons.No)
+            self.assertEqual(destination.read_bytes(), b"existing project")
+            self.assertEqual(current.read_bytes(), current_content)
+            self.assertEqual(self.win.path, current)
+            self.assertTrue(self.win.dirty)
+            self.assertFalse(requested.exists())
+
+            with patch.object(QMessageBox, "question", return_value=buttons.Yes):
+                self.assertTrue(self.win.save_as())
+
+        self.assertEqual(self.win.path, destination)
+        self.assertFalse(self.win.dirty)
+        self.assertEqual(current.read_bytes(), current_content)
+        self.assertTrue(self.win.open_path(destination))
+        self.assertEqual(self.win.editor.fields["project"].text(), "replacement")
+
+    def test_save_as_keeps_the_selected_project_suffix(self):
+        destination = self.directory / "Wall.tOxAl"
+        self.win.editor.fields["project"].setText("wall-copy")
+        with (patch.object(QFileDialog, "getSaveFileName", return_value=(str(destination), "")),
+              patch.object(QMessageBox, "question") as unnecessary_prompt):
+            self.assertTrue(self.win.save_as())
+            unnecessary_prompt.assert_not_called()
+        self.assertEqual(self.win.path, destination)
+        self.assertTrue(destination.is_file())
+        self.assertFalse(destination.with_name(destination.name + ".toxal").exists())
+        self.assertTrue(self.win.open_path(destination))
+        self.assertEqual(self.win.editor.fields["project"].text(), "wall-copy")
+
+    def test_cancelling_open_picker_never_prompts_to_save(self):
+        current = self.directory / "current.toxal"
+        self.assertTrue(self.win.save_to(current))
+        original = current.read_bytes()
+        self.win.editor.fields["project"].setText("unsaved-wall")
+        with (patch.object(QFileDialog, "getOpenFileName", return_value=("", "")) as picker,
+              patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Save) as prompt):
+            self.click_action(self.win.open_action)
+
+        picker.assert_called_once()
+        prompt.assert_not_called()
+        self.assertEqual(current.read_bytes(), original)
+        self.assertEqual(self.win.path, current)
+        self.assertTrue(self.win.dirty)
+        self.assertEqual(self.win.editor.fields["project"].text(), "unsaved-wall")
+
+    def test_open_selection_respects_save_discard_and_cancel(self):
+        current = self.directory / "current.toxal"
+        incoming = self.directory / "incoming.toxal"
+        editor = self.win.editor
+        editor.fields["project"].setText("incoming-wall")
+        self.assertTrue(self.win.save_to(incoming))
+        editor.fields["project"].setText("saved-wall")
+        self.assertTrue(self.win.save_to(current))
+        original = current.read_bytes()
+        buttons = QMessageBox.StandardButton
+
+        for choice in (buttons.Cancel, buttons.Discard, buttons.Save):
+            with self.subTest(choice=choice):
+                self.assertTrue(self.win.open_path(current))
+                editor.fields["project"].setText("unsaved-wall")
+                calls = []
+                def pick(*_):
+                    calls.append("pick")
+                    return str(incoming), ""
+                def confirm(*_):
+                    calls.append("confirm")
+                    return choice
+                with (patch.object(QFileDialog, "getOpenFileName", side_effect=pick),
+                      patch.object(QMessageBox, "question", side_effect=confirm)):
+                    self.click_action(self.win.open_action)
+                self.assertEqual(calls, ["pick", "confirm"])
+                if choice == buttons.Cancel:
+                    self.assertEqual(self.win.path, current)
+                    self.assertTrue(self.win.dirty)
+                    self.assertEqual(editor.fields["project"].text(), "unsaved-wall")
+                else:
+                    self.assertEqual(self.win.path, incoming)
+                    self.assertFalse(self.win.dirty)
+                    self.assertEqual(editor.fields["project"].text(), "incoming-wall")
+                if choice == buttons.Save:
+                    self.assertTrue(self.win.open_path(current))
+                    self.assertEqual(editor.fields["project"].text(), "unsaved-wall")
+                else:
+                    self.assertEqual(current.read_bytes(), original)
+
+    def test_external_project_change_cannot_be_overwritten_by_save(self):
+        current = self.directory / "current.toxal"
+        editor = self.win.editor
+        editor.fields["project"].setText("original-wall")
+        self.assertTrue(self.win.save_to(current))
+        original = current.read_bytes()
+        self.assertTrue(self.win.open_path(current))
+        editor.fields["project"].setText("local-wall")
+        external = original.replace(b"original-wall", b"external-wall")
+        self.assertNotEqual(external, original)
+        current.write_bytes(external)
+
+        self.click_action(self.win.save_action)
+        self.assertEqual(current.read_bytes(), external)
+        self.assertTrue(self.win.dirty)
+        self.assertEqual(self.win.path, current)
+        self.assertIn("Save as", self.win.statusBar().currentMessage())
+
+        copy = self.directory / "local-copy.toxal"
+        with patch.object(QFileDialog, "getSaveFileName", return_value=(str(copy), "")):
+            self.assertTrue(self.win.save_as())
+        self.assertEqual(current.read_bytes(), external)
+        self.assertTrue(self.win.open_path(copy))
+        self.assertEqual(editor.fields["project"].text(), "local-wall")
+        for name in ("second-save", "third-save"):
+            editor.fields["project"].setText(name)
+            self.assertTrue(self.win.save())
+            self.assertIn(name.encode("ascii"), copy.read_bytes())
+            self.assertFalse(self.win.dirty)
+
+    def test_deleted_project_stays_deleted_until_save_as(self):
+        current = self.directory / "deleted.toxal"
+        self.assertTrue(self.win.save_to(current))
+        self.win.editor.fields["project"].setText("unsaved-wall")
+        current.unlink()
+        self.assertFalse(self.win.save())
+        self.assertFalse(current.exists())
+        self.assertTrue(self.win.dirty)
+        self.assertEqual(self.win.path, current)
+        self.assertIn("Save as", self.win.statusBar().currentMessage())
+
+    def test_project_changed_during_open_keeps_current_editor(self):
+        current = self.directory / "current.toxal"
+        incoming = self.directory / "incoming.toxal"
+        editor = self.win.editor
+        editor.fields["project"].setText("incoming-wall")
+        self.assertTrue(self.win.save_to(incoming))
+        editor.fields["project"].setText("current-wall")
+        self.assertTrue(self.win.save_to(current))
+        invoke = self.win._invoke
+
+        def replace_after_show(*args):
+            canonical = invoke(*args)
+            incoming.write_bytes(incoming.read_bytes().replace(b"incoming-wall", b"external-wall"))
+            return canonical
+
+        with patch.object(self.win, "_invoke", side_effect=replace_after_show):
+            self.assertFalse(self.win.open_path(incoming))
+        self.assertEqual(self.win.path, current)
+        self.assertEqual(editor.fields["project"].text(), "current-wall")
+        self.assertIn("changed while opening", self.win.statusBar().currentMessage())
+        self.assertTrue(self.win.open_path(incoming))
+        self.assertEqual(editor.fields["project"].text(), "external-wall")
+
+    def test_box_open_parses_the_bytes_it_fingerprinted(self):
+        incoming = self.directory / "incoming.toxal"
+        editor = self.win.editor
+        editor.fields["project"].setText("incoming-wall")
+        self.assertTrue(self.win.save_to(incoming))
+        original = incoming.read_bytes()
+        temporary = original.replace(b"incoming-wall", b"temporary-wall")
+        self.assertNotEqual(original, temporary)
+        invoke = self.win._invoke
+
+        def refreshed_while_runner_reads(*args):
+            self.assertEqual(args[0], "show")
+            incoming.write_bytes(temporary)
             try:
-                dialog.exec()
+                return invoke(*args)
             finally:
-                dialog.deleteLater()
+                incoming.write_bytes(original)
 
-    def inspect_mesh_dialog(self):
-        path, _ = QFileDialog.getOpenFileName(self, "Inspect Gmsh mesh", "", "Gmsh meshes (*.msh)")
-        if path:
-            self.inspect_mesh(Path(path))
+        with patch.object(self.win, "_invoke", side_effect=refreshed_while_runner_reads):
+            self.assertTrue(self.win.open_path(incoming))
+        self.assertEqual(self.win.path, incoming)
+        self.assertEqual(editor.fields["project"].text(), "incoming-wall")
+        self.assertEqual(incoming.read_bytes(), original)
+        self.assertEqual(self.win.project_fingerprint, hashlib.sha256(original).digest())
 
-    def inspect_mesh(self, path):
-        if self.job is not None or not self._runner_ready():
-            return
-        self.mesh_details.clear()
-        self.mesh_details.hide()
-        self.mesh_path = path
-        self._start_job(["inspect-mesh", str(path)], "Inspecting Gmsh mesh…")
+    def test_box_open_checks_project_size_before_launching_runner(self):
+        current = self.directory / "current.toxal"
+        self.assertTrue(self.win.save_to(current))
+        good = current.read_bytes()
+        incoming = self.directory / "size-limit.toxal"
+        exact_limit = good + b"#" + b" " * (65536 - len(good) - 2) + b"\n"
+        self.assertEqual(len(exact_limit), 65536)
+        incoming.write_bytes(exact_limit)
+        self.assertTrue(self.win.open_path(incoming))
+        self.assertTrue(self.win.open_path(current))
+        incoming.write_bytes(exact_limit + b"\n")
 
-    def _start_job(self, arguments, status):
-        self.cancelled = False
-        job = QProcess(self)
-        self.job = job
-        job.setProgram(self.runner)
-        job.setArguments(arguments)
-        job.finished.connect(self._finished)
-        job.errorOccurred.connect(self._process_error)
-        self._controls()
-        self.statusBar().showMessage(status)
-        job.start()
+        with patch.object(self.win, "_invoke", wraps=self.win._invoke) as invoke:
+            self.assertFalse(self.win.open_path(incoming))
+            invoke.assert_not_called()
+        self.assertEqual(self.win.path, current)
+        self.assertIn("64 KiB", self.win.statusBar().currentMessage())
 
-    def cancel(self):
-        if self.job is not None:
-            self.cancelled = True
-            self._controls()
-            self.statusBar().showMessage("Cancelling inspection…" if self.mesh_path else "Cancelling solve…")
-            self.job.kill()
+    def test_box_invalid_setting_reveals_the_field_in_save_and_solve(self):
+        editor = self.win.editor
+        geometry = editor.fields["lx"]
+        geometry.setText("0.5 m")
+        destination = self.directory / "not-saved.toxal"
+        self.assertFalse(self.win.save_to(destination))
+        self.assertFalse(destination.exists())
+        self.assertEqual(editor.tree.currentItem().text(0), "Geometry")
+        self.assertTrue(geometry.hasFocus())
+        self.assertEqual(geometry.selectedText(), "0.5 m")
+        self.assertIn("Length X (m)", self.win.statusBar().currentMessage())
 
-    def _process_error(self, error):
-        if error == QProcess.ProcessError.FailedToStart and self.job is not None:
-            self._error(self.job.errorString())
-            self._release_job(False)
+        geometry.setText("0.5")
+        editor.set_boundary("xmax", "convection", "12", "")
+        self.win.start_solve()
+        self.assertIsNone(self.win.job)
+        self.assertEqual(editor.tree.currentItem().text(0), "Boundaries")
+        self.assertTrue(editor.sides["xmax"][2].hasFocus())
+        self.assertIn("xmax ambient temperature", self.win.statusBar().currentMessage())
+        editor.sides["xmax"][2].setText("300")
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
 
-    def _finished(self, code, exit_status):
-        if self.job is None:
-            return
-        ok = False
-        try:
-            if self.cancelled:
-                self.statusBar().showMessage("Inspection cancelled" if self.mesh_path else "Solve cancelled")
-            elif code != 0 or exit_status != QProcess.ExitStatus.NormalExit:
-                diagnostic = bytes(self.job.readAllStandardError()).decode("utf-8", "replace").strip()
-                raise ValueError(diagnostic or f"Solver exited with code {code}.")
-            elif self.mesh_path is not None:
-                metadata = MeshInspection.read(bytes(self.job.readAllStandardOutput()))
-                self.mesh_details.setPlainText(metadata.describe(self.mesh_path.name))
-                self.mesh_details.show()
-                self.statusBar().showMessage("Mesh inspection complete")
-                ok = True
-            else:
-                accepted_output = bytes(self.job.readAllStandardOutput())
-                output, data = _structured_result(accepted_output)
-                if (data["project"] != self.editor.fields["project"].text().strip() or
-                        data["study"] != self.editor.fields["study"].text().strip()):
-                    raise ValueError("Result belongs to a different project or study.")
-                pending = self.pending_study
-                if pending is None:
-                    raise ValueError("The staged structured study is no longer active.")
-                # A result may only replace the one associated with the same current input.
-                current_digest = hashlib.sha256(self.editor.text().encode("ascii")).hexdigest()
-                with pending.project.open("rb") as source:
-                    staged_digest = hashlib.sha256(source.read(pending.input_digest["bytes"] + 1)).hexdigest()
-                if current_digest != pending.input_digest["sha256"] or staged_digest != current_digest:
-                    raise ValueError("The structured study input changed while solving.")
-                divisions = tuple(map(int, pending.geometry[:3]))
-                lengths = tuple(map(float, pending.geometry[3:]))
-                if (data["nodes"] != math.prod(n + 1 for n in divisions)
-                        or data["tetrahedra"] != 6 * math.prod(divisions)):
-                    raise ValueError("Mesh counts disagree with the structured solver summary.")
-                field = NodalField.read(pending.vtk, divisions)
-                field.verify_box_axes(divisions, lengths)
-                field.verify_fixed_temperatures(pending.fixed_temperatures)
-                # Both native writers serialize the same doubles at round-trip precision.
-                if (min(field.values), max(field.values)) != (data["min_K"], data["max_K"]):
-                    raise ValueError("Temperature field disagrees with the structured solver summary.")
-                summary = (
-                    f"{data['nodes']} nodes · {data['tetrahedra']} tetrahedra · {data['iterations']} CG iterations\n"
-                    f"Temperature {data['min_K']:.8g} – {data['max_K']:.8g} K\n"
-                    f"Generated heat {data['generated_W']:.8g} W · "
-                    f"Heat balance defect {data['balance_defect_W']:.4g} W\n"
-                    f"Prescribed outward flux power {data['neumann_out_W']:.8g} W · "
-                    f"Convective power {data['convection_out_W']:.8g} W · "
-                    f"Fixed-temperature power {data['fixed_out_W']:.8g} W\n"
-                    "Outward power is positive; negative surface power enters the box."
-                )
-                # Adopt the new workspace only after its response and field agree.
-                if self.study_workspace is not None:
-                    self.study_workspace.cleanup()
-                self.study_workspace = pending.workspace
-                self.study_project = pending.project
-                self.vtk = pending.vtk
-                self.study_input_digest = pending.input_digest
-                self.pending_study = None
-                self.view.set_field(field)
-                self.study_output = accepted_output
-                self.study_field_digest = field.source_digest
-                self.summary.setText(summary)
-                self.result_notice.hide()
-                self.console.setPlainText("\n".join(output))
-                self.statusBar().showMessage("Study complete")
-                ok = True
-        except (OSError, ValueError, KeyError, IndexError) as error:
-            self._error(error)
-        self._release_job(ok)
+    def test_invalid_save_solve_and_open_preserve_project(self):
+        path = self.directory / "saved.toxal"
+        self.assertTrue(self.win.save_to(path))
+        expected = path.read_bytes()
+        self.win.editor.fields["k"].setText("-1")
+        self.assertFalse(self.win.save_to(path))
+        self.assertEqual(expected, path.read_bytes())
+        self.assertFalse(self.wait_for_study(self.win.start_solve))
+        self.assertIn("conductivity", self.win.console.toPlainText().lower())
+        self.assertFalse(self.win.export_action.isEnabled())
+        damaged = self.directory / "damaged.toxal"
+        damaged.write_text("TOXAL_PROJECT 9000\n", encoding="ascii")
+        self.assertFalse(self.win.open_path(damaged))
+        self.assertEqual(self.win.editor.fields["k"].text(), "-1")
+        self.assertEqual(self.win.path, path)
 
-    def _release_job(self, ok):
-        self.job.deleteLater()
-        self.job = None
-        inspecting = self.mesh_path is not None
-        self.mesh_path = None
-        if self.pending_study is not None:
-            self.pending_study.workspace.cleanup()
-            self.pending_study = None
-        if not ok and not inspecting:
-            self._show_solve_failure()
-        self._controls()
-        (self.mesh_inspection_finished if inspecting else self.study_finished).emit(ok)
+    def test_malformed_show_boundary_does_not_replace_current_project(self):
+        current = self.directory / "current.toxal"
+        incoming = self.directory / "incoming.toxal"
+        editor = self.win.editor
+        editor.fields["project"].setText("current-wall")
+        self.assertTrue(self.win.save_to(current))
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        accepted = self.win.view.canvas.field
+        output = self.win.study_output
+        before = editor.text()
+        # Use real canonical output, then simulate a successful runner giving a
+        # malformed response for a different (non-current) project.
+        incoming.write_bytes(current.read_bytes())
+        canonical = self.win._invoke("show", current).replace("project current-wall", "project incoming-wall")
+        boundary = next(line for line in canonical.splitlines() if " xmax convection " in line)
+        for record in ("boundary", boundary + " extra",
+                       boundary.replace("convection", "unknown"),
+                       boundary.replace("xmax", "xcenter"),
+                       boundary.replace("xmax", "xmin")):
+            with self.subTest(record=record), patch.object(
+                self.win, "_invoke", return_value=canonical.replace(boundary, record)
+            ):
+                self.assertFalse(self.win.open_path(incoming))
+                self.assertIn("boundary record", self.win.console.toPlainText())
+                self.assertEqual(editor.text(), before)
+                self.assertEqual(self.win.path, current)
+                self.assertFalse(self.win.dirty)
+                self.assertIs(self.win.view.canvas.field, accepted)
+                self.assertIs(self.win.study_output, output)
+                self.assertTrue(self.win.export_action.isEnabled())
 
-    def _dialog_destination(self, selection, extension, *, operation="export"):
-        if not selection:
-            return None
-        if selection.lower().endswith(extension):
-            return Path(selection)
-        path = Path(selection + extension)
-        try:
-            exists = not path.is_symlink() and path.is_file()
-        except OSError as error:
-            if operation == "save":
-                self._error(f"Could not save {path.name}: {error}")
-            else:
-                self._export_error(path, error)
-            return None
-        if exists:
-            # The file picker confirmed the selected name, not one with an
-            # extension appended by the application.
-            buttons = QMessageBox.StandardButton
-            choice = QMessageBox.question(
-                self, "Replace project?" if operation == "save" else "Replace exported file?",
-                f"<p>After adding {extension}, this {operation} would replace <b>{escape(path.name)}</b>. "
-                "Replace that file?</p>",
-                buttons.Yes | buttons.No, buttons.No,
-            )
-            if choice != buttons.Yes:
-                return None
-        return path
+    def test_open_rejects_inconsistent_core_records_before_replacing_study(self):
+        current = self.directory / "current.toxal"
+        incoming = self.directory / "incoming.toxal"
+        editor = self.win.editor
+        editor.fields["project"].setText("current-wall")
+        self.assertTrue(self.win.save_to(current))
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        before = editor.text()
+        field = self.win.view.canvas.field
+        result = self.win.study_output
+        incoming.write_bytes(current.read_bytes())
+        native = self.win._invoke("show", current).replace("project current-wall", "project incoming-wall")
+        for original, replacement in (
+            ("geometry box box", "geometry box other"),
+            ("mesh mesh box", "mesh mesh other"),
+            ("study heat steady_heat mesh solid", "study heat steady_heat wrong solid"),
+            ("source heat", "source other"),
+            ("solver heat cg jacobi", "solver heat unsupported jacobi"),
+            ("solver heat cg jacobi", "solver heat cg unavailable"),
+        ):
+            with self.subTest(record=replacement):
+                self.assertIn(original, native)
+                with patch.object(self.win, "_invoke", return_value=native.replace(original, replacement)):
+                    self.assertFalse(self.win.open_path(incoming))
+                self.assertIn("record", self.win.console.toPlainText())
+                self.assertEqual(self.win.path, current)
+                self.assertEqual(editor.text(), before)
+                self.assertFalse(self.win.dirty)
+                self.assertIs(self.win.view.canvas.field, field)
+                self.assertIs(self.win.study_output, result)
+                self.assertTrue(self.win.export_action.isEnabled())
 
-    def _export_error(self, path, error):
-        self._error(f"Could not export {path.name}: {error}")
+    def test_schema_two_anisotropic_editor_round_trip_and_solve(self):
+        editor = self.win.editor
+        editor.fields["project"].setText("anisotropic-wall")
+        editor.fields["geometry"].setText("wall")
+        editor.fields["lx"].setText("0.5")
+        editor.fields["ly"].setText("0.25")
+        editor.fields["lz"].setText("0.125")
+        editor.fields["mesh"].setText("tets")
+        editor.fields["nx"].setText("6")
+        editor.fields["ny"].setText("2")
+        editor.fields["nz"].setText("1")
+        editor.fields["material"].setText("benchmark-solid")
+        editor.fields["study"].setText("steady")
+        editor.fields["source"].setText("0")
+        editor.material_mode.setCurrentIndex(editor.material_mode.findData("anisotropic"))
+        for key, value in {"kxx": "2", "kyy": "3", "kzz": "4",
+                           "kxy": "0.25", "kxz": "-0.15", "kyz": "0.10"}.items():
+            editor.fields[key].setText(value)
+        editor.set_boundary("xmin", "temperature", "400")
+        editor.set_boundary("xmax", "convection", "12", "300")
+        editor.set_boundary("ymin", "outward_flux", "-37.5")
+        editor.set_boundary("ymax", "outward_flux", "37.5")
+        editor.set_boundary("zmin", "outward_flux", "22.5")
+        editor.set_boundary("zmax", "outward_flux", "-22.5")
 
-    def copy_study_summary(self):
-        if not self.copy_summary_action.isEnabled():
-            return
-        project = self.editor.fields["project"].text().strip()
-        study = self.editor.fields["study"].text().strip()
-        summary = f"Project: {project}\nStudy: {study}\n{self.summary.text()}"
-        if not self.result_notice.isHidden():
-            summary += "\n" + self.result_notice.text()
-        QApplication.clipboard().setText(summary)
-        self.statusBar().showMessage("Copied study summary")
+        project = self.directory / "anisotropic.toxal"
+        self.assertTrue(self.win.save_to(project), self.win.console.toPlainText())
+        saved = project.read_text(encoding="ascii")
+        self.assertTrue(saved.startswith("TOXAL_PROJECT 2\n"))
+        material = next(line.split() for line in saved.splitlines()
+                        if line.startswith("material "))
+        self.assertEqual(material[:3], ["material", "benchmark-solid", "anisotropic"])
+        self.assertEqual(len(material), 9)
 
-    def export_dialog(self):
-        if not self.export_action.isEnabled():
-            return
-        path, _ = QFileDialog.getSaveFileName(self, "Export result", "temperature.vtk", "VTK result (*.vtk)")
-        destination = self._dialog_destination(path, ".vtk")
-        if destination is not None:
-            self.export_to(destination)
+        self.win.new_project()
+        self.assertTrue(self.win.open_path(project), self.win.console.toPlainText())
+        self.assertEqual(editor.material_mode.currentData(), "anisotropic")
+        for key, value in {"kxx": 2.0, "kyy": 3.0, "kzz": 4.0,
+                           "kxy": 0.25, "kxz": -0.15, "kyz": 0.10}.items():
+            self.assertAlmostEqual(float(editor.fields[key].text()), value, delta=1e-14)
 
-    def export_slice_dialog(self):
-        if not self.slice_export_action.isEnabled():
-            return
-        path, _ = QFileDialog.getSaveFileName(
-            self, "Export visible thermal slice", "temperature-slice.csv", "CSV table (*.csv)"
-        )
-        destination = self._dialog_destination(path, ".csv")
-        if destination is not None:
-            self.export_slice_to(destination)
+        self.assertTrue(self.wait_for_study(self.win.start_solve), self.win.console.toPlainText())
+        self.assertIn("Convective power 9.375 W", self.win.summary.text())
+        field = self.win.view.canvas.field
+        self.assertEqual(len(field.values), 42)
+        self.assertAlmostEqual(min(field.values), 325.0, delta=2e-8)
+        self.assertAlmostEqual(max(field.values), 400.0, delta=2e-8)
 
-    def export_slice_to(self, path):
-        if not self.slice_export_action.isEnabled():
-            return False
-        canvas = self.view.canvas
-        try:
-            self._check_export_destination(path)
-            with tempfile.TemporaryDirectory(prefix="slice-", dir=self.workspace.name) as staging:
-                pending = Path(staging) / "slice.csv"
-                with pending.open("w", encoding="ascii", newline="") as stream:
-                    writer = csv.writer(stream, lineterminator="\n")
-                    writer.writerow(("x_m", "y_m", "z_m", "temperature_K"))
-                    writer.writerows(canvas.field.slice_samples(canvas.normal, canvas.level))
-                self._atomic_export(pending, path)
-        except (ValueError, OSError) as error:
-            self._export_error(path, error)
-            return False
-        self.statusBar().showMessage("Exported visible temperature slice")
-        return True
+    def test_cancel_close_keeps_running_unsaved_solve(self):
+        self.win.editor.fields["lx"].setText("0.137")
+        buttons = QMessageBox.StandardButton
 
-    def _check_export_destination(self, path):
-        if not path.parent.is_dir():
-            raise OSError("Destination folder is unavailable. Choose an existing, writable folder and try again.")
-        if path.is_symlink() or (path.exists() and not path.is_file()):
-            raise ValueError("Result destination must be a regular file.")
-        for original in (self.path, self.study_project, self.vtk):
-            if original and original.exists() and path.exists() and path.samefile(original):
-                raise ValueError("Result destination is an input project or the accepted result.")
+        class SlowProcess(QProcess):
+            def setProgram(self, _program):
+                super().setProgram(sys.executable)
 
-    @staticmethod
-    def _atomic_export(source, path, *, expected=None):
-        target = QSaveFile(str(path))
-        if not target.open(QIODevice.OpenModeFlag.WriteOnly):
-            raise OSError(target.errorString())
-        try:
-            digest = hashlib.sha256() if expected is not None else None
-            transferred = 0
-            with source.open("rb") as stream:
-                while chunk := stream.read(65536):
-                    if digest is not None:
-                        transferred += len(chunk)
-                        if transferred > expected["bytes"]:
-                            raise ValueError("VTK differs from the accepted field.")
-                        digest.update(chunk)
-                    if target.write(chunk) != len(chunk):
-                        raise OSError(target.errorString())
-            if digest is not None and (transferred != expected["bytes"] or
-                                      digest.hexdigest() != expected["sha256"]):
-                raise ValueError("VTK differs from the accepted field.")
-            if not target.commit():
-                raise OSError(target.errorString())
-        except BaseException:
-            if target.isOpen():
-                target.cancelWriting()
-            raise
+            def setArguments(self, _arguments):
+                super().setArguments(["-c", "import time; time.sleep(30)"])
 
-    def export_to(self, path):
-        if not self.export_action.isEnabled():
-            return False
-        try:
-            self._check_export_destination(path)
-            self._atomic_export(self.vtk, path, expected=self.study_field_digest)
-        except (ValueError, OSError) as error:
-            self._export_error(path, error)
-            return False
-        self.statusBar().showMessage("Exported VTK result")
-        return True
+        with patch("toxal_desktop.app.QProcess", SlowProcess):
+            self.click_action(self.win.run_action)
+            running = self.win.job
+            self.assertTrue(running.waitForStarted(5000))
+            pending = self.win.pending_study.project
+            for choice in (buttons.Cancel, buttons.Save):
+                # The Save path also declines closure if its file picker is cancelled.
+                with (patch.object(QMessageBox, "question", return_value=choice),
+                      patch.object(QFileDialog, "getSaveFileName", return_value=("", ""))):
+                    self.assertFalse(self.win.close())
+                self.assertIs(self.win.job, running)
+                self.assertFalse(self.win.cancelled)
+                self.assertEqual(running.state(), QProcess.ProcessState.Running)
+                self.assertTrue(pending.is_file())
+                self.assertTrue(self.win.dirty)
 
-    def restore_bundle_dialog(self):
-        if not self.restore_action.isEnabled():
-            return
-        archive, _ = QFileDialog.getOpenFileName(
-            self, "Select stationary box study ZIP", "", "Toxal study bundle (*.zip)")
-        if not archive:
-            return
-        selection, _ = QFileDialog.getSaveFileName(
-            self, "Restore as a new project", str(Path(archive).with_suffix(".toxal")),
-            "TOXAL projects (*.toxal)", options=QFileDialog.Option.DontConfirmOverwrite)
-        if not selection:
-            return
-        target = Path(selection if selection.lower().endswith(".toxal") else selection + ".toxal")
-        try:
-            restore_project(archive, target)
-        except (BadZipFile, CompressionError, OSError, RuntimeError, ValueError) as error:
-            self._error(f"Could not restore {target.name}: {error}")
-            return
-        self.statusBar().showMessage(f"Restored project {target.name}. Use File → Open to edit it.")
+            with patch.object(QMessageBox, "question", return_value=buttons.Discard):
+                self.assertTrue(self.win.close())
+            self.assertIsNone(self.win.job)
+            self.assertFalse(pending.exists())
 
-    def export_bundle_dialog(self):
-        if not self.bundle_action.isEnabled():
-            return
-        path, _ = QFileDialog.getSaveFileName(
-            self, "Export study bundle", "study.zip", "Toxal study bundle (*.zip)"
-        )
-        destination = self._dialog_destination(path, ".zip")
-        if destination is not None:
-            self.export_bundle_to(destination)
+    def test_cancel_then_solve_a_new_snapshot(self):
+        for key in ("nx", "ny", "nz"):
+            self.win.editor.fields[key].setText("32")
 
-    def export_bundle_to(self, path):
-        if not self.bundle_action.isEnabled():
-            return False
-        try:
-            self._check_export_destination(path)
-            with tempfile.TemporaryDirectory(prefix="archive-", dir=self.workspace.name) as staging:
-                archive = Path(staging) / "study.zip"
-                write_study_bundle(
-                    archive, self.study_project, self.vtk, self.study_output,
-                    expected={"project.toxal": self.study_input_digest,
-                              "solution.vtk": self.study_field_digest},
-                )
-                self._atomic_export(archive, path)
-        except (ValueError, OSError) as error:
-            self._export_error(path, error)
-            return False
-        self.statusBar().showMessage("Exported reproducible study bundle")
-        return True
+        def start_and_cancel():
+            self.win.start_solve()
+            self.assertTrue(self.win.job.waitForStarted(5000))
+            self.assertFalse(self.win.editor.isEnabled())
+            self.click_action(self.win.cancel_action)
 
-    def closeEvent(self, event):
-        # Cancelling the unsaved-project dialog (or its Save as picker)
-        # means the window stays open. Do not stop its running study.
-        if not self._discard_or_save():
-            event.ignore()
-            return
-        if self.job is not None:
-            job = self.job
-            self.cancel()
-            job.waitForFinished(3000)
-            if self.job is not None:
-                event.ignore()
-                return
-        self._clear_result()
-        self.workspace.cleanup()
-        event.accept()
+        self.assertFalse(self.wait_for_study(start_and_cancel))
+        self.assertEqual(self.win.statusBar().currentMessage(), "Solve cancelled")
+        self.assertFalse(self.win.export_action.isEnabled())
+        self.assertFalse(self.win.bundle_action.isEnabled())
+        for key in ("nx", "ny", "nz"):
+            self.win.editor.fields[key].setText("2")
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        self.assertEqual(len(self.win.view.canvas.field.values), 27)
 
+    def test_missing_solver_and_damaged_result_are_reported(self):
+        self.win.runner = str(self.directory / "absent-solver")
+        with patch.object(QFileDialog, "getOpenFileName", return_value=("", "")) as picker:
+            self.click_action(self.win.run_action)
+            picker.assert_called_once()
+        self.assertIsNone(self.win.job)
+        self.assertIn("unavailable", self.win.console.toPlainText())
+        self.assertTrue(self.win.run_action.isEnabled())
+        self.win.runner = RUNNER
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        corrupted = self.directory / "truncated.vtk"
+        corrupted.write_bytes(self.win.vtk.read_bytes()[:150])
+        with self.assertRaises(ValueError):
+            NodalField.read(corrupted, (8, 3, 2))
 
-def configure_application(app):
-    # Use a stable settings identity for installations under the current product name.
-    app.setOrganizationName("TOXAL Multiphysics")
-    app.setApplicationName("TOXAL Thermal")
-    app.setApplicationDisplayName(DISPLAY_NAME)
+        records = self.win.vtk.read_text(encoding="ascii").splitlines()
+        cells = 6 * 8 * 3 * 2
+        first_cell = records.index(f"CELLS {cells} {5 * cells}") + 1
+        for name, bad_record in (
+            ("duplicate-node", "4 0 0 1 2"),
+            ("out-of-range-node", "4 0 1 2 108"),
+            ("nonlocal-tetrahedron", "4 0 1 2 107"),
+            # Four corners with x+y=1 are coplanar but span the cell in x, y and z.
+            ("invalid-local-tetrahedron", "4 1 9 37 45"),
+        ):
+            damaged_records = records.copy()
+            damaged_records[first_cell] = bad_record
+            damaged = self.directory / f"{name}.vtk"
+            damaged.write_text("\n".join(damaged_records) + "\n", encoding="ascii")
+            with self.subTest(connectivity=name), self.assertRaises(ValueError):
+                NodalField.read(damaged, (8, 3, 2))
 
+        duplicate_records = records.copy()
+        duplicate_records[first_cell + 1] = duplicate_records[first_cell]
+        duplicate = self.directory / "duplicate-tetrahedron.vtk"
+        duplicate.write_text("\n".join(duplicate_records) + "\n", encoding="ascii")
+        with self.assertRaisesRegex(ValueError, "Duplicate tetrahedron"):
+            NodalField.read(duplicate, (8, 3, 2))
 
-def launch(project, runner):
-    app = QApplication(sys.argv[:1])
-    configure_application(app)
-    window = Window(runner)
-    window.show()
-    if project:
-        window.open_path(project)
-    return app.exec()
-
-
-def main():
-    # Retain the older callable for existing launch scripts.
-    from .__main__ import main as cli_main
-
-    return cli_main()
+    def test_round_trip_all_settings_and_boundary_types(self):
+        editor = self.win.editor
+        for name, value in {"mesh": "mesh-two", "geometry": "new-box", "material": "sample",
+                            "study": "run-two", "lx": "0.3", "nz": "3", "source": "0.125"}.items():
+            editor.fields[name].setText(value)
+        editor.set_boundary("ymin", "outward_flux", "-12.5")
+        editor.set_boundary("zmax", "convection", "2", "290.25")
+        editor.preconditioner.setCurrentText("ic0")
+        path = self.directory / "settings.toxal"
+        self.assertTrue(self.win.save_to(path))
+        original = path.read_bytes()
+        self.win.new_project()
+        self.assertTrue(self.win.open_path(path))
+        self.assertEqual(editor.sides["ymin"][0].currentData(), "outward_flux")
+        self.assertEqual(editor.sides["zmax"][2].text(), "290.25")
+        self.assertEqual(editor.preconditioner.currentText(), "ic0")
+        self.assertTrue(self.win.save_to(path))
+        self.assertEqual(path.read_bytes(), original)
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    if len(sys.argv) != 2:
+        raise SystemExit("Usage: python test_desktop.py INSTALLED_SOLVER_BIN_DIR")
+    name = "toxal-run.exe" if os.name == "nt" else "toxal-run"
+    RUNNER = str((Path(sys.argv.pop(1)) / name).resolve(strict=True))
+    unittest.main(verbosity=2)

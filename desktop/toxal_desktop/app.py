@@ -94,6 +94,7 @@ class PendingBoxStudy:
     project: Path
     vtk: Path
     geometry: tuple[str, ...]
+    fixed_temperatures: tuple[tuple[str, str], ...]
     input_digest: dict
 
 
@@ -399,7 +400,13 @@ class Window(QMainWindow):
             vtk = job_path / "solution.vtk"
             project.write_bytes(serialized)
             digest = {"bytes": len(serialized), "sha256": hashlib.sha256(serialized).hexdigest()}
-            self.pending_study = PendingBoxStudy(workspace, project, vtk, geometry, digest)
+            fixed_temperatures = tuple(
+                (side, value.text().strip())
+                for side, (condition, value, _) in self.editor.sides.items()
+                if condition.currentData() == "temperature"
+            )
+            self.pending_study = PendingBoxStudy(
+                workspace, project, vtk, geometry, fixed_temperatures, digest)
         except (OSError, ValueError) as error:
             if workspace is not None:
                 workspace.cleanup()
@@ -514,6 +521,7 @@ class Window(QMainWindow):
                     raise ValueError("Mesh counts disagree with the structured solver summary.")
                 field = NodalField.read(pending.vtk, divisions)
                 field.verify_box_axes(divisions, lengths)
+                field.verify_fixed_temperatures(pending.fixed_temperatures)
                 # Both native writers serialize the same doubles at round-trip precision.
                 if (min(field.values), max(field.values)) != (data["min_K"], data["max_K"]):
                     raise ValueError("Temperature field disagrees with the structured solver summary.")
