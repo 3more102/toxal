@@ -815,6 +815,45 @@ class DesktopWorkflow(unittest.TestCase):
         self.assertIsNone(self.win.view.canvas.field)
         self.assertTrue(self.win.dirty)
 
+    def test_thin_box_fill_plot_is_readable_without_changing_data(self):
+        view = self.win.view
+        canvas = view.canvas
+        self.win.editor.fields["ly"].setText("0.005")
+        self.win.editor.fields["relative"].setText("1e-11")
+        self.assertTrue(self.wait_for_study(self.win.start_solve), self.win.console.toPlainText())
+        view.plane.setCurrentIndex(2)
+        original = canvas.plot_rect()
+        self.assertAlmostEqual(original.width() / original.height(), 100)
+        original_csv = self.directory / "original.csv"
+        self.assertTrue(self.win.export_slice_to(original_csv))
+        accepted_vtk = self.win.vtk.read_bytes()
+        canvas.probe_node(2, 1)
+        selected = view.probe.text()
+
+        # Thin slices are hard to select accurately at physical aspect ratio.
+        QTest.mouseClick(view.fill_plot, Qt.MouseButton.LeftButton)
+        fitted = canvas.plot_rect()
+        self.assertGreater(fitted.height(), 4 * original.height())
+        self.assertIn("not to scale", view.fill_plot.toolTip().lower())
+        self.assertEqual(canvas.selected, (2, 1))
+        self.assertEqual(view.probe.text(), selected)
+
+        point = QPoint(round(fitted.left() + fitted.width() * 3 / (canvas.w - 1)),
+                       round(fitted.bottom() - fitted.height() / (canvas.h - 1)))
+        QTest.mouseClick(canvas, Qt.MouseButton.LeftButton, pos=point)
+        self.assertEqual(canvas.selected, (3, 1))
+        self.assertAlmostEqual(float(view.probe.text().split()[-2]),
+                               400 - 150 * (3 / 16), delta=2e-7)
+        fitted_csv = self.directory / "fitted.csv"
+        self.assertTrue(self.win.export_slice_to(fitted_csv))
+        self.assertEqual(original_csv.read_bytes(), fitted_csv.read_bytes())
+        self.assertEqual(self.win.vtk.read_bytes(), accepted_vtk)
+
+        QTest.mouseClick(view.fill_plot, Qt.MouseButton.LeftButton)
+        self.assertEqual(canvas.plot_rect(), original)
+        self.win.editor.fields["ly"].setText("0.01")
+        self.assertFalse(view.fill_plot.isEnabled())
+
     def test_box_temperature_probe_works_with_keyboard_only(self):
         canvas = self.win.view.canvas
         self.assertEqual(canvas.focusPolicy(), Qt.FocusPolicy.NoFocus)

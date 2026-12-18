@@ -6,7 +6,7 @@ import math
 
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QImage, QLinearGradient, QPainter
-from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QSlider, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QComboBox, QHBoxLayout, QLabel, QSlider, QVBoxLayout, QWidget
 
 
 @dataclass
@@ -177,6 +177,7 @@ class SliceCanvas(QWidget):
         self.normal = 2
         self.level = 0
         self.selected = None
+        self.fill_plot = False
         self.setMinimumSize(260, 230)
         self.setAccessibleName("Temperature field")
         self.setAccessibleDescription("Click a node or press Enter to probe. Use arrow keys to move.")
@@ -208,10 +209,16 @@ class SliceCanvas(QWidget):
                     self.image.setPixelColor(i, self.h - 1 - j, self.palette_colors[round(255 * fraction)])
         self.update()
 
+    def set_fill_plot(self, enabled):
+        self.fill_plot = enabled
+        self.update()
+
     def plot_rect(self):
-        dx, dy = (self.field.axes[a][-1] - self.field.axes[a][0] for a in (self.u, self.v))
-        scale = min((self.width() - 90) / dx, (self.height() - 110) / dy)
-        w, h = dx * scale, dy * scale
+        w, h = self.width() - 90, self.height() - 110
+        if not self.fill_plot:
+            dx, dy = (self.field.axes[a][-1] - self.field.axes[a][0] for a in (self.u, self.v))
+            scale = min(w / dx, h / dy)
+            w, h = dx * scale, dy * scale
         return QRectF((self.width() - w) / 2, (self.height() - h) / 2 - 12, w, h)
 
     def paintEvent(self, _event):
@@ -304,16 +311,20 @@ class FieldView(QWidget):
         self.slider = QSlider(Qt.Orientation.Horizontal)
         self.position = QLabel()
         self.probe = QLabel()
+        self.fill_plot = QCheckBox("Fill plot (not to scale)")
+        self.fill_plot.setToolTip("Stretch only the display to probe a thin slice. Geometry is not to scale.")
         controls = QHBoxLayout()
         controls.addWidget(QLabel("Slice"))
         controls.addWidget(self.plane)
         controls.addWidget(self.slider, 1)
         controls.addWidget(self.position)
+        controls.addWidget(self.fill_plot)
         layout = QVBoxLayout(self)
         layout.addLayout(controls)
         layout.addWidget(self.canvas, 1)
         layout.addWidget(self.probe)
         self.canvas.probed.connect(self.probe.setText)
+        self.fill_plot.toggled.connect(self.canvas.set_fill_plot)
         self.plane.currentIndexChanged.connect(self._plane_changed)
         self.slider.valueChanged.connect(self._slice_changed)
         self.set_field(None)
@@ -325,6 +336,7 @@ class FieldView(QWidget):
         self.canvas.set_field(field)
         self.plane.setEnabled(field is not None)
         self.slider.setEnabled(field is not None)
+        self.fill_plot.setEnabled(field is not None)
         if same_grid:
             # Keep the comparison plane and probe, but read the new field.
             self._slice_changed()
