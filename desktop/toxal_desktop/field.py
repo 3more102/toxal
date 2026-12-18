@@ -325,6 +325,8 @@ class FieldView(QWidget):
         self.slider = QSlider(Qt.Orientation.Horizontal)
         self.position = QLabel()
         self.probe = QLabel()
+        self.probe.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse |
+                                           Qt.TextInteractionFlag.TextSelectableByKeyboard)
         self.fill_plot = QCheckBox("Fill plot (not to scale)")
         self.fill_plot.setToolTip("Stretch only the display to probe a thin slice. Geometry is not to scale.")
         controls = QHBoxLayout()

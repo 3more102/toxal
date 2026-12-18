@@ -881,6 +881,23 @@ class DesktopWorkflow(unittest.TestCase):
         self.win.editor.fields["lx"].setText("0.45")
         self.assertEqual(canvas.focusPolicy(), Qt.FocusPolicy.NoFocus)
 
+    def test_copy_stationary_slice_probe_reading(self):
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        view = self.win.view
+        view.canvas.probe_node(0, 0)
+        reading = view.probe.text()
+        self.assertTrue(view.probe.textInteractionFlags() & Qt.TextInteractionFlag.TextSelectableByKeyboard)
+        self.assertTrue(view.probe.textInteractionFlags() & Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.assertIn(" K", reading)
+        clipboard = QApplication.clipboard()
+        clipboard.setText("not a probe")
+        view.probe.setFocus()
+        view.probe.setSelection(0, len(reading))
+        QTest.keyClick(view.probe, Qt.Key.Key_C, Qt.KeyboardModifier.ControlModifier)
+        self.assertEqual(clipboard.text(), reading)
+        self.win.editor.fields["lx"].setText("0.45")
+        self.assertNotEqual(view.probe.text(), reading)
+
     def test_copy_box_study_summary_uses_only_the_accepted_result(self):
         clipboard = QApplication.clipboard()
         clipboard.setText("untouched")
