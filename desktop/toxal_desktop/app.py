@@ -172,6 +172,7 @@ class Window(QMainWindow):
         self.save_as_action = action(files, "Save as…", self.save_as, QKeySequence.StandardKey.SaveAs)
         self.export_action = action(files, "Export result VTK…", self.export_dialog)
         self.slice_export_action = action(files, "Export visible slice CSV…", self.export_slice_dialog)
+        self.copy_summary_action = action(files, "Copy study summary", self.copy_study_summary)
         self.step_action = action(files, "Convert STEP with Gmsh…", self.convert_step_dialog)
         self.mesh_action = action(files, "Inspect Gmsh mesh…", self.inspect_mesh_dialog, on_toolbar=True)
         self.bundle_action = action(files, "Export study bundle…", self.export_bundle_dialog)
@@ -197,6 +198,7 @@ class Window(QMainWindow):
         self.export_action.setEnabled(has_result)
         self.slice_export_action.setEnabled(has_result)
         self.bundle_action.setEnabled(has_result)
+        self.copy_summary_action.setEnabled(has_result)
         self.activity.setVisible(not idle)
         name = self.path.name if self.path else "Untitled"
         self.setWindowTitle(f"{name}{' *' if self.dirty else ''} — {DISPLAY_NAME}")
@@ -571,6 +573,17 @@ class Window(QMainWindow):
 
     def _export_error(self, path, error):
         self._error(f"Could not export {path.name}: {error}")
+
+    def copy_study_summary(self):
+        if not self.copy_summary_action.isEnabled():
+            return
+        project = self.editor.fields["project"].text().strip()
+        study = self.editor.fields["study"].text().strip()
+        summary = f"Project: {project}\nStudy: {study}\n{self.summary.text()}"
+        if not self.result_notice.isHidden():
+            summary += "\n" + self.result_notice.text()
+        QApplication.clipboard().setText(summary)
+        self.statusBar().showMessage("Copied study summary")
 
     def export_dialog(self):
         if not self.export_action.isEnabled():

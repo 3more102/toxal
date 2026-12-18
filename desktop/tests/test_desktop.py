@@ -842,6 +842,31 @@ class DesktopWorkflow(unittest.TestCase):
         self.win.editor.fields["lx"].setText("0.45")
         self.assertEqual(canvas.focusPolicy(), Qt.FocusPolicy.NoFocus)
 
+    def test_copy_box_study_summary_uses_only_the_accepted_result(self):
+        clipboard = QApplication.clipboard()
+        clipboard.setText("untouched")
+        action = self.win.copy_summary_action
+        self.assertFalse(action.isEnabled())
+        action.trigger()
+        self.assertEqual(clipboard.text(), "untouched")
+
+        self.win.editor.fields["project"].setText("thermal-wall")
+        self.win.editor.fields["source"].setText("80")
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        self.assertTrue(action.isEnabled())
+        action.trigger()
+        self.assertIn("Project: thermal-wall", clipboard.text())
+        self.assertIn("Study: heat", clipboard.text())
+        self.assertIn(self.win.summary.text(), clipboard.text())
+        self.assertIn("Generated heat 10 W", clipboard.text())
+        self.assertIn("Copied", self.win.statusBar().currentMessage())
+
+        self.win.editor.fields["source"].setText("120")
+        self.assertFalse(action.isEnabled())
+        clipboard.setText("after-edit")
+        action.trigger()
+        self.assertEqual(clipboard.text(), "after-edit")
+
     def test_box_summary_exposes_signed_heat_budget(self):
         self.win.editor.fields["source"].setText("80")
         self.win.editor.set_boundary("ymin", "outward_flux", "16")
@@ -1218,6 +1243,8 @@ class DesktopWorkflow(unittest.TestCase):
         self.assertTrue(self.win.export_bundle_to(archive))
         self.assertTrue(self.win.result_notice.isVisible())  # Export status is unrelated.
         self.assertIn("previous accepted study", self.win.result_notice.text())
+        self.win.copy_summary_action.trigger()
+        self.assertIn("previous accepted study", QApplication.clipboard().text())
         with ZipFile(archive) as bundle:
             self.assertEqual(bundle.read("solver-result.txt"), returned_summary)
             self.assertEqual(bundle.read("solution.vtk"), previous_vtk.read_bytes())
