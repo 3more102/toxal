@@ -815,6 +815,29 @@ class DesktopWorkflow(unittest.TestCase):
         self.assertIsNone(self.win.view.canvas.field)
         self.assertTrue(self.win.dirty)
 
+    def test_box_summary_exposes_signed_heat_budget(self):
+        self.win.editor.fields["source"].setText("80")
+        self.win.editor.set_boundary("ymin", "outward_flux", "16")
+        self.assertTrue(self.wait_for_study(self.win.start_solve), self.win.console.toPlainText())
+        records = dict(line.split(" ", 1)
+                       for line in self.win.study_output.decode("ascii").splitlines()[1:])
+        # 0.5 m cube: 80 W/m³ times its volume; 16 W/m² over one face.
+        self.assertAlmostEqual(float(records["generated_W"]), 10.0, places=8)
+        self.assertAlmostEqual(float(records["neumann_out_W"]), 4.0, places=8)
+        self.assertLess(float(records["fixed_out_W"]), 0)
+        outward = sum(float(records[key]) for key in
+                      ("neumann_out_W", "convection_out_W", "fixed_out_W"))
+        self.assertAlmostEqual(outward, float(records["generated_W"]), places=8)
+        summary = self.win.summary.text()
+        for label, key in (
+            ("Generated heat", "generated_W"),
+            ("Prescribed outward flux power", "neumann_out_W"),
+            ("Convective power", "convection_out_W"),
+            ("Fixed-temperature power", "fixed_out_W"),
+        ):
+            self.assertIn(f"{label} {float(records[key]):.8g} W", summary)
+        self.assertIn("Outward power is positive", summary)
+
     def test_export_visible_slice_csv_tracks_plane_level_and_accepted_field(self):
         project = self.directory / "wall.toxal"
         dest = self.directory / "درجة الحرارة.csv"

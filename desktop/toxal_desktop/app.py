@@ -491,10 +491,16 @@ class Window(QMainWindow):
                 # Both native writers serialize the same doubles at round-trip precision.
                 if (min(field.values), max(field.values)) != (data["min_K"], data["max_K"]):
                     raise ValueError("Temperature field disagrees with the structured solver summary.")
-                summary = (f"{data['nodes']} nodes · {data['tetrahedra']} tetrahedra · {data['iterations']} CG iterations\n"
-                           f"Temperature {float(data['min_K']):.8g} – {float(data['max_K']):.8g} K    "
-                           f"Convective power {float(data['convection_out_W']):.8g} W    "
-                           f"Heat balance defect {float(data['balance_defect_W']):.4g} W")
+                summary = (
+                    f"{data['nodes']} nodes · {data['tetrahedra']} tetrahedra · {data['iterations']} CG iterations\n"
+                    f"Temperature {data['min_K']:.8g} – {data['max_K']:.8g} K\n"
+                    f"Generated heat {data['generated_W']:.8g} W · "
+                    f"Heat balance defect {data['balance_defect_W']:.4g} W\n"
+                    f"Prescribed outward flux power {data['neumann_out_W']:.8g} W · "
+                    f"Convective power {data['convection_out_W']:.8g} W · "
+                    f"Fixed-temperature power {data['fixed_out_W']:.8g} W\n"
+                    "Outward power is positive; negative surface power enters the box."
+                )
                 # Adopt the new workspace only after its response and field agree.
                 if self.study_workspace is not None:
                     self.study_workspace.cleanup()
