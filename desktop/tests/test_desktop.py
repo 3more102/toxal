@@ -913,6 +913,33 @@ class DesktopWorkflow(unittest.TestCase):
         self.assertTrue(self.wait_for_study(self.win.start_solve))
         self.assertEqual(view.slider.value(), 5)
 
+    def test_repeat_box_solve_keeps_node_probe_only_on_same_slice(self):
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        view = self.win.view
+        view.plane.setCurrentIndex(0)
+        view.slider.setValue(2)
+        rect = view.canvas.plot_rect()
+        point = QPoint(round(rect.center().x()), round(rect.center().y()))
+        QTest.mouseClick(view.canvas, Qt.MouseButton.LeftButton, pos=point)
+        selected = view.canvas.selected
+        first_reading = view.probe.text()
+        self.assertIsNotNone(selected)
+        self.assertIn(" K", first_reading)
+
+        previous_field = view.canvas.field
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        self.assertIsNot(view.canvas.field, previous_field)
+        self.assertEqual(view.canvas.selected, selected)
+        self.assertEqual(view.probe.text(), first_reading)
+
+        view.slider.setValue(3)
+        self.assertIsNone(view.canvas.selected)
+        self.assertNotEqual(view.probe.text(), first_reading)
+        self.win.editor.fields["nx"].setText("10")
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        self.assertIsNone(view.canvas.selected)
+        self.assertEqual(view.slider.value(), 5)
+
     def test_box_exports_retry_after_unavailable_folder_without_changing_chosen_name(self):
         self.assertTrue(self.wait_for_study(self.win.start_solve))
         accepted = self.win.view.canvas.field

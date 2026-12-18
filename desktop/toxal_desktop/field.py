@@ -253,6 +253,9 @@ class SliceCanvas(QWidget):
             return
         i = round((point.x() - rect.left()) * (self.w - 1) / rect.width())
         j = round((rect.bottom() - point.y()) * (self.h - 1) / rect.height())
+        self.probe_node(i, j)
+
+    def probe_node(self, i, j):
         index = [0, 0, 0]
         index[self.normal], index[self.u], index[self.v] = self.level, i, j
         xyz = ", ".join(f"{self.field.axes[axis][node]:.7g}" for axis, node in enumerate(index))
@@ -288,12 +291,15 @@ class FieldView(QWidget):
     def set_field(self, field):
         previous = self.canvas.field
         same_grid = field is not None and previous is not None and field.axes == previous.axes
+        selected = self.canvas.selected if same_grid else None
         self.canvas.set_field(field)
         self.plane.setEnabled(field is not None)
         self.slider.setEnabled(field is not None)
         if same_grid:
-            # Keep the user's comparison plane and level across a repeat solve.
+            # Keep the comparison plane and probe, but read the new field.
             self._slice_changed()
+            if selected is not None:
+                self.canvas.probe_node(*selected)
         else:
             self._plane_changed()
 
