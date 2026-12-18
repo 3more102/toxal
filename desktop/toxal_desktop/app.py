@@ -549,7 +549,11 @@ class Window(QMainWindow):
                 # Both native writers serialize the same doubles at round-trip precision.
                 if (min(field.values), max(field.values)) != (data["min_K"], data["max_K"]):
                     raise ValueError("Temperature field disagrees with the structured solver summary.")
+                size_label = " × ".join(f"{length:.12g}" for length in lengths)
+                grid_label = " × ".join(map(str, divisions))
                 summary = (
+                    f"Box size (X × Y × Z): {size_label} m\n"
+                    f"Grid divisions (X × Y × Z): {grid_label}\n"
                     f"{data['nodes']} nodes · {data['tetrahedra']} tetrahedra · {data['iterations']} CG iterations\n"
                     f"Temperature {data['min_K']:.8g} – {data['max_K']:.8g} K\n"
                     f"Generated heat {data['generated_W']:.8g} W · "

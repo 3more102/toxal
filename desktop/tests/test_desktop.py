@@ -923,6 +923,17 @@ class DesktopWorkflow(unittest.TestCase):
         action.trigger()
         self.assertEqual(clipboard.text(), "after-edit")
 
+    def test_box_summary_records_accepted_size_and_grid(self):
+        fields = self.win.editor.fields
+        for key, value in (("lx", "0.25"), ("ly", "0.5"), ("lz", "1.25"),
+                           ("nx", "3"), ("ny", "5"), ("nz", "7")):
+            fields[key].setText(value)
+        self.assertTrue(self.wait_for_study(self.win.start_solve), self.win.console.toPlainText())
+        self.win.copy_summary_action.trigger()
+        for report in (self.win.summary.text(), QApplication.clipboard().text()):
+            self.assertIn("Box size (X × Y × Z): 0.25 × 0.5 × 1.25 m", report)
+            self.assertIn("Grid divisions (X × Y × Z): 3 × 5 × 7", report)
+
     def test_box_summary_exposes_signed_heat_budget(self):
         self.win.editor.fields["source"].setText("80")
         self.win.editor.set_boundary("ymin", "outward_flux", "16")
