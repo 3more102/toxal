@@ -71,6 +71,26 @@ def _structured_result(payload):
     return lines, data
 
 
+def _verify_box_convergence(data, settings):
+    limit, relative, absolute = settings
+    limit = _uint(limit)
+    relative = _reals(relative, 1)[0]
+    absolute = _reals(absolute, 1)[0]
+    if limit == 0 or min(relative, absolute) < 0 or max(relative, absolute) == 0:
+        raise ValueError("Invalid convergence settings in staged box project.")
+    if data["iterations"] > limit:
+        raise ValueError("Solver summary exceeds the staged iteration limit.")
+    initial, residual = data["initial_residual"], data["residual"]
+    # Match the native CG's round-trip double serialization and stopping rule.
+    tolerance = max(absolute, relative * initial)
+    if not math.isfinite(tolerance) or residual > tolerance:
+        raise ValueError("Solver summary does not meet the staged convergence tolerance.")
+    if data["iterations"] == 0 and residual != initial:
+        raise ValueError("Solver summary reports a residual change over zero iterations.")
+    if data["iterations"] > 0 and initial <= tolerance:
+        raise ValueError("Solver summary iterated despite an already converged initial residual.")
+
+
 def find_runner(explicit):
     if explicit:
         return str(Path(explicit).resolve())
@@ -95,6 +115,7 @@ class PendingBoxStudy:
     vtk: Path
     geometry: tuple[str, ...]
     fixed_temperatures: tuple[tuple[str, str], ...]
+    solver_settings: tuple[str, str, str]
     input_digest: dict
 
 
@@ -405,8 +426,10 @@ class Window(QMainWindow):
                 for side, (condition, value, _) in self.editor.sides.items()
                 if condition.currentData() == "temperature"
             )
+            solver_settings = tuple(self.editor.fields[key].text().strip()
+                                    for key in ("iterations", "relative", "absolute"))
             self.pending_study = PendingBoxStudy(
-                workspace, project, vtk, geometry, fixed_temperatures, digest)
+                workspace, project, vtk, geometry, fixed_temperatures, solver_settings, digest)
         except (OSError, ValueError) as error:
             if workspace is not None:
                 workspace.cleanup()
@@ -514,6 +537,7 @@ class Window(QMainWindow):
                     staged_digest = hashlib.sha256(source.read(pending.input_digest["bytes"] + 1)).hexdigest()
                 if current_digest != pending.input_digest["sha256"] or staged_digest != current_digest:
                     raise ValueError("The structured study input changed while solving.")
+                _verify_box_convergence(data, pending.solver_settings)
                 divisions = tuple(map(int, pending.geometry[:3]))
                 lengths = tuple(map(float, pending.geometry[3:]))
                 if (data["nodes"] != math.prod(n + 1 for n in divisions)

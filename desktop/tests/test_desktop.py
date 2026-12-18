@@ -1384,6 +1384,60 @@ class DesktopWorkflow(unittest.TestCase):
         self.assertEqual(self.win.study_output, original)
         self.assertEqual(self.win.vtk.read_bytes(), field_path.read_bytes())
 
+    def test_box_summary_must_satisfy_staged_solver_settings(self):
+        # A successful exit and a valid VTK must not hide an inconsistent CG report.
+        options = self.win.editor.fields
+        options["iterations"].setText("100")
+        options["relative"].setText("1e-12")
+        options["absolute"].setText("1e-15")
+        self.assertTrue(self.wait_for_study(self.win.start_solve), self.win.console.toPlainText())
+        original, previous = self.win.study_output, self.win.vtk
+        records = dict(line.split() for line in original.decode("ascii").splitlines()[1:])
+        self.assertLessEqual(int(records["iterations"]), 100)
+        self.assertGreater(int(records["iterations"]), 0)
+        fixture = self.directory / "convergence.vtk"
+        fixture.write_bytes(previous.read_bytes())
+
+        def modified(**values):
+            result = records | values
+            return ("TOXAL_RESULT 1\n" + "".join(f"{k} {v}\n" for k, v in result.items())).encode("ascii")
+
+        def run_response(payload):
+            class FieldAndSummaryProcess(QProcess):
+                def setProgram(self, _program):
+                    super().setProgram(sys.executable)
+
+                def setArguments(self, arguments):
+                    super().setArguments([
+                        "-c", "import shutil, sys; shutil.copyfile(sys.argv[1], sys.argv[2]); "
+                        "sys.stdout.buffer.write(" + repr(payload) + ")",
+                        str(fixture), arguments[-1],
+                    ])
+
+            with patch("toxal_desktop.app.QProcess", FieldAndSummaryProcess):
+                return self.wait_for_study(self.win.start_solve)
+
+        for payload, diagnostic in (
+                (modified(iterations=101), "iteration limit"),
+                (modified(residual=float(records["initial_residual"])), "convergence tolerance"),
+                (modified(iterations=0), "zero iterations"),
+                (modified(initial_residual=0, residual=0), "initial residual")):
+            with self.subTest(diagnostic=diagnostic):
+                self.assertFalse(run_response(payload))
+                self.assertEqual(self.win.vtk, previous)
+                self.assertEqual(self.win.study_output, original)
+                self.assertTrue(self.win.export_action.isEnabled())
+                self.assertIn(diagnostic, self.win.console.toPlainText())
+        self.assertTrue(run_response(original))
+        self.assertEqual(self.win.study_output, original)
+
+        # A native early exit is valid when the initial guess meets the absolute tolerance.
+        options["absolute"].setText("1e9")
+        self.assertTrue(self.wait_for_study(self.win.start_solve), self.win.console.toPlainText())
+        summary = dict(line.split() for line in self.win.study_output.decode("ascii").splitlines()[1:])
+        self.assertEqual(int(summary["iterations"]), 0)
+        self.assertEqual(float(summary["residual"]), float(summary["initial_residual"]))
+
     def test_structured_field_must_match_box_coordinates(self):
         self.win.editor.fields["lx"].setText("0.137")
         self.assertTrue(self.wait_for_study(self.win.start_solve))
