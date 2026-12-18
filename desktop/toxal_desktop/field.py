@@ -254,14 +254,18 @@ class SliceCanvas(QWidget):
         painter.drawText(QPointF(rect.left(), rect.top() - 9),
                          f"{'XYZ'[self.v]}   0 – {self.field.axes[self.v][-1]:.6g} m")
         legend = QRectF(45, self.height() - 28, self.width() - 90, 8)
-        gradient = QLinearGradient(legend.topLeft(), legend.topRight())
-        for i, rgb in enumerate(STOPS):
-            gradient.setColorAt(i / (len(STOPS) - 1), QColor(*rgb))
-        painter.fillRect(legend, gradient)
-        painter.drawText(QRectF(legend.left(), legend.bottom(), legend.width(), 17),
-                         Qt.AlignmentFlag.AlignLeft, f"{self.low:.7g} K")
-        painter.drawText(QRectF(legend.left(), legend.bottom(), legend.width(), 17),
-                         Qt.AlignmentFlag.AlignRight, f"{self.high:.7g} K")
+        labels = QRectF(legend.left(), legend.bottom(), legend.width(), 17)
+        if self.low == self.high:
+            # A uniform field uses the palette midpoint, not its full range.
+            painter.fillRect(legend, self.palette_colors[128])
+            painter.drawText(labels, Qt.AlignmentFlag.AlignHCenter, f"{self.low:.7g} K")
+        else:
+            gradient = QLinearGradient(legend.topLeft(), legend.topRight())
+            for i, rgb in enumerate(STOPS):
+                gradient.setColorAt(i / (len(STOPS) - 1), QColor(*rgb))
+            painter.fillRect(legend, gradient)
+            painter.drawText(labels, Qt.AlignmentFlag.AlignLeft, f"{self.low:.7g} K")
+            painter.drawText(labels, Qt.AlignmentFlag.AlignRight, f"{self.high:.7g} K")
         if self.selected:
             i, j = self.selected
             point = QPointF(rect.left() + rect.width() * i / (self.w - 1),

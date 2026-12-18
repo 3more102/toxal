@@ -1,4 +1,5 @@
 """Exercise the installed Qt desktop through real widgets and the installed solver."""
+from array import array
 import csv
 import hashlib
 from itertools import combinations, product
@@ -1030,6 +1031,26 @@ class DesktopWorkflow(unittest.TestCase):
         self.assertTrue(self.win.slice_export_action.isEnabled())
         self.assertTrue(self.win.export_slice_to(dest))
         self.assertNotEqual(dest.read_bytes(), before)
+
+    def test_box_legend_shows_one_color_for_uniform_temperature(self):
+        view = self.win.view
+        canvas = view.canvas
+        axes = [[0.0, 1.0]] * 3
+        for values in ([325.0] * 8, [325.0, 375.0] * 4):
+            with self.subTest(uniform=values[0] == values[1]):
+                view.set_field(NodalField(axes, array("d", values)))
+                QApplication.processEvents()
+                pixmap = canvas.grab()
+                img = pixmap.toImage()
+                scale = pixmap.devicePixelRatio()
+                left = img.pixelColor(round(55 * scale), round((canvas.height() - 24) * scale))
+                right = img.pixelColor(round((canvas.width() - 55) * scale),
+                                       round((canvas.height() - 24) * scale))
+                if values[0] == values[1]:
+                    self.assertEqual(left, canvas.image.pixelColor(0, 0))
+                    self.assertEqual(left, right)
+                else:
+                    self.assertNotEqual(left, right)
 
     def test_repeat_box_solve_keeps_compared_slice_until_model_changes(self):
         self.assertTrue(self.wait_for_study(self.win.start_solve))
