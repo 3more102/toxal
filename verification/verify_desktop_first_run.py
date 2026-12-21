@@ -19,6 +19,7 @@ def exercise(runner, project):
     # Qt is deliberately imported only by the fresh environment.
     import toxal_desktop.app as desktop
     from PySide6.QtCore import QEventLoop, QSettings, QTimer
+    from PySide6.QtGui import QImage
     from PySide6.QtWidgets import QApplication
 
     installed = Path(desktop.__file__).resolve()
@@ -68,8 +69,21 @@ def exercise(runner, project):
         if not window.export_bundle_to(archive):
             raise RuntimeError("First-run bundle export failed: " + window.console.toPlainText())
         verify_export(runner, archive)
+        figure = Path.cwd() / "wall slice – مقطع.png"
+        if not window.export_slice_image_to(figure):
+            raise RuntimeError("First-run figure export failed: " + window.console.toPlainText())
+        image = QImage(str(figure))
+        if (image.isNull() or (image.width(), image.height()) != (1200, 800)
+                or image.text("Slice") != "XY at Z=0.25 m"
+                or image.text("Geometry") != "Physical aspect ratio"):
+            raise RuntimeError("First-run figure was missing the expected wall slice metadata")
+        limits = tuple(map(float, image.text("Limits (K)").split(",")))
+        if len(limits) != 2 or any(not math.isclose(t, ref, rel_tol=0, abs_tol=2e-7)
+                                   for t, ref in zip(limits, (325., 400.))):
+            raise RuntimeError("First-run figure temperature limits disagree with the analytic wall")
         print(f"Clean installed desktop solved {len(field.values)} nodes; max error {error:.9g} K.")
-        print("First-run ZIP passed installed verification, recovery and exact re-solve.")
+        print("First-run ZIP verified the solver fingerprint, recovery and exact re-solve.")
+        print("First-run PNG matched the reference wall plane and temperature limits.")
     finally:
         window.close()
         app.processEvents()
@@ -84,9 +98,13 @@ def verify_export(runner, archive):
             raise RuntimeError("First-run bundle has missing, extra or duplicate members")
         manifest = json.loads(bundle.read("manifest.json"))
         if (manifest["format"], manifest["version"], manifest["result_protocol"]) != (
-            "toxal.study-bundle", 1, "TOXAL_RESULT 1",
+            "toxal.study-bundle", 2, "TOXAL_RESULT 1",
         ) or set(manifest["entries"]) != members:
             raise RuntimeError("First-run study bundle manifest disagrees with its archive")
+        # Every new desktop export records the exact installed solver bytes.
+        # Archive schema v2 is independent from the verifier's CLI JSON v1.
+        if manifest.get("runner_sha256") != sha256_file(runner):
+            raise RuntimeError("First-run study bundle has the wrong installed solver fingerprint")
         files = {name: bundle.read(name) for name in members}
     for name, payload in files.items():
         expected = {"bytes": len(payload), "sha256": hashlib.sha256(payload).hexdigest()}

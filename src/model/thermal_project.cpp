@@ -158,6 +158,36 @@ fem::ScalarDiffusion3DProblem prepare_thermal_project(const ThermalProject& proj
 
 ThermalStudyResult solve_thermal_project(const ThermalProject& project) {
     auto problem = prepare_thermal_project(project);
+    double reference = std::numeric_limits<double>::infinity();
+    double hottest_anchor = 0.0;
+    const auto track_anchor = [&](double kelvin) {
+        reference = std::min(reference, kelvin);
+        hottest_anchor = std::max(hottest_anchor, kelvin);
+    };
+    for (const auto& [side, boundary] : project.boundaries) {
+        if (const auto* fixed = std::get_if<FixedTemperature>(&boundary)) {
+            track_anchor(fixed->kelvin);
+        } else if (const auto* film = std::get_if<Convection>(&boundary)) {
+            track_anchor(film->ambient_kelvin);
+        }
+    }
+    // Solve for rise above the lowest anchor, not above absolute zero.
+    // A large ambient Robin load can otherwise make the relative stopping
+    // tolerance larger than the actual heat-flow signal. Only recenter a
+    // narrow enough anchor range that subtraction preserves the anchor data.
+    if (reference < hottest_anchor / 2.0) reference = 0.0;
+    using SavedAnchor = std::pair<fem::ScalarField3D*, fem::ScalarField3D>;
+    std::vector<SavedAnchor> saved_anchors;
+    if (reference != 0.0) {
+        saved_anchors.reserve(problem.dirichlet_faces.size() + problem.robin_faces.size());
+        const auto recenter_constant = [&](fem::ScalarField3D& field) {
+            // prepare_thermal_project constructs constant box-side data only.
+            const double rise = field(0.0, 0.0, 0.0) - reference;
+            saved_anchors.emplace_back(&field, std::exchange(field, constant(rise)));
+        };
+        for (auto& fixed : problem.dirichlet_faces) recenter_constant(fixed.value);
+        for (auto& film : problem.robin_faces) recenter_constant(film.ambient_value);
+    }
     auto temperature = fem::solve_scalar_diffusion_3d(problem, project.solver);
     if (!temperature.linear_solver.converged) {
         const auto& linear = temperature.linear_solver;
@@ -172,6 +202,16 @@ ThermalStudyResult solve_thermal_project(const ThermalProject& project) {
                    << " reported_residual=" << linear.residual_norm
                    << " target_residual=" << target;
         throw std::runtime_error(diagnostic.str());
+    }
+    if (reference != 0.0) {
+        for (auto& [field, original] : saved_anchors) *field = std::move(original);
+        for (auto& kelvin : temperature.values) kelvin += reference;
+        // Keep exact boundary bits and the public result vectors in kelvin.
+        for (const auto& fixed : problem.dirichlet_faces) {
+            const double kelvin = fixed.value(0.0, 0.0, 0.0);
+            for (auto node : fixed.face) temperature.values[node] = kelvin;
+        }
+        temperature.linear_solver.solution = temperature.values;
     }
     for (double kelvin : temperature.values) require_kelvin(kelvin);
     auto balance = fem::evaluate_diffusion_energy_balance_3d(problem, temperature.values);

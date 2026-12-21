@@ -728,6 +728,69 @@ if(TOXAL_BUILD_TESTS)
         add_test(NAME toxal_thermal_project_heated_films
             COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/verification/verify_thermal_project.py"
             heated-films "$<TARGET_FILE:toxal-run>" "${CMAKE_CURRENT_SOURCE_DIR}/examples/projects/convecting_wall.toxal")
+        add_test(NAME toxal_thermal_project_nonuniform_robin
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/verification/verify_nonuniform_robin.py"
+            "$<TARGET_FILE:toxal-run>")
+        add_test(NAME toxal_thermal_project_mixed_face_reactions
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/verification/verify_mixed_face_reactions.py"
+            "$<TARGET_FILE:toxal-run>")
+        add_test(NAME toxal_thermal_project_fixed_face_reactions
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/verification/verify_fixed_face_reactions.py"
+            "$<TARGET_FILE:toxal-run>")
+        add_test(NAME toxal_thermal_project_heated_plate
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/verification/verify_heated_plate.py"
+            "$<TARGET_FILE:toxal-run>")
+        add_test(NAME toxal_thermal_project_signed_sink
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/verification/benchmark_signed_sink.py"
+            "$<TARGET_FILE:toxal-run>")
+        add_test(NAME toxal_thermal_project_fourier_field
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/verification/verify_box_fourier.py"
+            "$<TARGET_FILE:toxal-run>" --self-test)
+        add_test(NAME toxal_thermal_project_axis_permutation
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/verification/verify_box_axis_permutation.py"
+            "$<TARGET_FILE:toxal-run>")
+        add_test(NAME toxal_thermal_project_dimensional_similarity
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/verification/verify_box_dimensional_similarity.py"
+            "$<TARGET_FILE:toxal-run>")
+        add_test(NAME toxal_thermal_project_conductivity_sweep
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/verification/verify_conductivity_sweep.py"
+                "$<TARGET_FILE:toxal-run>" "${CMAKE_CURRENT_SOURCE_DIR}/examples/projects/convecting_wall.toxal")
+        add_test(NAME toxal_thermal_project_film_sweep
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/verification/verify_film_sweep.py"
+                "$<TARGET_FILE:toxal-run>")
+        add_test(NAME toxal_thermal_project_source_sweep
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/verification/verify_source_sweep.py"
+                "$<TARGET_FILE:toxal-run>")
+        add_test(NAME toxal_thermal_project_centered_solve
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/verification/verify_centered_thermal_solve.py"
+                "$<TARGET_FILE:toxal-run>")
+        add_test(NAME toxal_thermal_project_offset_heat_ledger
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/verification/verify_offset_heat_ledger.py"
+                "$<TARGET_FILE:toxal-run>")
+        add_test(NAME toxal_thermal_project_reciprocity
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/verification/verify_box_reciprocity.py"
+            "$<TARGET_FILE:toxal-run>")
+        add_test(NAME toxal_thermal_project_preconditioner_agreement
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/verification/verify_box_preconditioner_agreement.py"
+            "$<TARGET_FILE:toxal-run>")
+        add_test(NAME toxal_thermal_project_load_superposition
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/verification/verify_box_load_superposition.py"
+            "$<TARGET_FILE:toxal-run>")
+        add_test(NAME toxal_thermal_project_temperature_envelope
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/verification/verify_box_temperature_envelope.py"
+                "$<TARGET_FILE:toxal-run>")
+        add_test(NAME toxal_thermal_project_variational_stationarity
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/verification/verify_box_variational_stationarity.py"
+                "$<TARGET_FILE:toxal-run>")
+        add_test(NAME toxal_thermal_project_film_regimes
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/verification/verify_box_film_regimes.py"
+                "$<TARGET_FILE:toxal-run>")
+        add_test(NAME toxal_thermal_project_film_role_switch
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/verification/verify_film_role_switch.py"
+                "$<TARGET_FILE:toxal-run>")
+        add_test(NAME toxal_thermal_project_tensor_two_film
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/verification/verify_tensor_two_film.py"
+                "$<TARGET_FILE:toxal-run>")
         add_test(NAME toxal_thermal_project_two_film
             COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/verification/verify_thermal_project.py"
             two-film "$<TARGET_FILE:toxal-run>" "${CMAKE_CURRENT_SOURCE_DIR}/examples/projects/anisotropic_wall.toxal")
@@ -862,6 +925,9 @@ if(TOXAL_BUILD_TESTS)
                 "${CMAKE_CURRENT_SOURCE_DIR}/verification/verify_tagged_conduction_3d.py"
                 "$<TARGET_FILE:toxal_gmsh_diffusion_3d>"
                 "${CMAKE_CURRENT_SOURCE_DIR}/examples/gmsh_diffusion_3d/two_layer_wall.msh")
+            add_test(NAME toxal_irregular_composite_wall COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/verification/verify_irregular_composite_wall.py"
+                "$<TARGET_FILE:toxal_gmsh_diffusion_3d>")
             add_test(NAME toxal_gmsh_mesh_quality_analytical COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/verification/verify_gmsh_quality_3d.py"
                 "$<TARGET_FILE:toxal_gmsh_diffusion_3d>"

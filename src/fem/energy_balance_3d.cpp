@@ -152,8 +152,9 @@ DiffusionEnergyBalance3D evaluate_diffusion_energy_balance_3d_with_assembled_loa
     HeatSum outward_neumann;
     HeatSum outward_robin;
 
-    // Reuse precisely the solver's element integration rule and material
-    // selection. Accumulate residual Au - b in original, unconstrained DOFs.
+    // Reuse the solver's quadrature and material selection. Re-evaluate
+    // the physical weak residual in the original, unconstrained DOFs;
+    // it is not the recurrence residual from the assembled linear solve.
     for (std::size_t element = 0; element < mesh.elements.size(); ++element) {
         const auto& tetra = mesh.elements[element];
         const auto physical = evaluate_tetrahedron_p1_physical_gradients_3d(mesh, element);
@@ -180,10 +181,20 @@ DiffusionEnergyBalance3D evaluate_diffusion_energy_balance_3d_with_assembled_loa
                     residual[tetra[i]] -= load;
                 }
             });
+        // The local conduction operator annihilates constants. Center the
+        // field before applying it so roundoff in row sums cannot turn the
+        // absolute Kelvin offset into a spurious constraint reaction.
+        const long double reference = nodal_values[tetra[0]];
+        std::array<long double, 4> relative{};
+        bool can_center = true;
+        for (std::size_t j = 0; j < 4; ++j) {
+            relative[j] = static_cast<long double>(nodal_values[tetra[j]]) - reference;
+            can_center = can_center && std::isfinite(relative[j]);
+        }
         for (std::size_t i = 0; i < 4; ++i) {
             for (std::size_t j = 0; j < 4; ++j) {
-                residual[tetra[i]] +=
-                    static_cast<long double>(local_matrix[i][j]) * nodal_values[tetra[j]];
+                const long double value = can_center ? relative[j] : nodal_values[tetra[j]];
+                residual[tetra[i]] += static_cast<long double>(local_matrix[i][j]) * value;
             }
         }
     }
@@ -219,30 +230,27 @@ DiffusionEnergyBalance3D evaluate_diffusion_energy_balance_3d_with_assembled_loa
             if (!std::isfinite(h) || h < 0.0 || !std::isfinite(ambient)) {
                 throw std::invalid_argument("Energy balance Robin coefficients are invalid.");
             }
-            const double ambient_load = h * ambient;
-            if (!std::isfinite(ambient_load)) {
-                throw std::overflow_error("Energy balance Robin ambient load overflowed.");
-            }
             const double weight = jacobian * q.weight;
-            long double temperature = 0.0L;
+            long double temperature_difference = 0.0L;
+            // P1 shapes sum to one. Interpolate temperature differences,
+            // not absolute values, and scatter the same power to the nodes.
+            // This avoids both subtracting two large film powers and a false
+            // nonzero film flux when every node equals ambient exactly.
             for (std::size_t i = 0; i < 3; ++i) {
-                temperature += static_cast<long double>(nodal_values[face[i]]) * q.shape[i];
+                const long double node = nodal_values[face[i]];
+                const long double difference = node - ambient;
+                temperature_difference += std::isfinite(difference)
+                    ? difference * q.shape[i]
+                    : node * q.shape[i] - static_cast<long double>(ambient) * q.shape[i];
             }
-            outward_robin.add(static_cast<long double>(h) *
-                             (temperature - ambient) * weight);
+            const long double outward = static_cast<long double>(h) *
+                                        temperature_difference * weight;
+            if (!std::isfinite(outward)) {
+                throw std::overflow_error("Energy balance Robin power is nonfinite.");
+            }
+            outward_robin.add(outward);
             for (std::size_t i = 0; i < 3; ++i) {
-                const double load = ambient_load * q.shape[i] * weight;
-                if (!std::isfinite(load)) {
-                    throw std::overflow_error("Energy balance Robin load overflowed.");
-                }
-                residual[face[i]] -= load;
-                for (std::size_t j = 0; j < 3; ++j) {
-                    const double matrix = h * q.shape[i] * q.shape[j] * weight;
-                    if (!std::isfinite(matrix)) {
-                        throw std::overflow_error("Energy balance Robin matrix overflowed.");
-                    }
-                    residual[face[i]] += static_cast<long double>(matrix) * nodal_values[face[j]];
-                }
+                residual[face[i]] += outward * q.shape[i];
             }
         }
     }

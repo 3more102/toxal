@@ -64,6 +64,8 @@ void validate_thermal_project(const ThermalProject& project);
 [[nodiscard]] fem::ScalarDiffusion3DProblem prepare_thermal_project(const ThermalProject& project);
 
 struct ThermalStudyResult {
+    // Both temperature vectors are absolute kelvin. CG residuals describe
+    // the solved linear system, which may be centered on a box-side anchor.
     fem::TetrahedralMesh3D mesh;
     fem::ScalarDiffusion3DResult temperature;
     std::vector<fem::P1TetrahedralFlux3D> cell_fluxes;

@@ -13,6 +13,7 @@
 #include <filesystem>
 #include <iomanip>
 #include <iostream>
+#include <iterator>
 #include <limits>
 #include <locale>
 #include <map>
@@ -23,6 +24,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace {
@@ -34,6 +36,9 @@ constexpr std::string_view usage =
     "       toxal-run show PROJECT\n"
     "       toxal-run save-as PROJECT OUTPUT.toxal\n"
     "       toxal-run solve PROJECT [--vtk OUTPUT.vtk]\n"
+    "       toxal-run sweep-conductivity PROJECT K [K ...]\n"
+    "       toxal-run sweep-film PROJECT SIDE H [H ...]\n"
+    "       toxal-run sweep-source PROJECT Q [Q ...]\n"
     "       toxal-run inspect-mesh MESH [--min-mean-ratio VALUE]\n"
     "       toxal-run solve-mesh MESH (--conductivity K | --conductivity-tensor XX YY ZZ XY XZ YZ)\n"
     "          --temperature TAG_OR_NAME T --temperature TAG_OR_NAME T [--temperature TAG_OR_NAME T ...]\n"
@@ -316,6 +321,117 @@ int solve_mesh(std::span<const fs::path> args) {
     return 0;
 }
 
+struct SweepParameter {
+    std::string_view name;
+    std::string_view units;
+    std::string_view column;
+    std::string_view duplicate;
+    bool signed_values = false;
+};
+
+constexpr SweepParameter conductivity_parameter{
+    "Conductivity", "W/(m K)", "conductivity_W_m_K", "conductivity"};
+constexpr SweepParameter film_parameter{
+    "Film coefficient", "W/(m^2 K)", "film_W_m2_K", "film coefficient"};
+
+constexpr SweepParameter source_parameter{
+    "Source density", "W/m^3", "source_W_m3", "source density", true};
+
+double sweep_value(const fs::path& sample, const SweepParameter& parameter) {
+    if (!parameter.signed_values) return positive_number(sample, parameter.name);
+    const auto token = sample.generic_string();
+    double value{};
+    const auto stop = token.data() + token.size();
+    const auto result = std::from_chars(token.data(), stop, value);
+    if (result.ec != std::errc{} || result.ptr != stop || !std::isfinite(value)) {
+        throw std::invalid_argument("Source density must be finite (W/m^3).");
+    }
+    return value == 0. ? 0. : value;  // Use one representation for signed zero.
+}
+
+std::vector<double> sweep_values(std::span<const fs::path> samples, const SweepParameter& parameter) {
+    constexpr std::size_t max_samples = 32;
+    if (samples.empty() || samples.size() > max_samples) {
+        throw std::invalid_argument("Supply between 1 and 32 " + std::string(parameter.duplicate) +
+                                    " values in " + std::string(parameter.units) + ".");
+    }
+    std::vector<double> values;
+    values.reserve(samples.size());
+    for (const auto& sample : samples) {
+        const auto value = sweep_value(sample, parameter);
+        if (std::find(values.begin(), values.end(), value) != values.end()) {
+            throw std::invalid_argument("Duplicate " + std::string(parameter.duplicate) + " in sweep.");
+        }
+        values.push_back(value);
+    }
+    return values;
+}
+
+int sweep_box(toxal::model::ThermalProject& project, double& field,
+              const std::vector<double>& values, std::span<const fs::path> samples,
+              const SweepParameter& parameter) {
+    // At most 32 rows. Don't publish a partial table if any later case fails.
+    std::ostringstream csv;
+    csv.imbue(std::locale::classic());
+    csv << std::setprecision(std::numeric_limits<double>::max_digits10)
+        << parameter.column << ",min_K,max_K,generated_W,neumann_out_W,convection_out_W,"
+           "fixed_out_W,balance_defect_W,max_free_residual_W,iterations\n";
+    for (std::size_t i = 0; i < values.size(); ++i) {
+        field = values[i];
+        try {
+            const auto result = toxal::model::solve_thermal_project(project);
+            const auto [cold, hot] = std::minmax_element(result.temperature.values.begin(),
+                                                        result.temperature.values.end());
+            const auto& b = result.balance;
+            csv << values[i] << ',' << *cold << ',' << *hot << ',' << b.generated_heat << ','
+                << b.neumann_outward_heat << ',' << b.robin_outward_heat << ','
+                << b.constraint_outward_heat << ',' << b.signed_balance_defect << ','
+                << b.max_free_equation_residual << ',' << result.temperature.linear_solver.iterations << '\n';
+        } catch (const std::exception& error) {
+            throw std::runtime_error(std::string(parameter.name) + " sweep sample " + std::to_string(i + 1) +
+                                     " (" + samples[i].generic_string() + " " +
+                                     std::string(parameter.units) + "): " + error.what());
+        }
+    }
+    if (!csv) throw std::runtime_error("Could not format sweep CSV.");
+    std::cout << csv.str();
+    return 0;
+}
+
+int sweep_conductivity(const fs::path& input, std::span<const fs::path> samples) {
+    auto values = sweep_values(samples, conductivity_parameter);
+    auto project = toxal::io::load_thermal_project(input);
+    if (project.material.conductivity_tensor_w_m_k) {
+        throw std::invalid_argument("Conductivity sweeps require an isotropic box project.");
+    }
+    return sweep_box(project, project.material.conductivity_w_m_k, values, samples, conductivity_parameter);
+}
+
+int sweep_source(const fs::path& input, std::span<const fs::path> samples) {
+    const auto values = sweep_values(samples, source_parameter);
+    auto project = toxal::io::load_thermal_project(input);
+    return sweep_box(project, project.generation_w_m3, values, samples, source_parameter);
+}
+
+int sweep_film(const fs::path& input, const fs::path& side_name, std::span<const fs::path> samples) {
+    using toxal::model::BoxSide;
+    constexpr std::pair<std::string_view, BoxSide> sides[]{
+        {"xmin", BoxSide::XMin}, {"xmax", BoxSide::XMax}, {"ymin", BoxSide::YMin},
+        {"ymax", BoxSide::YMax}, {"zmin", BoxSide::ZMin}, {"zmax", BoxSide::ZMax}};
+    const auto side = std::find_if(std::begin(sides), std::end(sides),
+                                  [&](const auto& item) { return side_name == item.first; });
+    if (side == std::end(sides)) {
+        throw std::invalid_argument("Unknown box side; use xmin, xmax, ymin, ymax, zmin or zmax.");
+    }
+    auto values = sweep_values(samples, film_parameter);
+    auto project = toxal::io::load_thermal_project(input);
+    auto boundary = project.boundaries.find(side->second);
+    auto* film = boundary == project.boundaries.end() ? nullptr :
+        std::get_if<toxal::model::Convection>(&boundary->second);
+    if (!film) throw std::invalid_argument("Film sweeps require a convecting boundary on the selected side.");
+    return sweep_box(project, film->film_w_m2_k, values, samples, film_parameter);
+}
+
 int run(std::span<const fs::path> args) {
     const auto argc = args.size();
     if (argc == 2 && args[1] == "--help") {
@@ -335,6 +451,12 @@ int run(std::span<const fs::path> args) {
         return inspect_mesh(args[2], argc == 5 ? std::optional(mesh_threshold(args[4])) : std::nullopt);
     }
     if (command == "solve-mesh") return solve_mesh(args);
+    if (command == "sweep-conductivity") return sweep_conductivity(args[2], args.subspan(3));
+    if (command == "sweep-source") return sweep_source(args[2], args.subspan(3));
+    if (command == "sweep-film") {
+        if (argc < 4) throw std::invalid_argument("Select a convecting box side for the film sweep.");
+        return sweep_film(args[2], args[3], args.subspan(4));
+    }
     const bool check = command == "check" && argc == 3;
     const bool show = command == "show" && argc == 3;
     const bool save = command == "save-as" && argc == 4;
