@@ -3,6 +3,8 @@
 #include <cmath>
 #include <limits>
 #include <stdexcept>
+#include <span>
+#include <utility>
 #include <vector>
 
 namespace toxal::physics {
@@ -54,10 +56,12 @@ std::vector<double> newton_step(const std::vector<double>& u,
     for(std::size_t j=n-1;j>0;j--)z[j-1]-=c[j-1]*z[j];
     return z;
 }
-} // namespace
-
-SemiconductorPoisson1DResult solve_semiconductor_poisson_1d(
-    const SemiconductorPoisson1DProblem& p,const SemiconductorPoisson1DOptions& o){
+struct Prepared {
+    long double vt{},ld{},ni{};
+    double dx{},gamma{},lo{},hi{};
+    std::vector<double> u,d,scale;
+};
+Prepared prepare(const SemiconductorPoisson1DProblem& p,const SemiconductorPoisson1DOptions& o){
     positive(p.length_m);positive(p.relative_permittivity);positive(p.temperature_K);
     positive(p.intrinsic_density_per_m3);
     if(p.net_doping_per_m3.size()<3||p.net_doping_per_m3.size()>1000001)
@@ -95,6 +99,25 @@ SemiconductorPoisson1DResult solve_semiconductor_poisson_1d(
     u.front()=boundary(p.left_potential_V,u.front());
     u.back()=boundary(p.right_potential_V,u.back());
     lo=std::min({lo,u.front(),u.back()});hi=std::max({hi,u.front(),u.back()});
+
+    return {vt,ld,ni,dx,gamma,lo,hi,std::move(u),std::move(d),std::move(scale)};
+}
+SemiconductorPoisson1DResult solve_impl(
+    const SemiconductorPoisson1DProblem& p,const SemiconductorPoisson1DOptions& o,
+    std::span<const double> warm_start_V = {}){
+    auto prepared=prepare(p,o);
+    auto& u=prepared.u;const auto& d=prepared.d;const auto& scale=prepared.scale;
+    const auto n=u.size();const auto vt=prepared.vt,ld=prepared.ld,ni=prepared.ni;
+    const auto dx=prepared.dx,gamma=prepared.gamma,lo=prepared.lo,hi=prepared.hi;
+    if(!warm_start_V.empty()){
+        if(warm_start_V.size()!=n)throw std::invalid_argument("invalid semiconductor warm-start field length");
+        // Use exact new stage boundary values; clamp interior warm start into
+        // the new maximum-principle interval before forming its first residual.
+        for(std::size_t i=1;i+1<n;++i){
+            const auto v=checked(static_cast<long double>(warm_start_V[i])/vt);
+            u[i]=std::clamp(v,lo,hi);
+        }
+    }
 
     SemiconductorPoisson1DResult result;
     result.thermal_voltage_V=checked(vt);positive(result.thermal_voltage_V);
@@ -134,6 +157,78 @@ SemiconductorPoisson1DResult solve_semiconductor_poisson_1d(
         result.charge_C_per_m3.push_back(checked(elementary_charge*(
             static_cast<long double>(p.net_doping_per_m3[i])-2.L*ni*std::sinh(static_cast<long double>(u[i])))));
         if(i)result.face_electric_field_V_per_m.push_back(checked(-vt*(u[i]-u[i-1])/dx));
+    }
+    return result;
+}
+} // namespace
+SemiconductorPoisson1DResult solve_semiconductor_poisson_1d(
+    const SemiconductorPoisson1DProblem& p,const SemiconductorPoisson1DOptions& o){
+    return solve_impl(p,o);
+}
+
+SemiconductorPoissonContinuation1DResult solve_semiconductor_poisson_continuation_1d(
+    const SemiconductorPoisson1DProblem& p,const SemiconductorPoissonContinuation1DOptions& o){
+    const auto finite=[](double x){return std::isfinite(x);};
+    if(!finite(o.initial_fraction_step)||!finite(o.minimum_fraction_step)||
+       !finite(o.step_growth)||o.minimum_fraction_step<=0||
+       o.initial_fraction_step<o.minimum_fraction_step||o.initial_fraction_step>1||
+       o.step_growth<=1||o.step_growth>4||o.max_stage_attempts==0||
+       o.max_stage_attempts>10000||o.max_total_newton_iterations==0||
+       o.max_total_newton_iterations>1000000)
+        throw std::invalid_argument("invalid semiconductor continuation options");
+    // Validate the original target, not merely its easily accepted zero stage.
+    const auto prepared=prepare(p,o.stage_newton);
+    auto stage=p;
+    const auto set_stage=[&](double f){
+        if(f==1){stage=p;return;}
+        for(std::size_t i=0;i<prepared.d.size();++i){
+            // Neutral potentials change linearly with homotopy fraction even
+            // when concentration spans many orders. Keep exact full target
+            // samples at f=1 rather than reconstructing their rounded values.
+            stage.net_doping_per_m3[i]=checked(2.L*prepared.ni*
+                std::sinh(static_cast<long double>(f)*std::asinh(static_cast<long double>(prepared.d[i]))));
+        }
+        if(p.left_potential_V)stage.left_potential_V=f*(*p.left_potential_V);
+        if(p.right_potential_V)stage.right_potential_V=f*(*p.right_potential_V);
+    };
+    SemiconductorPoissonContinuation1DResult result;
+    set_stage(0);
+    result.last_accepted_solution=solve_impl(stage,o.stage_newton);
+    if(!result.last_accepted_solution.converged)
+        throw std::runtime_error("zero semiconductor continuation stage did not converge");
+    double step=o.initial_fraction_step;
+    for(std::size_t attempt=0;attempt<o.max_stage_attempts;++attempt){
+        const auto remaining_iterations=o.max_total_newton_iterations-result.total_newton_iterations;
+        if(remaining_iterations==0){
+            result.stop_reason=SemiconductorContinuationStopReason1D::NewtonBudgetExhausted;break;
+        }
+        const double remaining_fraction=1.-result.reached_fraction;
+        const double next=step>=remaining_fraction?1.:result.reached_fraction+step;
+        if(!(next>result.reached_fraction)){
+            result.stop_reason=SemiconductorContinuationStopReason1D::FractionStagnation;break;
+        }
+        set_stage(next);
+        auto options=o.stage_newton;
+        options.max_iterations=std::min(options.max_iterations,remaining_iterations);
+        auto trial=solve_impl(stage,options,result.last_accepted_solution.potential_V);
+        result.total_newton_iterations+=trial.newton_iterations;
+        result.total_line_search_backtracks+=trial.line_search_backtracks;
+        result.stages.push_back({next,trial.converged,trial.newton_iterations,
+                                  trial.line_search_backtracks,trial.normalized_residual});
+        if(trial.converged){
+            result.last_accepted_solution=std::move(trial);
+            result.reached_fraction=next;
+            if(next==1.){
+                result.converged=true;result.stop_reason=SemiconductorContinuationStopReason1D::TargetSatisfied;break;
+            }
+            step=std::min(1.-next,step*o.step_growth);
+        }else{
+            const double half=step*.5;
+            if(half<o.minimum_fraction_step){
+                result.stop_reason=SemiconductorContinuationStopReason1D::MinimumStepReached;break;
+            }
+            step=half;
+        }
     }
     return result;
 }

@@ -50,3 +50,38 @@ recombination/generation transport, bandgap narrowing, Fermi-Dirac
 degeneracy, incomplete ionization, quantum confinement, oxide,
 trap/interface physics, tunneling, device measurements, fabrication
 or TCAD signoff are included.
+
+## Adaptive continuation for difficult equilibrium problems
+
+The independent `solve_semiconductor_poisson_continuation_1d(problem,
+options)` function uses the existing damped Newton finite-difference
+solver with warm starts. The direct solver remains available unchanged.
+This is a mathematical homotopy, not a physical transient or applied bias
+sweep. Let d=N/(2*n_i) and lambda range from zero to one. Each stage uses
+d_lambda=sinh(lambda*asinh(d)); prescribed electrostatic Dirichlet
+potential is lambda times its target value. Unspecified contacts remain
+locally charge-neutral throughout. The zero stage is exactly intrinsic,
+zero potential, and the full stage uses the **original** target inputs
+rather than reconstructing them through hyperbolic functions.
+
+Start from the last accepted stage's potential, impose the next stage's
+boundary conditions, and constrain the warm start to its discrete
+maximum-principle interval. If damped Newton passes the existing scaled
+residual criterion, increase the fraction step by the declared growth
+factor; otherwise discard the failed field and halve the step. There are
+explicit local Newton/backtracking bounds, total Newton iteration budget,
+stage-attempt cap and minimum step. The original target is validated
+before even the zero stage. A partial return clearly records
+`reached_fraction`, `converged=false`, stop reason and the last
+**accepted intermediate** solution. It must not be used as a solved
+full-target field. Each attempted stage records fraction, residual,
+acceptance and actual Newton/backtracking work; rejected-stage fields
+are not returned as successful solutions.
+
+Use continuation when the direct Newton method encounters difficult
+initial profiles or local line-search limits. It may expend more total
+Newton work than a successful direct solve and is not guaranteed to
+converge for every input or budget. The original equilibrium Boltzmann
+model assumptions and numerical range restrictions remain unchanged.
+No currents, transport, separate quasi-Fermi populations, physical
+bias, material validation or device certification are introduced.
