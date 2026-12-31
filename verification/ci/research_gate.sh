@@ -91,9 +91,39 @@ for f in reference.csv folds.csv three_roots.csv; do cmp "$out/g4-branch1-refere
 cmp "$out/g4-sheet1.csv" "$out/g4-sheet2.csv"; cmp "$out/g4-sheet1-oracle.csv" "$out/g4-sheet2-oracle.csv"
 cmp "$out/g4-adapt-budget1.csv" "$out/g4-adapt-budget2.csv"; cmp "$out/g4-adapt-budget1-oracle.csv" "$out/g4-adapt-budget2-oracle.csv"
 for f in cells.csv faces.csv nodes.csv oracle-cells.csv oracle-faces.csv oracle-summary.csv summary.csv; do cmp "$out/g4-flux1/$f" "$out/g4-flux2/$f"; done
+# Generation4 wave4 discrete coupled certificate and native coarse solvers.
+for i in 1 2; do
+  "$build/toxal_g4_electrothermal_certificate_benchmark" "$out/g4-coupled-cert$i"
+  python "$src/verification/experiments/electrothermal_discrete_certificate_3d/oracle.py" "$out/g4-coupled-cert$i" "$out/g4-coupled-cert$i-reference" >"$out/g4-coupled-cert$i.oracle.log"
+  python "$src/verification/experiments/electrothermal_discrete_certificate_3d/rational_oracle.py" "$out/g4-coupled-cert$i" "$out/g4-coupled-cert$i-rational" >"$out/g4-coupled-cert$i.rational.log"
+  "$build/toxal_g4_recycled_coarse_cg_benchmark" "$out/g4-recycle$i"
+  python "$src/verification/experiments/recycled_coarse_cg/oracle.py" "$out/g4-recycle$i" >"$out/g4-recycle$i.oracle.log"
+  "$build/toxal_g4_amg_strong_block_benchmark" >"$out/g4-amg-block$i.csv"
+  python "$src/verification/amg_strong_block/oracle.py" "$out/g4-amg-block$i.csv" "$out/g4-amg-block$i-oracle.csv" >"$out/g4-amg-block$i.oracle.log"
+done
+for f in summary.csv fields.csv nodes.csv cells.csv coefficients.csv; do cmp "$out/g4-coupled-cert1/$f" "$out/g4-coupled-cert2/$f"; done
+for f in "$out/g4-coupled-cert1-reference/"*.csv; do cmp "$f" "$out/g4-coupled-cert2-reference/$(basename "$f")"; done
+for f in "$out/g4-coupled-cert1-rational/"*.csv; do cmp "$f" "$out/g4-coupled-cert2-rational/$(basename "$f")"; done
+for f in augment.csv basis.csv inverse.csv matrix.csv oracle-inverse.csv oracle-solves.csv oracle-spd.csv solutions.csv summary.csv; do cmp "$out/g4-recycle1/$f" "$out/g4-recycle2/$f"; done
+cmp "$out/g4-amg-block1.csv" "$out/g4-amg-block2.csv"; cmp "$out/g4-amg-block1-oracle.csv" "$out/g4-amg-block2-oracle.csv"
+# Final Generation4 native partitioned CPU and finite/continuous-model uncertainty studies.
+for i in 1 2; do
+  "$build/toxal_g4_partitioned_csr_benchmark" "$out/g4-partition$i"
+  python "$src/verification/experiments/partitioned_csr/oracle.py" "$out/g4-partition$i" "$out/g4-partition$i-reference" >"$out/g4-partition$i.oracle.log"
+  mkdir -p "$out/g4-model-uq$i"
+  "$build/toxal_g4_model_uncertainty_benchmark" "$out/g4-model-uq$i"
+  python "$src/verification/experiments/scalar_model_uncertainty_1d/oracle.py" "$out/g4-model-uq$i" >"$out/g4-model-uq$i.oracle.log"
+  "$build/toxal_scalar_cavity_uncertainty_box_2d_benchmark" >"$out/g4-box$i.csv"
+  python "$src/verification/scalar_cavity_uncertainty_box_2d/oracle.py" "$out/g4-box$i.csv" "$out/g4-box$i-oracle.csv" >"$out/g4-box$i.oracle.log"
+  python "$src/verification/scalar_cavity_uncertainty_box_2d/test_oracle.py" "$out/g4-box$i.csv" >"$out/g4-box$i-corrupt.log"
+done
+for f in summary.csv samples.csv permutation.csv cg.csv cg_fields.csv; do cmp "$out/g4-partition1/$f" "$out/g4-partition2/$f"; done
+for f in reference.csv cg_reference.csv; do cmp "$out/g4-partition1-reference/$f" "$out/g4-partition2-reference/$f"; done
+for f in states.csv moments.csv independent.csv; do cmp "$out/g4-model-uq1/$f" "$out/g4-model-uq2/$f"; done
+cmp "$out/g4-box1.csv" "$out/g4-box2.csv"; cmp "$out/g4-box1-oracle.csv" "$out/g4-box2-oracle.csv"
 # Verify installed, relocated dependency propagation and exact CSR results.
 CMAKE_BIN="$cmake_bin" CTEST_BIN="$ctest_bin" bash "$src/verification/experiments/installed_parallel_consumer/verify.sh" "$build" "$out/installed"
 (
  cd "$out"
- sha256sum run1/*.csv oracle.csv ctest.log installed/ctest.log installed/repeat.log optical-electrothermal1/*.csv optical-electrothermal1/*.vtk optical-electrothermal-reference/*.csv scalar-cavity1/*.csv uq1.csv uq1-oracle.csv rom1/*.csv rom1-reference/*.csv certified-planar1/*.csv g4-lorentz1.csv g4-lorentz1-oracle.csv g4-cpml1.csv g4-cpml1-oracle.csv g4-robust1.csv g4-robust1-oracle.csv g4-waveguide1/*.csv g4-radial1/*.csv g4-radial1-reference/*.csv g4-tracking1/*.csv g4-branch1/*.csv g4-branch1-reference/*.csv g4-sheet1.csv g4-sheet1-oracle.csv g4-flux1/*.csv g4-adapt-budget1.csv g4-adapt-budget1-oracle.csv > SHA256SUMS
+ sha256sum run1/*.csv oracle.csv ctest.log installed/ctest.log installed/repeat.log optical-electrothermal1/*.csv optical-electrothermal1/*.vtk optical-electrothermal-reference/*.csv scalar-cavity1/*.csv uq1.csv uq1-oracle.csv rom1/*.csv rom1-reference/*.csv certified-planar1/*.csv g4-lorentz1.csv g4-lorentz1-oracle.csv g4-cpml1.csv g4-cpml1-oracle.csv g4-robust1.csv g4-robust1-oracle.csv g4-waveguide1/*.csv g4-radial1/*.csv g4-radial1-reference/*.csv g4-tracking1/*.csv g4-branch1/*.csv g4-branch1-reference/*.csv g4-sheet1.csv g4-sheet1-oracle.csv g4-flux1/*.csv g4-adapt-budget1.csv g4-adapt-budget1-oracle.csv g4-coupled-cert1/*.csv g4-coupled-cert1-reference/*.csv g4-coupled-cert1-rational/*.csv g4-recycle1/*.csv g4-amg-block1.csv g4-amg-block1-oracle.csv g4-partition1/*.csv g4-partition1-reference/*.csv g4-model-uq1/*.csv g4-box1.csv g4-box1-oracle.csv > SHA256SUMS
 )

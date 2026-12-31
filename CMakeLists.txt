@@ -103,6 +103,10 @@ add_library(toxal_core
     src/physics/scalar_diffusion_uq_2d.cpp
     src/physics/certified_planar_heat_3d.cpp
     src/physics/electrothermal_reduced_basis_3d.cpp
+    src/physics/electrothermal_discrete_certificate_3d.cpp
+    src/linalg/recycled_coarse_cg.cpp
+    src/linalg/partitioned_csr.cpp
+    src/fem/scalar_model_uncertainty_1d.cpp
     src/physics/scalar_cavity_layout_2d.cpp
     src/physics/semiconductor_drift_diffusion_1d.cpp
     src/physics/thermal_discrete_certificate_3d.cpp
@@ -321,6 +325,9 @@ if(TOXAL_BUILD_TESTS)
         tests/test_adaptive_waveguide_2d.cpp
         tests/test_scalar_cavity_tracking_2d.cpp
         tests/test_equilibrated_flux_3d.cpp
+        tests/test_recycled_coarse_cg.cpp
+        tests/test_partitioned_csr.cpp
+        tests/test_scalar_model_uncertainty_1d.cpp
         tests/test_electrothermal_reduced_basis_3d.cpp
         tests/test_shifted_ic0.cpp
         tests/test_shifted_ic0_checkpoint.cpp
@@ -1062,6 +1069,60 @@ if(TOXAL_BUILD_TESTS)
     toxal_enable_warnings(toxal_scalar_diffusion_uq_2d_tests)
     toxal_assert_unique_target_sources(toxal_scalar_diffusion_uq_2d_tests)
     add_test(NAME toxal_scalar_diffusion_uq_2d_tests COMMAND toxal_scalar_diffusion_uq_2d_tests)
+
+    add_executable(toxal_partitioned_csr_reference tests/test_main.cpp tests/test_partitioned_csr.cpp)
+    target_link_libraries(toxal_partitioned_csr_reference PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_partitioned_csr_reference)
+    toxal_assert_unique_target_sources(toxal_partitioned_csr_reference)
+    add_test(NAME toxal_partitioned_csr_reference COMMAND toxal_partitioned_csr_reference)
+
+    add_executable(toxal_scalar_cavity_uncertainty_box_2d_tests tests/test_scalar_cavity_uncertainty_box_2d.cpp)
+    target_link_libraries(toxal_scalar_cavity_uncertainty_box_2d_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_scalar_cavity_uncertainty_box_2d_tests)
+    toxal_assert_unique_target_sources(toxal_scalar_cavity_uncertainty_box_2d_tests)
+    add_test(NAME toxal_scalar_cavity_uncertainty_box_2d_tests COMMAND toxal_scalar_cavity_uncertainty_box_2d_tests)
+
+    add_executable(toxal_g4_partitioned_csr_benchmark verification/experiments/partitioned_csr/driver.cpp)
+    target_link_libraries(toxal_g4_partitioned_csr_benchmark PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_g4_partitioned_csr_benchmark)
+    toxal_assert_unique_target_sources(toxal_g4_partitioned_csr_benchmark)
+
+    add_executable(toxal_g4_model_uncertainty_benchmark verification/experiments/scalar_model_uncertainty_1d/benchmark.cpp)
+    target_link_libraries(toxal_g4_model_uncertainty_benchmark PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_g4_model_uncertainty_benchmark)
+    toxal_assert_unique_target_sources(toxal_g4_model_uncertainty_benchmark)
+
+    add_executable(toxal_scalar_cavity_uncertainty_box_2d_benchmark verification/scalar_cavity_uncertainty_box_2d/driver.cpp)
+    target_link_libraries(toxal_scalar_cavity_uncertainty_box_2d_benchmark PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_scalar_cavity_uncertainty_box_2d_benchmark)
+    toxal_assert_unique_target_sources(toxal_scalar_cavity_uncertainty_box_2d_benchmark)
+
+    add_executable(toxal_electrothermal_discrete_certificate_3d_reference tests/test_main.cpp tests/test_electrothermal_discrete_certificate_3d.cpp)
+    target_link_libraries(toxal_electrothermal_discrete_certificate_3d_reference PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_electrothermal_discrete_certificate_3d_reference)
+    toxal_assert_unique_target_sources(toxal_electrothermal_discrete_certificate_3d_reference)
+    add_test(NAME toxal_electrothermal_discrete_certificate_3d_reference COMMAND toxal_electrothermal_discrete_certificate_3d_reference)
+
+    add_executable(toxal_amg_strong_block_tests tests/test_amg_strong_block.cpp)
+    target_link_libraries(toxal_amg_strong_block_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_amg_strong_block_tests)
+    toxal_assert_unique_target_sources(toxal_amg_strong_block_tests)
+    add_test(NAME toxal_amg_strong_block_tests COMMAND toxal_amg_strong_block_tests)
+
+    add_executable(toxal_g4_electrothermal_certificate_benchmark verification/experiments/electrothermal_discrete_certificate_3d/driver.cpp)
+    target_link_libraries(toxal_g4_electrothermal_certificate_benchmark PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_g4_electrothermal_certificate_benchmark)
+    toxal_assert_unique_target_sources(toxal_g4_electrothermal_certificate_benchmark)
+
+    add_executable(toxal_g4_recycled_coarse_cg_benchmark verification/experiments/recycled_coarse_cg/benchmark.cpp)
+    target_link_libraries(toxal_g4_recycled_coarse_cg_benchmark PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_g4_recycled_coarse_cg_benchmark)
+    toxal_assert_unique_target_sources(toxal_g4_recycled_coarse_cg_benchmark)
+
+    add_executable(toxal_g4_amg_strong_block_benchmark verification/amg_strong_block/driver.cpp)
+    target_link_libraries(toxal_g4_amg_strong_block_benchmark PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_g4_amg_strong_block_benchmark)
+    toxal_assert_unique_target_sources(toxal_g4_amg_strong_block_benchmark)
 
     add_executable(toxal_electrothermal_reduced_basis_3d_reference tests/test_main.cpp tests/test_electrothermal_reduced_basis_3d.cpp)
     target_link_libraries(toxal_electrothermal_reduced_basis_3d_reference PRIVATE TOXAL::Core)

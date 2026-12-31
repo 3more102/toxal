@@ -178,6 +178,19 @@ ScalarCavityLayoutResult2D optimize_scalar_cavity_layout_2d(const fem::TriangleM
 }
 
 namespace {
+struct RealizedScenarioDensity {
+    std::vector<double> values;
+    long double derivative;
+};
+RealizedScenarioDensity realize_scenario_density(std::span<const double> x,long double f0,long double f1){
+    long double c=1,t=0;
+    if(f1>f0){c=(1-f1)/(1-f0);t=1-c;}
+    else if(f1<f0)c=f1/f0;
+    RealizedScenarioDensity out{{},c};
+    out.values.reserve(x.size());
+    for(auto d:x)out.values.push_back(checked(std::clamp(c*d+t,0.L,1.L)));
+    return out;
+}
 struct RobustProblem {
     const RobustScalarCavityLayoutOptions2D& options;
     const linalg::SparseSymmetricEigenOptions& eigen;
@@ -201,13 +214,11 @@ struct RobustProblem {
         for(const auto& scenario:options.scenarios){
             auto layout=options.nominal;
             const long double f0=layout.high_material_area_fraction,f1=scenario.realized_area_fraction;
-            long double c=1,t=0;
-            if(f1>f0){c=(1-f1)/(1-f0);t=1-c;}
-            else if(f1<f0)c=f1/f0;
+            auto realized=realize_scenario_density(x,f0,f1);
+            const auto& y=realized.values;
+            const auto c=realized.derivative;
             layout.high_material_area_fraction=scenario.realized_area_fraction;
             layout.low_permittivity=scenario.low_permittivity;layout.high_permittivity=scenario.high_permittivity;
-            std::vector<double> y(x.size());
-            for(size_t i=0;i<x.size();i++)y[i]=checked(std::clamp(c*x[i]+t,0.L,1.L));
             Problem p(nominal.mesh,layout,eigen);auto a=p.evaluate(y);
             out.scenarios.push_back({a.scaled_eigenvalue,a.objective,a.relative_gap,a.relative_original_residual,
                                      checked(p.fraction(y)),checked(c),a.operator_applications,a.linear_iterations});
@@ -296,6 +307,64 @@ RobustScalarCavityLayoutResult2D optimize_robust_scalar_cavity_layout_2d(
     out.nominal_densities=std::move(x);
     for(auto w:p.nominal.weights)out.group_area_weights.push_back(checked(w));
     out.evaluation=std::move(current);return out;
+}
+
+ScalarCavityBoxScreen2D screen_scalar_cavity_uncertainty_box_2d(
+    const fem::TriangleMesh2D& mesh,std::span<const double> x,
+    const ScalarCavityLayoutOptions2D& nominal,const ScalarCavityUncertaintyBox2D& box,
+    const linalg::SparseSymmetricEigenOptions& eigen){
+    const auto& a=box.minimum;const auto& b=box.maximum;
+    if(!std::isfinite(a.low_permittivity)||!std::isfinite(b.low_permittivity)||
+       !std::isfinite(a.high_permittivity)||!std::isfinite(b.high_permittivity)||
+       !std::isfinite(a.realized_area_fraction)||!std::isfinite(b.realized_area_fraction)||
+       !(0<a.low_permittivity&&a.low_permittivity<=b.low_permittivity&&
+         b.low_permittivity<a.high_permittivity&&a.high_permittivity<=b.high_permittivity)||
+       !(0<=a.realized_area_fraction&&a.realized_area_fraction<=b.realized_area_fraction&&b.realized_area_fraction<=1)||
+       !std::isfinite(box.acceptable_min_scaled_eigenvalue)||!std::isfinite(box.acceptable_max_scaled_eigenvalue)||
+       !(0<box.acceptable_min_scaled_eigenvalue&&box.acceptable_min_scaled_eigenvalue<=box.acceptable_max_scaled_eigenvalue)||
+       !std::isfinite(box.numerical_relative_guard)||box.numerical_relative_guard<=0||box.numerical_relative_guard>=1)
+        throw std::invalid_argument("Invalid continuous scalar cavity uncertainty box or screen window.");
+    Problem p(mesh,nominal,eigen);p.validate(x);
+    ScalarCavityBoxScreen2D out;
+    auto endpoint=[&](const ScalarCavityLayoutScenario2D& scenario){
+        ScalarCavityBoxEndpoint2D r;r.scenario=scenario;++out.endpoint_solve_attempts;
+        auto layout=nominal;
+        layout.objective=ScalarCavityLayoutObjective::MinimizeEigenvalue;
+        const long double f0=layout.high_material_area_fraction,f1=scenario.realized_area_fraction;
+        const auto realized_density=realize_scenario_density(x,f0,f1);
+        const auto& y=realized_density.values;
+        layout.high_material_area_fraction=scenario.realized_area_fraction;
+        layout.low_permittivity=scenario.low_permittivity;layout.high_permittivity=scenario.high_permittivity;
+        try{
+            Problem realized(mesh,layout,eigen);
+            auto v=realized.evaluate(y);
+            r.scaled_eigenvalue=v.scaled_eigenvalue;r.relative_gap=v.relative_gap;
+            r.original_residual=v.relative_original_residual;r.realized_area_fraction=checked(realized.fraction(y));
+            r.operator_applications=v.operator_applications;r.linear_iterations=v.linear_iterations;
+            r.resolved=!v.gradient.empty()&&std::isfinite(v.scaled_eigenvalue)&&v.scaled_eigenvalue>0&&
+                std::isfinite(v.relative_original_residual)&&v.relative_original_residual<=box.numerical_relative_guard;
+            if(!r.resolved)r.diagnostic="Endpoint gap, Ritz residual or positivity screen failed.";
+        }catch(const std::runtime_error& err){r.diagnostic=err.what();}
+        return r;
+    };
+    out.minimum_eigenvalue_corner=endpoint(b);
+    out.maximum_eigenvalue_corner=endpoint(a);
+    const auto& lo=out.minimum_eigenvalue_corner;const auto& hi=out.maximum_eigenvalue_corner;
+    if(!lo.resolved||!hi.resolved||lo.scaled_eigenvalue>hi.scaled_eigenvalue)return out;
+    const long double pad=box.numerical_relative_guard;
+    try {
+        const auto lower=std::nextafter(checked(lo.scaled_eigenvalue*(1-pad)),0.);
+        const auto upper=std::nextafter(checked(hi.scaled_eigenvalue*(1+pad)),std::numeric_limits<double>::infinity());
+        if(!(lower>0)||!std::isfinite(upper))return out;
+        out.padded_min_scaled_eigenvalue=lower;out.padded_max_scaled_eigenvalue=upper;
+        if(lower>=box.acceptable_min_scaled_eigenvalue&&upper<=box.acceptable_max_scaled_eigenvalue)
+            out.status=ScalarCavityBoxScreenStatus2D::ScreenedInsideWindow;
+        else if(checked(hi.scaled_eigenvalue*(1-pad))>box.acceptable_max_scaled_eigenvalue||
+                checked(lo.scaled_eigenvalue*(1+pad))<box.acceptable_min_scaled_eigenvalue)
+            out.status=ScalarCavityBoxScreenStatus2D::EndpointOutsideWindow;
+        else out.status=ScalarCavityBoxScreenStatus2D::GuardBand;
+    }catch(const std::overflow_error&){out.padded_min_scaled_eigenvalue.reset();out.padded_max_scaled_eigenvalue.reset();}
+    return out;
 }
 
 } // namespace toxal::optics
