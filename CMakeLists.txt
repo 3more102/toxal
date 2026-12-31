@@ -82,6 +82,7 @@ add_library(toxal_core
     src/physics/optical_inverse_design.cpp
     src/physics/optical_fdtd_1d.cpp
     src/physics/optical_lorentz_fdtd_1d.cpp
+    src/physics/lorentz_dielectric_fit.cpp
     src/physics/optical_fdtd_3d.cpp
     src/physics/optical_fdtd_pml_3d.cpp
     src/physics/optical_fdtd_cpml_3d.cpp
@@ -289,6 +290,7 @@ if(TOXAL_BUILD_TESTS)
 
     add_executable(toxal_tests
         tests/test_main.cpp
+        tests/test_lorentz_dielectric_fit.cpp
         tests/test_thermal_project.cpp
         tests/test_tabulated_thermal_material_3d.cpp
         tests/test_tabulated_thermal_sensitivity_3d.cpp
