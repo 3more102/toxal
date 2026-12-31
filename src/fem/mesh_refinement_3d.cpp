@@ -183,6 +183,43 @@ template<std::size_t N>
     return std::pair{std::move(masks), total};
 }
 
+[[nodiscard]] std::vector<EdgeKey> collect_marked_edges(
+    const TetrahedralMesh3D& mesh,std::span<const std::size_t> marked_elements) {
+    std::vector<std::size_t> selected_elements(
+        marked_elements.begin(), marked_elements.end());
+    std::sort(selected_elements.begin(), selected_elements.end());
+    for (std::size_t i = 0; i < selected_elements.size(); ++i) {
+        if (selected_elements[i] >= mesh.elements.size()) {
+            throw std::out_of_range(
+                "Adaptive refinement marked element is outside the mesh.");
+        }
+        if (i > 0U && selected_elements[i] == selected_elements[i - 1U]) {
+            throw std::invalid_argument(
+                "Adaptive refinement marked elements must be unique.");
+        }
+    }
+
+    std::vector<EdgeKey> marked_edges;
+    if (selected_elements.size() > marked_edges.max_size() / 6U) {
+        throw std::length_error("Adaptive marked-edge list exceeds capacity.");
+    }
+    marked_edges.reserve(6U * selected_elements.size());
+    for (const std::size_t element : selected_elements) {
+        const auto& tetrahedron = mesh.elements[element];
+        for (std::size_t i = 0; i < 4U; ++i) {
+            for (std::size_t j = i + 1U; j < 4U; ++j) {
+                marked_edges.push_back(edge_key(tetrahedron[i], tetrahedron[j]));
+            }
+        }
+    }
+    std::sort(marked_edges.begin(), marked_edges.end());
+    marked_edges.erase(
+        std::unique(marked_edges.begin(), marked_edges.end()),
+        marked_edges.end());
+
+    return marked_edges;
+}
+
 } // namespace
 
 RefinedTetrahedralMesh3D refine_tetrahedra_uniformly_3d(
@@ -412,6 +449,17 @@ std::vector<std::size_t> mark_dorfler_elements_3d(
     return marked;
 }
 
+AdaptiveRefinementCounts3D measure_adaptive_refinement_3d(
+    const TetrahedralMesh3D& mesh,std::span<const std::size_t> marked_elements) {
+    mesh.validate();
+    const auto edges=collect_marked_edges(mesh,marked_elements);
+    if(edges.size()>std::numeric_limits<std::size_t>::max()-mesh.nodes.size())
+        throw std::length_error("Adaptive refinement node count overflows.");
+    const auto measured=measure_refined_cells(mesh.elements,edges,
+        std::numeric_limits<std::size_t>::max());
+    return {mesh.nodes.size()+edges.size(),measured.second};
+}
+
 RefinedTetrahedralMesh3D refine_tetrahedra_adaptively_3d(
     const TetrahedralMesh3D& mesh,
     const std::span<const std::size_t> marked_elements,
@@ -443,37 +491,7 @@ RefinedTetrahedralMesh3D refine_tetrahedra_adaptively_3d(
         }
     }
 
-    std::vector<std::size_t> selected_elements(
-        marked_elements.begin(), marked_elements.end());
-    std::sort(selected_elements.begin(), selected_elements.end());
-    for (std::size_t i = 0; i < selected_elements.size(); ++i) {
-        if (selected_elements[i] >= mesh.elements.size()) {
-            throw std::out_of_range(
-                "Adaptive refinement marked element is outside the mesh.");
-        }
-        if (i > 0U && selected_elements[i] == selected_elements[i - 1U]) {
-            throw std::invalid_argument(
-                "Adaptive refinement marked elements must be unique.");
-        }
-    }
-
-    std::vector<EdgeKey> marked_edges;
-    if (selected_elements.size() > marked_edges.max_size() / 6U) {
-        throw std::length_error("Adaptive marked-edge list exceeds capacity.");
-    }
-    marked_edges.reserve(6U * selected_elements.size());
-    for (const std::size_t element : selected_elements) {
-        const auto& tetrahedron = mesh.elements[element];
-        for (std::size_t i = 0; i < 4U; ++i) {
-            for (std::size_t j = i + 1U; j < 4U; ++j) {
-                marked_edges.push_back(edge_key(tetrahedron[i], tetrahedron[j]));
-            }
-        }
-    }
-    std::sort(marked_edges.begin(), marked_edges.end());
-    marked_edges.erase(
-        std::unique(marked_edges.begin(), marked_edges.end()),
-        marked_edges.end());
+    const auto marked_edges = collect_marked_edges(mesh, marked_elements);
 
     RefinedTetrahedralMesh3D result;
     result.coarse_node_count = mesh.nodes.size();

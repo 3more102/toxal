@@ -1,4 +1,5 @@
 #include "toxal/fem/adaptive_diffusion_3d.hpp"
+#include "adaptive_diffusion_internal.hpp"
 
 #include "toxal/fem/p1_flux_3d.hpp"
 
@@ -250,6 +251,19 @@ template<class T>
 }
 
 } // namespace
+
+namespace detail {
+DiffusionResidualIndicators3D estimate_adaptive_diffusion_state_3d(
+    const ScalarDiffusion3DProblem& p,const ScalarDiffusion3DResult& u,
+    const std::vector<BoundaryFace3D>& exterior,DiffusionResidualScaling3D scaling) {
+    return estimate(p,u,exterior,scaling);
+}
+ScalarDiffusion3DProblem transfer_adaptive_diffusion_problem_3d(
+    const ScalarDiffusion3DProblem& p,const RefinedTetrahedralMesh3D& r,
+    const std::vector<BoundaryFace3D>& exterior) {
+    return transfer_problem(p,r,exterior);
+}
+} // namespace detail
 
 AdaptiveDiffusionStep3D solve_adaptive_diffusion_step_3d(
     const ScalarDiffusion3DProblem& problem,
