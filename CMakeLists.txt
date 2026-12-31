@@ -331,6 +331,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_maxwell_cavity_3d.cpp
         tests/test_maxwell_cavity_order2_3d.cpp
         tests/test_maxwell_cavity_sparse_3d.cpp
+        tests/test_maxwell_cavity_audit_3d.cpp
         tests/test_maxwell_cavity_physical_ritz_3d.cpp
         tests/test_waveguide_modes_2d.cpp
         tests/test_waveguide_lightline.cpp
