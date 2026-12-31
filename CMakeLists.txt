@@ -70,6 +70,7 @@ add_library(toxal_core
     src/physics/optical_helmholtz_1d.cpp
     src/physics/waveguide_modes_2d.cpp
     src/physics/electrostatics_3d.cpp
+    src/physics/semiconductor_poisson_1d.cpp
     src/physics/electrothermal_3d.cpp
     src/physics/electrical_terminal_power_3d.cpp
     src/physics/nonlinear_electrothermal_3d.cpp
@@ -800,6 +801,11 @@ if(TOXAL_BUILD_TESTS)
     toxal_enable_warnings(toxal_optics_reference_tests)
     toxal_assert_unique_target_sources(toxal_optics_reference_tests)
     add_test(NAME toxal_optics_reference_tests COMMAND toxal_optics_reference_tests)
+    add_executable(toxal_semiconductor_poisson_1d_tests tests/test_semiconductor_poisson_1d.cpp)
+    target_link_libraries(toxal_semiconductor_poisson_1d_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_semiconductor_poisson_1d_tests)
+    toxal_assert_unique_target_sources(toxal_semiconductor_poisson_1d_tests)
+    add_test(NAME toxal_semiconductor_poisson_1d_tests COMMAND toxal_semiconductor_poisson_1d_tests)
     add_executable(toxal_optical_helmholtz_1d_tests tests/test_optical_helmholtz_1d.cpp)
     target_link_libraries(toxal_optical_helmholtz_1d_tests PRIVATE TOXAL::Core)
     toxal_enable_warnings(toxal_optical_helmholtz_1d_tests)
