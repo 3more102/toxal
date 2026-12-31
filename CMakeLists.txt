@@ -132,6 +132,7 @@ add_library(toxal_core
     src/fem/error_norms_2d.cpp
     src/fem/error_norms_3d.cpp
     src/fem/nonlinear_diffusion_1d.cpp
+    src/fem/scalar_model_uncertainty_1d.cpp
     src/fem/h1_space_2d.cpp
 )
 
@@ -385,6 +386,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_adaptive_refinement_storage_3d.cpp
         tests/test_adaptive_refinement_multicycle_3d.cpp
         tests/test_nonlinear_diffusion_1d.cpp
+        tests/test_scalar_model_uncertainty_1d.cpp
         tests/test_h1_space_2d.cpp
     )
     target_include_directories(toxal_tests PRIVATE tests)
