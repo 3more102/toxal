@@ -264,6 +264,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_photothermal_3d.cpp
         tests/test_planar_absorption_heat_3d.cpp
         tests/test_planar_photothermal_3d.cpp
+        tests/test_planar_transfer_cache_3d.cpp
         tests/test_cartesian_optical_heat_3d.cpp
         tests/test_thermo_optic_3d.cpp
         tests/test_maxwell_power_audit_3d.cpp
