@@ -55,8 +55,8 @@ struct LameParameters {
     return node;
 }
 
-[[nodiscard]] double norm_squared(const ElasticVector3D& a) {
-    return a[0]*a[0] + a[1]*a[1] + a[2]*a[2];
+[[nodiscard]] double vector_norm(const ElasticVector3D& a) {
+    return std::hypot(a[0], a[1], a[2]);
 }
 
 [[nodiscard]] ElasticVector3D between(
@@ -168,23 +168,27 @@ void require_rigid_mode_anchors(
         double longest = 0.0;
         for (const auto* c : nodes) {
             const auto trial = between(first, mesh.nodes[c->node]);
-            const double length2 = norm_squared(trial);
-            if (length2 > longest) {
-                longest = length2;
+            const double length = vector_norm(trial);
+            if (length > longest) {
+                longest = length;
                 direction = trial;
             }
         }
         if (!(longest > 0.0) || !std::isfinite(longest)) {
             throw std::invalid_argument("Degenerate 3D elastic displacement anchors.");
         }
+        // Compare the dimensionless sine of the angle. The unscaled
+        // squared cross product has length^4 units and can underflow or
+        // overflow even when an admissible tetrahedron's volume is finite.
+        for (double& value : direction) value /= longest;
         bool independent = false;
         for (const auto* c : nodes) {
-            const auto trial = between(first, mesh.nodes[c->node]);
-            const double trial_norm2 = norm_squared(trial);
-            if (trial_norm2 == 0.0) continue;
-            const double sin2_numerator = norm_squared(cross(direction, trial));
-            if (std::isfinite(sin2_numerator) &&
-                sin2_numerator > 1.0e-24 * longest * trial_norm2) {
+            auto trial = between(first, mesh.nodes[c->node]);
+            const double trial_norm = vector_norm(trial);
+            if (!(trial_norm > 0.0) || !std::isfinite(trial_norm)) continue;
+            for (double& value : trial) value /= trial_norm;
+            const double sine = vector_norm(cross(direction, trial));
+            if (std::isfinite(sine) && sine > 1.0e-12) {
                 independent = true;
                 break;
             }
@@ -347,7 +351,9 @@ LinearElasticity3DResult solve_linear_elasticity_3d(
         const auto& p0 = problem.mesh.nodes[face[0]];
         const auto edge1 = between(p0, problem.mesh.nodes[face[1]]);
         const auto edge2 = between(p0, problem.mesh.nodes[face[2]]);
-        const double area = 0.5 * std::sqrt(norm_squared(cross(edge1, edge2)));
+        // hypot avoids squaring a representable cross product into zero
+        // or infinity. The mesh itself still enforces its geometric range.
+        const double area = 0.5 * vector_norm(cross(edge1, edge2));
         if (!(area > 0.0) || !std::isfinite(area)) {
             throw std::overflow_error("Invalid 3D elastic traction face area.");
         }
