@@ -89,6 +89,7 @@ add_library(toxal_core
     src/physics/optical_bloch_scan_1d.cpp
     src/physics/waveguide_modes_2d.cpp
     src/physics/scalar_optical_cavity_2d.cpp
+    src/physics/scalar_cavity_spectral_order_2d.cpp
     src/physics/maxwell_closed_response_3d.cpp
     src/physics/optical_kerr_helmholtz_1d.cpp
     src/physics/semiconductor_drift_diffusion_1d.cpp
@@ -385,6 +386,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_adaptive_refinement_storage_3d.cpp
         tests/test_adaptive_refinement_multicycle_3d.cpp
         tests/test_nonlinear_diffusion_1d.cpp
+        tests/test_scalar_cavity_spectral_order_2d.cpp
         tests/test_h1_space_2d.cpp
     )
     target_include_directories(toxal_tests PRIVATE tests)
