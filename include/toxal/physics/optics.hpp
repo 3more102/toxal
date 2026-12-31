@@ -39,6 +39,8 @@ struct SurfacePlasmon {
     double intensity_propagation_length_m;
 };
 // Bound TM mode at a planar interface between a lossless dielectric and passive metal.
+// Stable shared decay factor near the dielectric light line; infinity in the
+// propagation length means lossless or beyond representable double range.
 [[nodiscard]] SurfacePlasmon planar_surface_plasmon(double wavelength_m,
     double dielectric_permittivity, Complex metal_permittivity);
 

@@ -96,15 +96,44 @@ SurfacePlasmon planar_surface_plasmon(double wavelength, double ed, Complex em) 
     const double k = wavenumber(wavelength);
     positive(ed); passive(em);
     if (em.real() >= -ed) throw std::invalid_argument("outside supported bound SPP regime");
-    const Complex b = std::sqrt(ed * (em / (ed + em)));
-    const Complex kd = std::sqrt(b * b - ed), km = std::sqrt(b * b - em);
-    const Complex beta = k * b, decay_d = k * kd, decay_m = k * km;
-    check(beta); check(decay_d); check(decay_m);
-    if (beta.real() <= 0.0 || beta.imag() < 0.0 ||
+    // Avoid evaluating b*b-ed near the dielectric light line. That
+    // difference can round to zero even when the decay is representable.
+    // For the supported branch, q=1/sqrt(-(ed+em)) has positive real part.
+    // Both decays share q and satisfy kd/ed + km/em = 0 algebraically.
+    using Wide = std::complex<long double>;
+    const long double dw=ed, kw=k;
+    const Wide mw{em.real(),em.imag()};
+    const Wide denominator=dw+mw;
+    const Wide q=1.0L/std::sqrt(-denominator);
+    const Wide bw=std::sqrt(dw)*std::sqrt(1.0L-dw/denominator);
+    const Wide beta_w=kw*bw;
+    const Wide kd_w=(kw*dw)*q;
+    // The imaginary metal-decay component may itself cancel when
+    // Re(em) is close to -2*ed and the loss is tiny. Write the difference
+    // using hypot(a,eta)-a = eta^2/(hypot(a,eta)+a) instead.
+    const long double a=-denominator.real(), eta=mw.imag();
+    const long double magnitude=std::hypot(a,eta);
+    const long double u=std::sqrt((magnitude+a)/2.0L), v=eta/(2.0L*u);
+    const long double metal_real=(-mw.real())*(u/magnitude)+eta*(v/magnitude);
+    const long double metal_imag=(v/magnitude)*
+        ((dw-a)-eta*eta/(magnitude+a));
+    const Wide km_w=kw*Wide{metal_real,metal_imag};
+    const auto narrow=[](Wide z) {
+        const Complex out{static_cast<double>(z.real()),static_cast<double>(z.imag())};
+        check(out);
+        return out;
+    };
+    const Complex beta=narrow(beta_w), decay_d=narrow(kd_w), decay_m=narrow(km_w);
+    if (beta.real() <= 0.0 || beta_w.imag() < 0.0 ||
         decay_d.real() <= 0.0 || decay_m.real() <= 0.0)
-        throw std::domain_error("unresolved bound SPP branch");
-    const double length = beta.imag() == 0.0 ? std::numeric_limits<double>::infinity()
-        : 0.5 / beta.imag();
+        throw std::domain_error("unresolved or unrepresentable bound SPP branch");
+    // Compute attenuation length before narrowing the imaginary component.
+    // Infinity represents lossless propagation or an unrepresentably long
+    // modeled attenuation length, not a physical measurement.
+    const long double length_w=beta_w.imag()==0.0L ? std::numeric_limits<long double>::infinity()
+        : 0.5L/beta_w.imag();
+    const double length=length_w>std::numeric_limits<double>::max()
+        ? std::numeric_limits<double>::infinity():static_cast<double>(length_w);
     return {beta, decay_d, decay_m, length};
 }
 
