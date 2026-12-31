@@ -89,6 +89,7 @@ add_library(toxal_core
     src/physics/optical_bloch_scan_1d.cpp
     src/physics/waveguide_modes_2d.cpp
     src/physics/scalar_optical_cavity_2d.cpp
+    src/physics/scalar_cavity_tracking_2d.cpp
     src/physics/maxwell_closed_response_3d.cpp
     src/physics/optical_kerr_helmholtz_1d.cpp
     src/physics/semiconductor_drift_diffusion_1d.cpp
@@ -289,6 +290,7 @@ if(TOXAL_BUILD_TESTS)
 
     add_executable(toxal_tests
         tests/test_main.cpp
+        tests/test_scalar_cavity_tracking_2d.cpp
         tests/test_thermal_project.cpp
         tests/test_tabulated_thermal_material_3d.cpp
         tests/test_tabulated_thermal_sensitivity_3d.cpp
