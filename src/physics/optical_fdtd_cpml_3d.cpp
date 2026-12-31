@@ -134,6 +134,87 @@ double transform(double diff,const Coeff& c,double& memory,double& peak) {
     }
     return checked(c.inverse_kappa*diff+memory);
 }
+using W=long double;
+using Shell=std::array<W,4>;
+double narrow_proxy(W x) {
+    if(!std::isfinite(x)||x<0||x>std::numeric_limits<double>::max())
+        throw std::overflow_error("CPML shell proxy numerical range exceeded.");
+    return static_cast<double>(x);
+}
+struct Monitor {
+    OpticalCpmlShellWindow3D window;
+    OpticalCpmlMonitored3DResult out;
+    Shell prev{},last_snapshot{},lo{},hi{},fine{},sparse{},bound{},peak{};
+    size_t last_step{};
+    bool first{true};
+    void record(const Grid& g,const OpticalCpml3DProfile& profile,const OpticalCpml3DState& q,
+                double dt,size_t step) {
+        if(step<window.start_step||step>window.end_step)return;
+        Shell energy_values{},histories{};
+        const bool keep=first||(step-window.start_step)%window.snapshot_stride==0||step==window.end_step;
+        auto classify=[&](const auto& xyz,size_t component,bool magnetic){
+            size_t shell=0;
+            for(size_t d=0;d<3;d++){
+                size_t t=profile.thickness_cells[d];if(!t)continue;
+                const bool half=magnetic?(d!=component):(d==component);
+                if(xyz[d]<t||xyz[d]>g.n[d]-t||(half&&xyz[d]==g.n[d]-t))++shell;
+            }
+            return shell;
+        };
+        visit(g,[&](auto p,const auto& xyz,const auto&,const auto&) {
+            for(size_t a=0;a<3;a++){
+                size_t es=classify(xyz,a,false),hs=classify(xyz,a,true);
+                W e=q.field.electric[a][p],h=q.field.scaled_magnetic_half[a][p];
+                energy_values[es]+=static_cast<W>(g.eps)*e*e;
+                energy_values[hs]+=h*h;
+                if(first){++out.counts.electric_samples[es];++out.counts.magnetic_samples[hs];}
+                if(keep)for(size_t b=0;b<2;b++){
+                    const auto d=(a+b+1)%3;W em=q.electric_memory[a][b][p],hm=q.magnetic_memory_half[a][b][p];
+                    histories[es]+=em*em;histories[hs]+=hm*hm;
+                    if(first&&g.ec[d][xyz[d]].memory)++out.counts.active_histories[es];
+                    if(first&&g.hc[d][xyz[d]].memory)++out.counts.active_histories[hs];
+                }
+            }
+        });
+        // Quantize proxy samples to returned binary64 representation so the
+        // two discrete integrals refer to exactly the reported observable.
+        OpticalCpmlShellSnapshot3D snap{};snap.step=step;
+        for(size_t k=0;k<4;k++){
+            snap.field_energy_proxy[k]=narrow_proxy(energy_values[k]*g.volume/2);
+            snap.history_sum_squares[k]=narrow_proxy(histories[k]);energy_values[k]=snap.field_energy_proxy[k];
+        }
+        if(first){
+            prev=last_snapshot=lo=hi=peak=energy_values;last_step=step;
+            out.snapshots.push_back(snap);first=false;return;
+        }
+        for(size_t k=0;k<4;k++){
+            fine[k]+=static_cast<W>(dt)*(prev[k]+energy_values[k])/2;
+            lo[k]=std::min(lo[k],energy_values[k]);hi[k]=std::max(hi[k],energy_values[k]);
+            peak[k]=std::max(peak[k],energy_values[k]);
+        }
+        prev=energy_values;
+        if(keep){
+            const W duration=static_cast<W>(dt)*(step-last_step);
+            for(size_t k=0;k<4;k++){
+                sparse[k]+=duration*(last_snapshot[k]+energy_values[k])/2;
+                // Both normalized trapezoids lie between observed min and
+                // max on this interval; sum interval range bounds.
+                if(step-last_step>1)bound[k]+=duration*(hi[k]-lo[k]);
+            }
+            last_snapshot=lo=hi=energy_values;last_step=step;out.snapshots.push_back(snap);
+        }
+    }
+    void finish(){
+        for(size_t k=0;k<4;k++){
+            out.discrete_integral[k]=narrow_proxy(fine[k]);out.sparse_integral[k]=narrow_proxy(sparse[k]);
+            out.sampling_difference[k]=std::abs(out.discrete_integral[k]-out.sparse_integral[k]);
+            // Floating reduction allowance, not directed interval arithmetic.
+            const W allowance=64*std::numeric_limits<double>::epsilon()*(std::abs(fine[k])+std::abs(sparse[k]));
+            out.sampling_error_bound[k]=narrow_proxy(bound[k]+allowance);
+            out.maximum_observed_proxy[k]=narrow_proxy(peak[k]);
+        }
+    }
+};
 }
 OpticalCpml3DState initialize_optical_cpml_3d(const OpticalFdtd3DState& initial) {
     const auto n=initial.electric[0].size();
@@ -150,13 +231,14 @@ OpticalCpml3DState initialize_optical_cpml_3d(const OpticalFdtd3DState& initial)
     }
     return q;
 }
-OpticalCpml3DResult solve_optical_fdtd_cpml_3d(
+static OpticalCpml3DResult solve_cpml_impl(
     const OpticalFdtd3DGrid& grid,double dt,const OpticalCpml3DProfile& profile,
-    const OpticalCpml3DState& initial,std::size_t steps) {
+    const OpticalCpml3DState& initial,std::size_t steps,Monitor* monitor) {
     double pf=0,pm=0;
     const auto g=prepare(grid,dt,profile,initial,pf,pm);
     auto q=initial;auto& E=q.field.electric;auto& H=q.field.scaled_magnetic_half;
     const double before=energy(g,q.field);
+    if(monitor)monitor->record(g,profile,q,dt,0);
     for(std::size_t step=0;step<steps;++step) {
         visit(g,[&](auto p,const auto& xyz,const auto& plus,const auto&) {
             for(std::size_t a=0;a<3;++a) {
@@ -176,8 +258,24 @@ OpticalCpml3DResult solve_optical_fdtd_cpml_3d(
                 pf=std::max(pf,std::abs(E[a][p]));
             }
         });
+        if(monitor)monitor->record(g,profile,q,dt,step+1);
     }
     const double after=energy(g,q.field);
     return {std::move(q),static_cast<double>(g.ratio),before,after,pf,pm};
+}
+OpticalCpml3DResult solve_optical_fdtd_cpml_3d(
+    const OpticalFdtd3DGrid& grid,double dt,const OpticalCpml3DProfile& profile,
+    const OpticalCpml3DState& initial,size_t steps){
+    return solve_cpml_impl(grid,dt,profile,initial,steps,nullptr);
+}
+OpticalCpmlMonitored3DResult solve_monitored_optical_fdtd_cpml_3d(
+    const OpticalFdtd3DGrid& grid,double dt,const OpticalCpml3DProfile& profile,
+    const OpticalCpml3DState& initial,size_t steps,const OpticalCpmlShellWindow3D& window){
+    if(window.start_step>window.end_step||window.end_step>steps||!window.snapshot_stride||
+       (window.end_step-window.start_step)/window.snapshot_stride>=999999)
+        throw std::invalid_argument("invalid or excessive CPML monitor window");
+    Monitor monitor{};monitor.window=window;
+    monitor.out.simulation=solve_cpml_impl(grid,dt,profile,initial,steps,&monitor);
+    monitor.finish();return std::move(monitor.out);
 }
 } // namespace toxal::optics

@@ -38,4 +38,36 @@ struct OpticalCpml3DResult {
 [[nodiscard]] OpticalCpml3DResult solve_optical_fdtd_cpml_3d(
     const OpticalFdtd3DGrid&,double dt_s,const OpticalCpml3DProfile&,
     const OpticalCpml3DState&,std::size_t steps);
+// Geometric shell index counts axes strictly within their declared
+// collar at that component's Yee location: 0 interior, 1 face,
+// 2 edge, 3 corner. Not physical volumes or absorbing efficiencies.
+using OpticalCpmlShellValues3D = std::array<double,4>;
+struct OpticalCpmlShellCounts3D {
+    std::array<std::size_t,4> electric_samples{},magnetic_samples{},active_histories{};
+};
+struct OpticalCpmlShellSnapshot3D {
+    std::size_t step{};
+    OpticalCpmlShellValues3D field_energy_proxy{},history_sum_squares{};
+};
+struct OpticalCpmlShellWindow3D {
+    std::size_t start_step{},end_step{},snapshot_stride{1};
+};
+struct OpticalCpmlMonitored3DResult {
+    OpticalCpml3DResult simulation;
+    OpticalCpmlShellCounts3D counts;
+    std::vector<OpticalCpmlShellSnapshot3D> snapshots;
+    // Exact every-integer-step trapezoids of the numerical field-only proxy
+    // in the requested finite window. Sparse trapezoids use snapshots only.
+    OpticalCpmlShellValues3D discrete_integral{},sparse_integral{};
+    OpticalCpmlShellValues3D sampling_difference{},sampling_error_bound{};
+    OpticalCpmlShellValues3D maximum_observed_proxy{};
+};
+// Every integer sample in the requested window is reduced natively; only
+// stride/endpoints are retained. Error bound refers to sparse integration of
+// the observed discrete proxy (range bound per interval), not continuum
+// time, flux/reflection, physical absorption, or CPML stability.
+// Initial-state experiment, no driven source model.
+[[nodiscard]] OpticalCpmlMonitored3DResult solve_monitored_optical_fdtd_cpml_3d(
+    const OpticalFdtd3DGrid&,double dt_s,const OpticalCpml3DProfile&,
+    const OpticalCpml3DState&,std::size_t steps,const OpticalCpmlShellWindow3D&);
 } // namespace toxal::optics

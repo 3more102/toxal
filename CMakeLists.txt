@@ -79,6 +79,7 @@ add_library(toxal_core
     src/physics/optical_stack_batch.cpp
     src/physics/laminate_effective_medium.cpp
     src/physics/optical_helmholtz_1d.cpp
+    src/physics/optical_radial_helmholtz.cpp
     src/physics/optical_inverse_design.cpp
     src/physics/optical_fdtd_1d.cpp
     src/physics/optical_lorentz_fdtd_1d.cpp
@@ -90,6 +91,7 @@ add_library(toxal_core
     src/physics/optical_bloch_1d.cpp
     src/physics/optical_bloch_scan_1d.cpp
     src/physics/waveguide_modes_2d.cpp
+    src/physics/adaptive_waveguide_2d.cpp
     src/physics/scalar_optical_cavity_2d.cpp
     src/physics/maxwell_closed_response_3d.cpp
     src/physics/maxwell_closed_error_bound_3d.cpp
@@ -314,6 +316,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_certified_planar_heat_3d.cpp
         tests/test_maxwell_cavity_audit_3d.cpp
         tests/test_lorentz_dielectric_fit.cpp
+        tests/test_adaptive_waveguide_2d.cpp
         tests/test_electrothermal_reduced_basis_3d.cpp
         tests/test_shifted_ic0.cpp
         tests/test_shifted_ic0_checkpoint.cpp
@@ -932,6 +935,17 @@ if(TOXAL_BUILD_TESTS)
     toxal_enable_warnings(toxal_optics_oblique_critical_tests)
     toxal_assert_unique_target_sources(toxal_optics_oblique_critical_tests)
     add_test(NAME toxal_optics_oblique_critical_tests COMMAND toxal_optics_oblique_critical_tests)
+    add_executable(toxal_optical_radial_helmholtz_tests tests/test_optical_radial_helmholtz.cpp)
+    target_link_libraries(toxal_optical_radial_helmholtz_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_optical_radial_helmholtz_tests)
+    toxal_assert_unique_target_sources(toxal_optical_radial_helmholtz_tests)
+    add_test(NAME toxal_optical_radial_helmholtz_tests COMMAND toxal_optical_radial_helmholtz_tests)
+
+    add_executable(toxal_g4_radial_helmholtz_benchmark verification/experiments/optical_radial_helmholtz/driver.cpp)
+    target_link_libraries(toxal_g4_radial_helmholtz_benchmark PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_g4_radial_helmholtz_benchmark)
+    toxal_assert_unique_target_sources(toxal_g4_radial_helmholtz_benchmark)
+
     add_executable(toxal_optical_helmholtz_1d_tests tests/test_optical_helmholtz_1d.cpp)
     target_link_libraries(toxal_optical_helmholtz_1d_tests PRIVATE TOXAL::Core)
     toxal_enable_warnings(toxal_optical_helmholtz_1d_tests)
@@ -1069,6 +1083,33 @@ if(TOXAL_BUILD_TESTS)
     toxal_enable_warnings(toxal_optical_fdtd_3d_tests)
     toxal_assert_unique_target_sources(toxal_optical_fdtd_3d_tests)
     add_test(NAME toxal_optical_fdtd_3d_tests COMMAND toxal_optical_fdtd_3d_tests)
+
+    add_executable(toxal_optical_cpml_shell_monitor_3d_tests tests/test_optical_cpml_shell_monitor_3d.cpp)
+    target_link_libraries(toxal_optical_cpml_shell_monitor_3d_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_optical_cpml_shell_monitor_3d_tests)
+    toxal_assert_unique_target_sources(toxal_optical_cpml_shell_monitor_3d_tests)
+    add_test(NAME toxal_optical_cpml_shell_monitor_3d_tests COMMAND toxal_optical_cpml_shell_monitor_3d_tests)
+
+    add_executable(toxal_robust_scalar_cavity_layout_2d_tests tests/test_robust_scalar_cavity_layout_2d.cpp)
+    target_link_libraries(toxal_robust_scalar_cavity_layout_2d_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_robust_scalar_cavity_layout_2d_tests)
+    toxal_assert_unique_target_sources(toxal_robust_scalar_cavity_layout_2d_tests)
+    add_test(NAME toxal_robust_scalar_cavity_layout_2d_tests COMMAND toxal_robust_scalar_cavity_layout_2d_tests)
+
+    add_executable(toxal_g4_cpml_shell_benchmark verification/experiments/optical_cpml_shell_monitor_3d/driver.cpp)
+    target_link_libraries(toxal_g4_cpml_shell_benchmark PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_g4_cpml_shell_benchmark)
+    toxal_assert_unique_target_sources(toxal_g4_cpml_shell_benchmark)
+
+    add_executable(toxal_g4_adaptive_waveguide_benchmark verification/experiments/adaptive_waveguide_2d/benchmark.cpp)
+    target_link_libraries(toxal_g4_adaptive_waveguide_benchmark PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_g4_adaptive_waveguide_benchmark)
+    toxal_assert_unique_target_sources(toxal_g4_adaptive_waveguide_benchmark)
+
+    add_executable(toxal_g4_robust_cavity_layout_benchmark verification/robust_scalar_cavity_layout_2d/driver.cpp)
+    target_link_libraries(toxal_g4_robust_cavity_layout_benchmark PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_g4_robust_cavity_layout_benchmark)
+    toxal_assert_unique_target_sources(toxal_g4_robust_cavity_layout_benchmark)
 
     add_executable(toxal_optical_fdtd_cpml_3d_tests tests/test_main.cpp tests/test_optical_fdtd_cpml_3d.cpp)
     target_link_libraries(toxal_optical_fdtd_cpml_3d_tests PRIVATE TOXAL::Core)

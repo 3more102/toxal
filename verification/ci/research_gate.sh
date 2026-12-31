@@ -57,9 +57,24 @@ for i in 1 2; do
 done
 cmp "$out/g4-lorentz1.csv" "$out/g4-lorentz2.csv"
 cmp "$out/g4-lorentz1-oracle.csv" "$out/g4-lorentz2-oracle.csv"
+# Generation4 wave2 native monitor, adaptive guide and robust cavity studies.
+for i in 1 2; do
+  "$build/toxal_g4_cpml_shell_benchmark" >"$out/g4-cpml$i.csv"
+  python "$src/verification/experiments/optical_cpml_shell_monitor_3d/oracle.py" "$out/g4-cpml$i.csv" "$out/g4-cpml$i-oracle.csv" >"$out/g4-cpml$i.oracle.log"
+  "$build/toxal_g4_adaptive_waveguide_benchmark" "$out/g4-waveguide$i"
+  python "$src/verification/experiments/adaptive_waveguide_2d/oracle.py" "$out/g4-waveguide$i" >"$out/g4-waveguide$i.oracle.log"
+  "$build/toxal_g4_radial_helmholtz_benchmark" "$out/g4-radial$i"
+  python "$src/verification/experiments/optical_radial_helmholtz/oracle.py" "$out/g4-radial$i" "$out/g4-radial$i-reference" >"$out/g4-radial$i.oracle.log"
+  "$build/toxal_g4_robust_cavity_layout_benchmark" >"$out/g4-robust$i.csv"
+  python "$src/verification/robust_scalar_cavity_layout_2d/oracle.py" "$out/g4-robust$i.csv" "$out/g4-robust$i-oracle.csv" >"$out/g4-robust$i.oracle.log"
+done
+for f in g4-cpml g4-robust; do cmp "$out/${f}1.csv" "$out/${f}2.csv"; cmp "$out/${f}1-oracle.csv" "$out/${f}2-oracle.csv"; done
+for item in cells.csv history.csv nodes.csv summary.csv oracle-elements.csv oracle-modes.csv oracle-overlap.csv; do cmp "$out/g4-waveguide1/$item" "$out/g4-waveguide2/$item"; done
+for item in summary.csv fields.csv; do cmp "$out/g4-radial1/$item" "$out/g4-radial2/$item"; done
+cmp "$out/g4-radial1-reference/reference.csv" "$out/g4-radial2-reference/reference.csv"
 # Verify installed, relocated dependency propagation and exact CSR results.
 CMAKE_BIN="$cmake_bin" CTEST_BIN="$ctest_bin" bash "$src/verification/experiments/installed_parallel_consumer/verify.sh" "$build" "$out/installed"
 (
  cd "$out"
- sha256sum run1/*.csv oracle.csv ctest.log installed/ctest.log installed/repeat.log optical-electrothermal1/*.csv optical-electrothermal1/*.vtk optical-electrothermal-reference/*.csv scalar-cavity1/*.csv uq1.csv uq1-oracle.csv rom1/*.csv rom1-reference/*.csv certified-planar1/*.csv g4-lorentz1.csv g4-lorentz1-oracle.csv > SHA256SUMS
+ sha256sum run1/*.csv oracle.csv ctest.log installed/ctest.log installed/repeat.log optical-electrothermal1/*.csv optical-electrothermal1/*.vtk optical-electrothermal-reference/*.csv scalar-cavity1/*.csv uq1.csv uq1-oracle.csv rom1/*.csv rom1-reference/*.csv certified-planar1/*.csv g4-lorentz1.csv g4-lorentz1-oracle.csv g4-cpml1.csv g4-cpml1-oracle.csv g4-robust1.csv g4-robust1-oracle.csv g4-waveguide1/*.csv g4-radial1/*.csv g4-radial1-reference/*.csv > SHA256SUMS
 )
