@@ -38,6 +38,7 @@ add_library(toxal_core
     src/fem/mesh3d.cpp
     src/fem/tetrahedron_h1.cpp
     src/fem/nedelec_tetrahedron_3d.cpp
+    src/fem/nedelec_order2_3d.cpp
     src/physics/maxwell_3d.cpp
     src/physics/photothermal_3d.cpp
     src/physics/planar_absorption_heat_3d.cpp
@@ -46,6 +47,7 @@ add_library(toxal_core
     src/physics/cartesian_tetra_heat_3d.cpp
     src/physics/thermo_optic_3d.cpp
     src/physics/maxwell_cavity_3d.cpp
+    src/physics/maxwell_cavity_order2_3d.cpp
     src/physics/maxwell_cavity_sparse_3d.cpp
     src/linalg/symmetric_eigen.cpp
     src/linalg/sparse_symmetric_eigen.cpp
@@ -310,6 +312,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_thermo_optic_3d.cpp
         tests/test_maxwell_power_audit_3d.cpp
         tests/test_maxwell_cavity_3d.cpp
+        tests/test_maxwell_cavity_order2_3d.cpp
         tests/test_maxwell_cavity_sparse_3d.cpp
         tests/test_maxwell_cavity_physical_ritz_3d.cpp
         tests/test_waveguide_modes_2d.cpp
@@ -662,6 +665,13 @@ if(TOXAL_BUILD_TESTS)
         COMMAND toxal_fvm_steady_warm_start_3d 12 warm-first --profile)
     set_tests_properties(toxal_fvm_steady_warm_start_3d_profile PROPERTIES LABELS thermal_fvm TIMEOUT 120)
     set_tests_properties(toxal_fvm_steady_warm_start_3d PROPERTIES LABELS thermal_fvm TIMEOUT 120)
+
+    add_executable(toxal_maxwell_order2_3d_reference
+        tests/test_main.cpp tests/test_maxwell_cavity_order2_3d.cpp)
+    target_link_libraries(toxal_maxwell_order2_3d_reference PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_maxwell_order2_3d_reference)
+    add_test(NAME toxal_maxwell_order2_3d_reference
+        COMMAND toxal_maxwell_order2_3d_reference)
 
     add_executable(toxal_fvm_wall_heat_3d_reference
         verification/experiments/verify_fvm_wall_heat_3d.cpp)
