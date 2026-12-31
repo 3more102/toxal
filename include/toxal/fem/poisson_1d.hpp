@@ -30,4 +30,32 @@ struct Poisson1DResult {
     const linalg::SolverOptions& solver_options = {}
 );
 
+// Continuous quadratic Lagrange elements on the same uniform interval.
+// Full mode solves all 2*elements+1 nodal unknowns (including identity rows
+// for the endpoints). Condensed mode analytically eliminates each unique
+// element midpoint, solves only elements+1 vertex unknowns, and reconstructs
+// the full quadratic field. The native CG result describes its actual
+// solved system; in condensed mode its solution has vertex size, while
+// coordinates and values always contain every quadratic node.
+enum class Poisson1DQuadraticSolve { Full, Condensed };
+struct Poisson1DQuadraticResult {
+    std::vector<double> coordinates;
+    std::vector<double> values;
+    linalg::SolverResult linear_solver;
+    // Independently reconstructed full, free-node Galerkin residual and
+    // convergence against the full system's initial free residual norm.
+    double full_initial_residual_norm{};
+    double full_residual_norm{};
+    bool full_system_converged{};
+};
+
+// Constant positive conductivity, spatial source, prescribed endpoints.
+// Exact stiffness; three-point Gauss-Legendre source quadrature (degree 5).
+// This is a 1D numerical FEM method; no 3D or physical validation implied.
+[[nodiscard]] Poisson1DQuadraticResult solve_poisson_1d_p2(
+    const Poisson1DProblem& problem,
+    Poisson1DQuadraticSolve mode = Poisson1DQuadraticSolve::Condensed,
+    const linalg::SolverOptions& solver_options = {}
+);
+
 } // namespace toxal::fem

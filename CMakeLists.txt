@@ -94,6 +94,7 @@ add_library(toxal_core
     src/fem/mesh_refinement_2d.cpp
     src/fem/mesh_refinement_3d.cpp
     src/fem/poisson_1d.cpp
+    src/fem/poisson_1d_p2.cpp
     src/fem/diffusion_2d.cpp
     src/fem/diffusion_h1_2d.cpp
     src/fem/transient_heat_2d.cpp
@@ -252,6 +253,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_sparse_symmetric_eigen.cpp
         tests/test_newton_solver.cpp
         tests/test_poisson_1d.cpp
+        tests/test_poisson_1d_p2.cpp
         tests/test_diffusion_2d.cpp
         tests/test_fvm_steady_heat_2d.cpp
         tests/test_fvm_steady_heat_3d.cpp
