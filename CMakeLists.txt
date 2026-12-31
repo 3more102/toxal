@@ -55,6 +55,7 @@ add_library(toxal_core
     src/fem/diffusion_nullspace.cpp
     src/fem/diffusion_3d.cpp
     src/fem/thermal_layout_optimization_3d.cpp
+    src/fem/thermal_conductivity_inverse_3d.cpp
     src/fvm/steady_heat_2d.cpp
     src/fvm/steady_heat_3d.cpp
     src/fvm/conservative_cell_transfer_3d.cpp
@@ -318,6 +319,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_diffusion_3d.cpp
         tests/test_diffusion_sensitivity_3d.cpp
         tests/test_thermal_layout_optimization_3d.cpp
+        tests/test_thermal_conductivity_inverse_3d.cpp
         tests/test_diffusion_3d_reduced_constraints.cpp
         tests/test_cell_conduction_3d.cpp
         tests/test_p1_flux_3d.cpp
