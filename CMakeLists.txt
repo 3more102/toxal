@@ -93,6 +93,7 @@ add_library(toxal_core
     src/physics/optical_kerr_helmholtz_1d.cpp
     src/physics/semiconductor_drift_diffusion_1d.cpp
     src/physics/thermal_discrete_certificate_3d.cpp
+    src/physics/certified_planar_heat_3d.cpp
     src/fem/thermal_conductivity_inverse_3d.cpp
     src/physics/waveguide_mode_tracking_2d.cpp
     src/physics/electrostatics_3d.cpp
@@ -302,6 +303,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_additive_schwarz.cpp
         tests/test_thermal_conductivity_inverse_3d.cpp
         tests/test_thermal_discrete_certificate_3d.cpp
+        tests/test_certified_planar_heat_3d.cpp
         tests/test_shifted_ic0.cpp
         tests/test_shifted_ic0_checkpoint.cpp
         tests/test_bicgstab.cpp
