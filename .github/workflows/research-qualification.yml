@@ -1,0 +1,39 @@
+name: Research preview qualification
+on:
+  push:
+    branches:
+      - 'review/g3-*'
+      - 'rc/generation3-*'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: research-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  linux-research:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install numerical reference dependencies
+        run: python -m pip install --requirement verification/ci/research-requirements.txt
+      - name: Configure reproducible Release native build
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DTOXAL_BUILD_TESTS=ON -DTOXAL_BUILD_EXAMPLES=OFF
+      - name: Build native code
+        run: cmake --build build --parallel 3
+      - name: Run native and independent research qualification
+        run: bash verification/ci/research_gate.sh . build '${{ runner.temp }}/research-evidence'
+      - name: Preserve evidence on success or failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: research-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/research-evidence
+          if-no-files-found: warn
+          retention-days: 30
