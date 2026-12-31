@@ -95,6 +95,7 @@ add_library(toxal_core
     src/physics/thermal_discrete_certificate_3d.cpp
     src/fem/thermal_conductivity_inverse_3d.cpp
     src/physics/waveguide_mode_tracking_2d.cpp
+    src/physics/adaptive_waveguide_2d.cpp
     src/physics/electrostatics_3d.cpp
     src/physics/semiconductor_poisson_1d.cpp
     src/physics/semiconductor_terminal_response_1d.cpp
@@ -335,6 +336,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_waveguide_modes_2d.cpp
         tests/test_waveguide_lightline.cpp
         tests/test_waveguide_mode_tracking_2d.cpp
+        tests/test_adaptive_waveguide_2d.cpp
         tests/test_diffusion_3d.cpp
         tests/test_diffusion_matrix_free_3d.cpp
         tests/test_diffusion_sensitivity_3d.cpp
