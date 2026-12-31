@@ -40,7 +40,7 @@ struct SchurFloatingConductor3DResult {
     std::span<const ElectrodeBoundaryGroup3D> electrode_groups,
     std::span<const FixedElectrodePotential3D> fixed_electrodes,
     std::span<const FloatingElectrodeCharge3D> floating_electrodes,
-    const linalg::SolverOptions& solver_options = {}
+    const linalg::SolverOptions& solver_options = electrostatics_3d_solver_defaults()
 );
 
 } // namespace toxal::physics

@@ -68,6 +68,7 @@ add_library(toxal_core
     src/physics/linear_elasticity_3d.cpp
     src/physics/optics.cpp
     src/physics/optical_helmholtz_1d.cpp
+    src/physics/optical_bloch_1d.cpp
     src/physics/waveguide_modes_2d.cpp
     src/physics/electrostatics_3d.cpp
     src/physics/electrothermal_3d.cpp
@@ -261,6 +262,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_mesh_topology_3d.cpp
         tests/test_h1_space_3d.cpp
         tests/test_maxwell_3d.cpp
+        tests/test_maxwell_real_block_builder.cpp
         tests/test_photothermal_3d.cpp
         tests/test_planar_absorption_heat_3d.cpp
         tests/test_planar_photothermal_3d.cpp
@@ -281,6 +283,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_conservative_face_heat_3d.cpp
         tests/test_linear_elasticity_3d.cpp
         tests/test_electrostatics_3d.cpp
+        tests/test_electrostatic_si_defaults_3d.cpp
         tests/test_electrothermal_3d.cpp
         tests/test_electrical_terminal_power_3d.cpp
         tests/test_nonlinear_electrothermal_3d.cpp
@@ -795,16 +798,33 @@ if(TOXAL_BUILD_TESTS)
             COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/verification/verify_thermal_project.py"
             two-film "$<TARGET_FILE:toxal-run>" "${CMAKE_CURRENT_SOURCE_DIR}/examples/projects/anisotropic_wall.toxal")
     endif()
+    add_executable(toxal_optics_small_index_tests tests/test_optical_small_index_transfer.cpp)
+    target_link_libraries(toxal_optics_small_index_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_optics_small_index_tests)
+    toxal_assert_unique_target_sources(toxal_optics_small_index_tests)
+    add_test(NAME toxal_optics_small_index_tests COMMAND toxal_optics_small_index_tests)
+
     add_executable(toxal_optics_reference_tests tests/test_optics_reference.cpp)
     target_link_libraries(toxal_optics_reference_tests PRIVATE TOXAL::Core)
     toxal_enable_warnings(toxal_optics_reference_tests)
     toxal_assert_unique_target_sources(toxal_optics_reference_tests)
     add_test(NAME toxal_optics_reference_tests COMMAND toxal_optics_reference_tests)
+    add_executable(toxal_optics_oblique_critical_tests tests/test_optics_oblique_critical.cpp)
+    target_link_libraries(toxal_optics_oblique_critical_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_optics_oblique_critical_tests)
+    toxal_assert_unique_target_sources(toxal_optics_oblique_critical_tests)
+    add_test(NAME toxal_optics_oblique_critical_tests COMMAND toxal_optics_oblique_critical_tests)
     add_executable(toxal_optical_helmholtz_1d_tests tests/test_optical_helmholtz_1d.cpp)
     target_link_libraries(toxal_optical_helmholtz_1d_tests PRIVATE TOXAL::Core)
     toxal_enable_warnings(toxal_optical_helmholtz_1d_tests)
     toxal_assert_unique_target_sources(toxal_optical_helmholtz_1d_tests)
     add_test(NAME toxal_optical_helmholtz_1d_tests COMMAND toxal_optical_helmholtz_1d_tests)
+
+    add_executable(toxal_optical_bloch_1d_tests tests/test_optical_bloch_1d.cpp)
+    target_link_libraries(toxal_optical_bloch_1d_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_optical_bloch_1d_tests)
+    toxal_assert_unique_target_sources(toxal_optical_bloch_1d_tests)
+    add_test(NAME toxal_optical_bloch_1d_tests COMMAND toxal_optical_bloch_1d_tests)
 
     add_executable(toxal_optical_oblique_helmholtz_1d_tests tests/test_optical_oblique_helmholtz_1d.cpp)
     target_link_libraries(toxal_optical_oblique_helmholtz_1d_tests PRIVATE TOXAL::Core)
