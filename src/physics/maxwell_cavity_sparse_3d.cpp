@@ -408,10 +408,8 @@ MaxwellCavitySparseResult3D solve_maxwell_cavity_shift_invert_3d(
 
     std::vector<std::vector<double>> basis;
     std::vector<std::vector<double>> mass_basis;
-    std::vector<std::vector<double>> operator_mass_basis;
     basis.reserve(subspace_limit);
     mass_basis.reserve(subspace_limit);
-    operator_mass_basis.reserve(subspace_limit);
 
     std::uint64_t random_state = 0x4e4f56415f4d4158ULL;
     for (std::size_t seed = 0; seed < start_count; ++seed) {
@@ -433,6 +431,16 @@ MaxwellCavitySparseResult3D solve_maxwell_cavity_shift_invert_3d(
                     add_scaled(mc, -coefficient, mass_basis[j]);
                 }
             }
+            // Orthogonal subtraction may leave a small residual and amplify
+            // the relative gradient leakage. Project that residual, not just
+            // the original starting vector, before normalization.
+            project_gradient(candidate, gradient, matrices.mass, projection_options, result);
+            mc = matrices.mass.multiply(candidate);
+            for (std::size_t j=0;j<basis.size();++j) {
+                const double coefficient=dot(basis[j],mc);
+                add_scaled(candidate,-coefficient,basis[j]);
+                add_scaled(mc,-coefficient,mass_basis[j]);
+            }
             mc = matrices.mass.multiply(candidate);
             const double residual_norm = mass_norm(candidate, mc);
             if (!(residual_norm > options.breakdown_tolerance * initial_norm)) continue;
@@ -450,9 +458,10 @@ MaxwellCavitySparseResult3D solve_maxwell_cavity_shift_invert_3d(
         }
     }
 
+    std::size_t processed = 0U;
     for (std::size_t current = 0; current < basis.size() &&
          current < subspace_limit; ++current) {
-        const auto rhs = matrices.mass.multiply(basis[current]);
+        const auto& rhs = mass_basis[current];
         const auto solve = linalg::solve_conjugate_gradient(shifted, rhs, shift_options);
         result.shift_solve_iterations += solve.iterations;
         if (!solve.converged) {
@@ -476,6 +485,16 @@ MaxwellCavitySparseResult3D solve_maxwell_cavity_shift_invert_3d(
                 add_scaled(mc, -coefficient, mass_basis[j]);
             }
         }
+        // A large shift makes Krylov residuals nearly dependent. Reproject
+        // after subtraction so cancellation cannot magnify gradient leakage
+        // into a normalized spurious search direction.
+        project_gradient(candidate, gradient, matrices.mass, projection_options, result);
+        mc=matrices.mass.multiply(candidate);
+        for (std::size_t j=0;j<basis.size();++j) {
+            const double coefficient=dot(basis[j],mc);
+            add_scaled(candidate,-coefficient,basis[j]);
+            add_scaled(mc,-coefficient,mass_basis[j]);
+        }
         mc = matrices.mass.multiply(candidate);
         const double residual_norm = mass_norm(candidate, mc);
         if (residual_norm > options.breakdown_tolerance * initial_norm &&
@@ -486,48 +505,59 @@ MaxwellCavitySparseResult3D solve_maxwell_cavity_shift_invert_3d(
             basis.push_back(std::move(candidate));
             mass_basis.push_back(std::move(mc));
         }
-        operator_mass_basis.push_back(std::move(mt));
+        ++processed;
     }
 
-    if (operator_mass_basis.size() != basis.size()) {
+    if (processed != basis.size()) {
         throw std::runtime_error("Maxwell Krylov basis was not fully processed.");
     }
     result.subspace_dimension = basis.size();
-    result.operator_applications = operator_mass_basis.size();
+    result.operator_applications = processed;
 
-    std::vector<Triplet> projected_entries;
-    if (basis.size() > std::numeric_limits<std::size_t>::max() / basis.size()) {
+    // The shift-invert operator generates the bounded search basis, but
+    // extract the physical spectrum directly from Q^T K Q, Q^T M Q.
+    // Inverting a projected shift-invert Ritz value and subtracting shift
+    // loses accuracy (and can invent a negative eigenvalue) when shift
+    // greatly exceeds a physical eigenvalue. Using the original pencil
+    // also avoids assuming that finite-precision M-orthogonalization is exact.
+    const auto dim=basis.size();
+    if (dim > std::numeric_limits<std::size_t>::max() / dim) {
         throw std::length_error("Maxwell projected eigenproblem is too large.");
     }
-    projected_entries.reserve(basis.size() * basis.size());
-    for (std::size_t row = 0; row < basis.size(); ++row) {
-        for (std::size_t column = row; column < basis.size(); ++column) {
-            const double forward = dot(basis[row], operator_mass_basis[column]);
-            const double reverse = dot(basis[column], operator_mass_basis[row]);
-            const double value = 0.5 * forward + 0.5 * reverse;
-            if (!std::isfinite(value)) {
-                throw std::overflow_error("Maxwell projected operator is nonfinite.");
-            }
-            if (value != 0.0) {
-                projected_entries.push_back({row, column, value});
-                if (row != column) projected_entries.push_back({column, row, value});
-            }
+    std::vector<double> dense_k(dim*dim),dense_m(dim*dim);
+    for (std::size_t column=0; column<dim; ++column) {
+        const auto k_column=matrices.stiffness.multiply(basis[column]);
+        for (std::size_t row=0; row<dim; ++row) {
+            dense_k[row*dim+column]=dot(basis[row],k_column);
+            dense_m[row*dim+column]=dot(basis[row],mass_basis[column]);
         }
     }
-
-    const CsrMatrix projected_operator = CsrMatrix::from_triplets(
-        basis.size(), basis.size(), projected_entries);
-    std::vector<Triplet> identity_entries;
-    identity_entries.reserve(basis.size());
-    for (std::size_t i = 0; i < basis.size(); ++i) identity_entries.push_back({i, i, 1.0});
-    const CsrMatrix identity = CsrMatrix::from_triplets(
-        basis.size(), basis.size(), identity_entries);
+    const auto symmetric_projection=[dim](const std::vector<double>& dense) {
+        std::vector<Triplet> entries;
+        entries.reserve(dim*dim);
+        for (std::size_t row=0; row<dim; ++row) {
+            for (std::size_t column=row; column<dim; ++column) {
+                const double value=0.5*dense[row*dim+column]+
+                                   0.5*dense[column*dim+row];
+                if (!std::isfinite(value)) {
+                    throw std::overflow_error("Maxwell projected pencil is nonfinite.");
+                }
+                if (value!=0.0) {
+                    entries.push_back({row,column,value});
+                    if (row!=column) entries.push_back({column,row,value});
+                }
+            }
+        }
+        return CsrMatrix::from_triplets(dim,dim,entries);
+    };
+    const auto projected_k=symmetric_projection(dense_k);
+    const auto projected_m=symmetric_projection(dense_m);
     linalg::SymmetricEigenOptions dense_options;
     dense_options.max_dimension = 512U;
     dense_options.max_sweeps = 120U;
     dense_options.relative_tolerance = 1.0e-13;
     const auto projected = linalg::solve_symmetric_generalized_eigen(
-        projected_operator, identity, dense_options);
+        projected_k,projected_m,dense_options);
 
     const double k_norm = frobenius_norm(matrices.stiffness);
     const double m_norm = frobenius_norm(matrices.mass);
@@ -538,14 +568,10 @@ MaxwellCavitySparseResult3D solve_maxwell_cavity_shift_invert_3d(
     for (std::size_t offset = 0;
          offset < projected.eigenpairs.size() && result.modes.size() < options.max_modes;
          ++offset) {
-        const auto& ritz = projected.eigenpairs[projected.eigenpairs.size() - 1U - offset];
-        const double mu = ritz.eigenvalue;
-        if (!(mu > 0.0) || !std::isfinite(mu)) {
-            throw std::runtime_error("Maxwell shift-invert Ritz value is not positive.");
-        }
-        const double lambda = 1.0 / mu - result.shift;
+        const auto& ritz = projected.eigenpairs[offset];
+        const double lambda = ritz.eigenvalue;
         if (!std::isfinite(lambda)) {
-            throw std::overflow_error("Maxwell eigenvalue conversion overflow.");
+            throw std::overflow_error("Maxwell physical Ritz value is nonfinite.");
         }
         if (lambda < -result.nullspace_cutoff) {
             throw std::runtime_error("Maxwell curl operator has a negative physical eigenvalue.");

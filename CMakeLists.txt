@@ -269,6 +269,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_maxwell_power_audit_3d.cpp
         tests/test_maxwell_cavity_3d.cpp
         tests/test_maxwell_cavity_sparse_3d.cpp
+        tests/test_maxwell_cavity_physical_ritz_3d.cpp
         tests/test_waveguide_modes_2d.cpp
         tests/test_diffusion_3d.cpp
         tests/test_cell_conduction_3d.cpp
