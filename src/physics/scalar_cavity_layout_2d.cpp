@@ -176,4 +176,126 @@ ScalarCavityLayoutResult2D optimize_scalar_cavity_layout_2d(const fem::TriangleM
     for(auto g:p.groups)r.cell_densities.push_back(x[g]);
     r.group_densities=std::move(x);r.evaluation=std::move(current);return r;
 }
+
+namespace {
+struct RobustProblem {
+    const RobustScalarCavityLayoutOptions2D& options;
+    const linalg::SparseSymmetricEigenOptions& eigen;
+    Problem nominal;
+    explicit RobustProblem(const fem::TriangleMesh2D& mesh,const RobustScalarCavityLayoutOptions2D& o,
+                           const linalg::SparseSymmetricEigenOptions& e):options(o),eigen(e),nominal(mesh,o.nominal,e){
+        if(o.scenarios.empty()||o.scenarios.size()>16||!std::isfinite(o.smoothing_temperature)||
+           o.smoothing_temperature<=0||o.maximum_scenario_evaluations<o.scenarios.size()||
+           o.maximum_scenario_evaluations>100000)
+            throw std::invalid_argument("Invalid robust scalar cavity scenario controls.");
+        for(const auto& s:o.scenarios)if(!std::isfinite(s.low_permittivity)||!std::isfinite(s.high_permittivity)||
+           !(s.low_permittivity>0&&s.high_permittivity>s.low_permittivity)||
+           !std::isfinite(s.realized_area_fraction)||s.realized_area_fraction<0||s.realized_area_fraction>1)
+            throw std::invalid_argument("Invalid robust scalar cavity scenario.");
+    }
+    RobustScalarCavityLayoutEvaluation2D evaluate(std::span<const double> x)const{
+        nominal.validate(x);
+        RobustScalarCavityLayoutEvaluation2D out;
+        std::vector<std::vector<double>> grad;
+        bool separated=true;
+        for(const auto& scenario:options.scenarios){
+            auto layout=options.nominal;
+            const long double f0=layout.high_material_area_fraction,f1=scenario.realized_area_fraction;
+            long double c=1,t=0;
+            if(f1>f0){c=(1-f1)/(1-f0);t=1-c;}
+            else if(f1<f0)c=f1/f0;
+            layout.high_material_area_fraction=scenario.realized_area_fraction;
+            layout.low_permittivity=scenario.low_permittivity;layout.high_permittivity=scenario.high_permittivity;
+            std::vector<double> y(x.size());
+            for(size_t i=0;i<x.size();i++)y[i]=checked(std::clamp(c*x[i]+t,0.L,1.L));
+            Problem p(nominal.mesh,layout,eigen);auto a=p.evaluate(y);
+            out.scenarios.push_back({a.scaled_eigenvalue,a.objective,a.relative_gap,a.relative_original_residual,
+                                     checked(p.fraction(y)),checked(c),a.operator_applications,a.linear_iterations});
+            if(a.gradient.empty())separated=false;
+            for(auto& d:a.gradient)d=checked(static_cast<long double>(d)*c);
+            grad.push_back(std::move(a.gradient));
+        }
+        for(size_t i=1;i<out.scenarios.size();i++)
+            if(out.scenarios[i].objective>out.scenarios[out.worst_scenario].objective)out.worst_scenario=i;
+        const long double max=out.scenarios[out.worst_scenario].objective,tau=options.smoothing_temperature;
+        long double sum=0;std::vector<long double> weights;
+        for(auto a:out.scenarios){
+            const long double w=std::exp((static_cast<long double>(a.objective)-max)/tau);sum+=w;weights.push_back(w);
+        }
+        out.worst_objective=checked(max);
+        out.smooth_max_objective=checked(max+tau*std::log(sum));
+        out.smooth_excess_bound=checked(tau*std::log(static_cast<long double>(out.scenarios.size())));
+        if(separated){
+            out.gradient.resize(x.size());
+            for(size_t j=0;j<x.size();j++){
+                long double z=0;
+                for(size_t i=0;i<weights.size();i++)z+=weights[i]*grad[i][j];
+                out.gradient[j]=checked(z/sum);
+            }
+        }
+        return out;
+    }
+};
+}
+RobustScalarCavityLayoutEvaluation2D evaluate_robust_scalar_cavity_layout_2d(
+    const fem::TriangleMesh2D& mesh,std::span<const double> x,const RobustScalarCavityLayoutOptions2D& o,
+    const linalg::SparseSymmetricEigenOptions& e){
+    RobustProblem p(mesh,o,e);auto out=p.evaluate(x);
+    if(out.gradient.empty())throw std::invalid_argument("Robust cavity selected mode is not separated in every scenario.");
+    return out;
+}
+RobustScalarCavityLayoutResult2D optimize_robust_scalar_cavity_layout_2d(
+    const fem::TriangleMesh2D& mesh,const RobustScalarCavityLayoutOptions2D& o,
+    const linalg::SparseSymmetricEigenOptions& e){
+    RobustProblem p(mesh,o,e);auto x=o.nominal.initial_group_densities;
+    if(x.empty())x.assign(p.nominal.weights.size(),o.nominal.high_material_area_fraction);
+    RobustScalarCavityLayoutResult2D out;
+    auto budget=[&]{return o.scenarios.size()<=o.maximum_scenario_evaluations-out.scenario_evaluations;};
+    auto evaluate=[&](std::span<const double> y){
+        auto r=p.evaluate(y);out.scenario_evaluations+=r.scenarios.size();
+        for(auto v:r.scenarios){out.operator_applications+=v.operator_applications;out.linear_iterations+=v.linear_iterations;}
+        return r;
+    };
+    auto current=evaluate(x);
+    if(current.gradient.empty())throw std::invalid_argument("Robust cavity initial mode is not separated in every scenario.");
+    auto record=[&](size_t it,size_t bt,double step,const auto& r,std::span<const double> y,bool accept){
+        RobustScalarCavityLayoutTrial2D t{it,bt,step,r.smooth_max_objective,r.worst_objective,
+            checked(p.nominal.fraction(y)),accept,r.gradient.empty(),std::vector<double>(y.begin(),y.end()),{}};
+        for(auto a:r.scenarios)t.scenario_objectives.push_back(a.objective);
+        out.trials.push_back(std::move(t));
+    };
+    record(0,0,0,current,x,true);
+    long double floor=0;
+    for(size_t iteration=1;iteration<=o.nominal.max_iterations;iteration++){
+        const auto d=direction(current.gradient,p.nominal.weights,floor);
+        out.projected_residual=difference(x,p.nominal.project(x,d,1.));
+        if(out.projected_residual<=o.nominal.projected_tolerance){
+            out.stop_reason=RobustScalarCavityLayoutStop2D::ProjectedStationary;break;
+        }
+        bool accepted=false,limited=false;double step=1;
+        for(size_t bt=0;bt<o.nominal.max_line_search_trials;bt++,step*=.5){
+            auto y=p.nominal.project(x,d,step);
+            if(difference(x,y)==0)break;
+            long double slope=0;
+            for(size_t i=0;i<x.size();i++)slope+=current.gradient[i]*(static_cast<long double>(y[i])-x[i]);
+            if(!(slope<0))continue;
+            if(!budget()){limited=true;break;}
+            auto r=evaluate(y);
+            accepted=!r.gradient.empty()&&r.smooth_max_objective<current.smooth_max_objective&&
+                static_cast<long double>(r.smooth_max_objective)<=static_cast<long double>(current.smooth_max_objective)+1e-4L*slope;
+            record(iteration,bt,step,r,y,accepted);
+            if(accepted){x=std::move(y);current=std::move(r);++out.accepted_steps;break;}
+        }
+        if(!accepted){
+            out.stop_reason=limited?RobustScalarCavityLayoutStop2D::ScenarioBudgetReached:RobustScalarCavityLayoutStop2D::LineSearchFailed;
+            break;
+        }
+    }
+    out.projected_residual=difference(x,p.nominal.project(x,direction(current.gradient,p.nominal.weights,floor),1.));
+    if(out.projected_residual<=o.nominal.projected_tolerance)out.stop_reason=RobustScalarCavityLayoutStop2D::ProjectedStationary;
+    out.nominal_densities=std::move(x);
+    for(auto w:p.nominal.weights)out.group_area_weights.push_back(checked(w));
+    out.evaluation=std::move(current);return out;
+}
+
 } // namespace toxal::optics

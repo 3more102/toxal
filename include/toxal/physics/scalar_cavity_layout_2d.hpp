@@ -56,4 +56,55 @@ struct ScalarCavityLayoutResult2D {
     const fem::TriangleMesh2D& mesh,const ScalarCavityLayoutOptions2D& layout,
     const linalg::SparseSymmetricEigenOptions& eigen_options={});
 
+
+// Explicit finite uncertainty scenario. Realized area differs through a
+// declared affine bias toward density 0 or 1, not a manufacturing model.
+struct ScalarCavityLayoutScenario2D {
+    double low_permittivity{},high_permittivity{},realized_area_fraction{};
+};
+struct RobustScalarCavityLayoutOptions2D {
+    ScalarCavityLayoutOptions2D nominal;
+    std::vector<ScalarCavityLayoutScenario2D> scenarios;
+    double smoothing_temperature{.01}; // objective units, not physical T
+    std::size_t maximum_scenario_evaluations{4096};
+};
+struct RobustScalarCavityScenarioResult2D {
+    double scaled_eigenvalue{},objective{},relative_gap{},original_residual{};
+    double realized_area_fraction{},density_derivative{};
+    std::size_t operator_applications{},linear_iterations{};
+};
+struct RobustScalarCavityLayoutEvaluation2D {
+    double smooth_max_objective{},worst_objective{},smooth_excess_bound{};
+    std::size_t worst_scenario{};
+    std::vector<RobustScalarCavityScenarioResult2D> scenarios;
+    std::vector<double> gradient; // nominal density derivative
+};
+enum class RobustScalarCavityLayoutStop2D {
+    ProjectedStationary,IterationLimit,LineSearchFailed,ScenarioBudgetReached
+};
+struct RobustScalarCavityLayoutTrial2D {
+    std::size_t iteration{},backtrack{};
+    double step{},smooth_max_objective{},worst_objective{},nominal_area_fraction{};
+    bool accepted{},gap_rejected{};
+    std::vector<double> nominal_densities,scenario_objectives;
+};
+struct RobustScalarCavityLayoutResult2D {
+    std::vector<double> nominal_densities,group_area_weights;
+    RobustScalarCavityLayoutEvaluation2D evaluation;
+    RobustScalarCavityLayoutStop2D stop_reason{RobustScalarCavityLayoutStop2D::IterationLimit};
+    std::vector<RobustScalarCavityLayoutTrial2D> trials;
+    double projected_residual{};
+    std::size_t scenario_evaluations{},accepted_steps{},operator_applications{},linear_iterations{};
+};
+// Stable log-sum-exp over a finite declared scenario set (unweighted).
+// max J <= smooth objective <= max J + temperature*log(scenario count).
+// All selected scalar Ritz modes must converge and be separated.
+// No distribution claim, global optimum, fabrication or vector physics.
+[[nodiscard]] RobustScalarCavityLayoutEvaluation2D evaluate_robust_scalar_cavity_layout_2d(
+    const fem::TriangleMesh2D&,std::span<const double> nominal_densities,
+    const RobustScalarCavityLayoutOptions2D&,const linalg::SparseSymmetricEigenOptions& ={});
+[[nodiscard]] RobustScalarCavityLayoutResult2D optimize_robust_scalar_cavity_layout_2d(
+    const fem::TriangleMesh2D&,const RobustScalarCavityLayoutOptions2D&,
+    const linalg::SparseSymmetricEigenOptions& ={});
+
 } // namespace toxal::optics
