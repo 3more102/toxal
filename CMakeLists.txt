@@ -66,6 +66,7 @@ add_library(toxal_core
     src/fem/energy_balance_3d.cpp
     src/fem/conservative_face_heat_3d.cpp
     src/physics/linear_elasticity_3d.cpp
+    src/physics/thermoelastic_3d.cpp
     src/physics/optics.cpp
     src/physics/optical_helmholtz_1d.cpp
     src/physics/waveguide_modes_2d.cpp
@@ -280,6 +281,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_energy_balance_3d.cpp
         tests/test_conservative_face_heat_3d.cpp
         tests/test_linear_elasticity_3d.cpp
+        tests/test_thermoelastic_3d.cpp
         tests/test_electrostatics_3d.cpp
         tests/test_electrothermal_3d.cpp
         tests/test_electrical_terminal_power_3d.cpp
