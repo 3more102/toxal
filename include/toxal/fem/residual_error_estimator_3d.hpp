@@ -34,6 +34,8 @@ struct BoundaryFluxResidualFace3D {
     BoundaryResidualKind3D kind{BoundaryResidualKind3D::Neumann};
 };
 
+enum class DiffusionResidualScaling3D { Unweighted, CellwiseScalarEnergy };
+
 struct DiffusionResidualIndicators3D {
     // Cell-source residual contribution h_K * ||f||_{L2(K)}.
     std::vector<double> cell_residual_errors;
@@ -47,6 +49,12 @@ struct DiffusionResidualIndicators3D {
     std::vector<double> element_errors;
     // Euclidean aggregate: sqrt(sum_K eta_K^2).
     double total_error{};
+    // In energy mode, cell and boundary errors, element errors and total
+    // error use inverse-conductivity weights. Flux/jump face diagnostics
+    // retain their physical, unweighted values. This vector stores the
+    // weighted interior contribution only in energy mode.
+    DiffusionResidualScaling3D scaling{DiffusionResidualScaling3D::Unweighted};
+    std::vector<double> energy_weighted_interior_errors;
 };
 
 // Material-aware P1 residual indicator. The caller supplies one reconstructed
@@ -96,5 +104,16 @@ struct DiffusionResidualIndicators3D {
     std::span<const NeumannResidualFace3D> neumann_boundary_faces,
     std::span<const RobinResidualFace3D> robin_boundary_faces
 );
+
+// Energy-scaled residual indicator for positive isotropic conductivity
+// constant on each cell. Includes additive cell sources; natural boundary
+// faces must be selected explicitly. Heuristic, not a certified bound.
+// h_K^2/k_K for cell terms; h_F/max(k_K,k_L) for interior flux jumps;
+// h_F/k_K for natural boundary mismatch. Physical flux diagnostics are raw.
+[[nodiscard]] DiffusionResidualIndicators3D estimate_cellwise_diffusion_energy_residual_3d(
+    const ScalarDiffusion3DProblem& problem,
+    std::span<const double> nodal_values,
+    std::span<const NeumannResidualFace3D> natural_boundary_faces = {},
+    std::span<const RobinResidualFace3D> robin_boundary_faces = {});
 
 } // namespace toxal::fem

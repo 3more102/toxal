@@ -115,3 +115,51 @@ Neumann matching-flux, Robin matching and mismatched flux, invalid Robin callbac
 reversed face winding, duplicate/interior/missing-face rejection, and
 rejection of invalid or non-finite inputs. See
 [`VERIFICATION_PLAN.md`](VERIFICATION_PLAN.md).
+
+## Optional cellwise scalar energy weighting
+
+For strictly positive scalar conductivity constant on each cell, call
+`estimate_cellwise_diffusion_energy_residual_3d(problem, values, neumann, robin)`.
+The routine uses the same P1 field reconstruction, source and natural-boundary
+quadrature as the existing estimator, including additive cell source values.
+It requires a complete `problem.cell_diffusivity` vector; spatial and tensor
+material modes are rejected. The selected boundary face lists follow the
+existing convention; omitted faces do not contribute.
+
+The energy-scaled squared indicator is
+
+\[
+\eta_{K,E}^2 = \frac{h_K^2}{k_K}\int_K f^2+
+\tfrac12\sum_{F=K\mid L}\frac{h_F}{\max(k_K,k_L)}\int_F [q_h\cdot n]^2+
+\sum_{F\subset\partial K\cap\Gamma_{\rm selected}}\frac{h_F}{k_K}
+\int_F (q_h\cdot n-g)^2.
+\]
+
+Here the Robin prescription uses its usual P1 trace. An interior
+term is counted once globally and split equally between its owners.
+For a global positive scaling k -> c k, f -> c f and consistently
+scaled natural loads, the same field solution has an energy norm proportional
+to sqrt(c); this indicator has the same scaling rather than the c scaling of
+the unweighted flux residual. Neither mode is a certified error bound.
+In particular no robustness constant for arbitrary discontinuous coefficient
+arrangements, highly anisotropic cells, Robin transfer coefficients or
+general tensor materials is claimed. The raw estimator must remain
+representable because it is reused for the weighted mode.
+
+The result explicitly labels `scaling`. In energy mode the cell and boundary
+magnitudes, `element_errors` and `total_error` are weighted.
+`energy_weighted_interior_errors` gives the weighted per-cell jump term.
+The physical diagnostics `flux_jumps` and `boundary_residual_faces` remain
+unweighted. This permits direct auditing of the original flux mismatch.
+The former unweighted API and its default behavior remain unchanged.
+
+A reproducible native verification program is
+`verification/experiments/verify_energy_adaptive_diffusion_3d.cpp`
+(link it against the native core, run with a fresh output-directory argument).
+The Python companion independently assembles P1 stiffness and solves using
+SciPy sparse direct factorization, reconstructs all cell/face residual terms
+from native geometric arrays, and evaluates the exact energy-error integral
+for a piecewise source-driven manufactured field u=x(1-x), k discontinuous
+at x=0.5 where the exact flux is zero. It reports effectivity, refinement,
+cost and comparison to both estimator modes. These are synthetic mathematical
+tests, not measured thermal or device data.

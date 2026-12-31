@@ -43,6 +43,9 @@ struct AdaptiveDiffusionOptions3D {
     double absolute_tolerance{1.0e-8};
     double relative_tolerance{1.0e-3};
     std::size_t max_cycles{8};
+    // Opt in only for strictly positive scalar cellwise conductivity.
+    // Both the marking and stopping tolerances then use the energy indicator.
+    DiffusionResidualScaling3D residual_scaling{DiffusionResidualScaling3D::Unweighted};
 };
 
 enum class AdaptiveDiffusionStopReason3D {

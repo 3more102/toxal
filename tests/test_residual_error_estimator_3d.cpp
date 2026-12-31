@@ -582,3 +582,58 @@ TOXAL_TEST(diffusion_residual_estimator_3d_robin_spatial_trace_degree_four_integ
         result.total_error,
         std::sqrt(std::sqrt(2.0) * (178.0 / 15.0)), 1.0e-11);
 }
+
+TOXAL_TEST(diffusion_energy_residual_scales_cell_and_boundary_with_inverse_k) {
+    using namespace toxal::fem;
+    TetrahedralMesh3D m;
+    m.nodes={{0,0,0},{1,0,0},{0,1,0},{0,0,1}};
+    m.elements={{0,1,2,3}};
+    ScalarDiffusion3DProblem p;
+    p.mesh=m;
+    p.cell_diffusivity={16.};
+    p.cell_source={4.};
+    p.source=[](double,double,double){return 12.;};
+    const std::vector<double> u(4,0.);
+    const std::vector<NeumannResidualFace3D> natural{{{0,1,2},[](double,double,double){return 16.;}}};
+    const auto r=estimate_cellwise_diffusion_energy_residual_3d(p,u,natural);
+    TOXAL_REQUIRE(r.scaling==DiffusionResidualScaling3D::CellwiseScalarEnergy);
+    TOXAL_REQUIRE_NEAR(r.cell_residual_errors[0],4/std::sqrt(3.),1e-12);
+    TOXAL_REQUIRE_NEAR(r.boundary_residual_errors[0],std::sqrt(8*std::sqrt(2.)),1e-12);
+    TOXAL_REQUIRE_NEAR(r.total_error,std::hypot(4/std::sqrt(3.),std::sqrt(8*std::sqrt(2.))),1e-12);
+}
+
+TOXAL_TEST(diffusion_energy_residual_uses_max_interface_conductivity_and_counts_once) {
+    using namespace toxal::fem;
+    ScalarDiffusion3DProblem p;
+    p.mesh=two_tetrahedra_sharing_face();
+    p.cell_diffusivity={1.,16.};
+    std::vector<double> u(5,0.);
+    u[4]=1.;
+    auto r=estimate_cellwise_diffusion_energy_residual_3d(p,u);
+    TOXAL_REQUIRE(r.flux_jumps.faces.size()==1);
+    TOXAL_REQUIRE_NEAR(r.total_error,r.flux_jumps.global_indicator/4,1e-12);
+    TOXAL_REQUIRE(r.energy_weighted_interior_errors.size()==2);
+    for(double eta:r.energy_weighted_interior_errors)
+        TOXAL_REQUIRE_NEAR(eta,r.total_error/std::sqrt(2.),1e-12);
+}
+
+TOXAL_TEST(diffusion_energy_residual_refuses_unsupported_spatial_coefficient) {
+    using namespace toxal::fem;
+    ScalarDiffusion3DProblem p;
+    p.mesh=two_tetrahedra_sharing_face();
+    p.diffusivity=[](double x,double,double){return 1+x;};
+    const std::vector<double> u(5,0.);
+    TOXAL_REQUIRE(rejects([&]{(void)estimate_cellwise_diffusion_energy_residual_3d(p,u);}));
+}
+
+TOXAL_TEST(diffusion_energy_residual_robin_uses_owner_weight) {
+    using namespace toxal::fem;
+    ScalarDiffusion3DProblem p; p.mesh=two_tetrahedra_sharing_face();
+    p.cell_diffusivity={9.,4.};
+    std::vector<double> u(5,1.);
+    std::vector<RobinResidualFace3D> robin{{{0,1,2},[](double,double,double){return 3.;},[](double,double,double){return 0.;}}};
+    auto r=estimate_cellwise_diffusion_energy_residual_3d(p,u,{},robin);
+    TOXAL_REQUIRE_NEAR(r.total_error,std::sqrt(std::sqrt(2.)*.5),1e-12);
+    TOXAL_REQUIRE(r.boundary_residual_faces.size()==1);
+    TOXAL_REQUIRE_NEAR(r.boundary_residual_faces[0].mismatch_l2,3/std::sqrt(2.),1e-12);
+}

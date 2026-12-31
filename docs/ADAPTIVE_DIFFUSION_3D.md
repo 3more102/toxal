@@ -203,3 +203,23 @@ at equality for a nonzero initial indicator. A two-cycle regression counts
 source evaluations and compares the final solution and indicator with two
 explicit one-cycle calls. It verifies the work saved on their shared mesh.
 The installed SDK consumer also links and executes the multicycle entry point.
+
+### Opt-in energy-scaled indicator (scalar cellwise materials)
+
+For multi-cycle adaptive runs, set:
+
+```cpp
+options.residual_scaling =
+    toxal::fem::DiffusionResidualScaling3D::CellwiseScalarEnergy;
+```
+
+The selected scaling applies to both the Dörfler marking and initial/final
+tolerance decisions, including every re-solve after conforming refinement.
+Conductivity must be positive scalar and constant per tetrahedron;
+spatial and tensor material modes are rejected for this option. Element and
+global norms have energy scaling; raw face diagnostics remain unweighted.
+Absolute tolerances must be chosen in the scale of the selected indicator.
+By default the prior unweighted criterion still applies. The one-cycle
+convenience API retains its original unweighted behavior. This is a
+heuristic adaptive criterion, not guaranteed continuum-error certification.
+See [the energy estimator definition](RESIDUAL_ERROR_ESTIMATOR_3D.md).

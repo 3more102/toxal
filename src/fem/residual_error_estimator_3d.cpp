@@ -589,4 +589,53 @@ DiffusionResidualIndicators3D estimate_diffusion_residual_error_3d(
         std::span<const NeumannResidualFace3D>{});
 }
 
+DiffusionResidualIndicators3D estimate_cellwise_diffusion_energy_residual_3d(
+    const ScalarDiffusion3DProblem& problem,
+    const std::span<const double> nodal_values,
+    const std::span<const NeumannResidualFace3D> natural_boundary_faces,
+    const std::span<const RobinResidualFace3D> robin_boundary_faces
+) {
+    const auto& k = problem.cell_diffusivity;
+    if (k.empty() || k.size() != problem.mesh.elements.size() ||
+        problem.diffusivity || problem.diffusivity_tensor ||
+        !problem.cell_diffusivity_tensors.empty() ||
+        !std::all_of(k.begin(), k.end(), [](double v) {
+            return std::isfinite(v) && v > 0.0;
+        })) {
+        throw std::invalid_argument(
+            "Energy-scaled residual requires complete positive scalar per-cell conductivity.");
+    }
+    const auto cell_fields = evaluate_p1_tetrahedral_flux_3d(problem, nodal_values);
+    const ScalarField3D zero = [](double, double, double) { return 0.0; };
+    auto result = estimate_diffusion_residual_error_3d(
+        problem.mesh, nodal_values, cell_fields, problem.source ? problem.source : zero,
+        natural_boundary_faces, robin_boundary_faces, problem.cell_source);
+    result.scaling = DiffusionResidualScaling3D::CellwiseScalarEnergy;
+    std::vector<long double> interior_squared(k.size(), 0.0L);
+    for (const auto& face : result.flux_jumps.faces) {
+        const long double jump = face.normal_jump;
+        const long double weight = static_cast<long double>(face.diameter) * face.area /
+            std::max(k[face.first_cell], k[face.second_cell]);
+        const long double half = 0.5L * weight * jump * jump;
+        interior_squared[face.first_cell] += half;
+        interior_squared[face.second_cell] += half;
+    }
+    result.energy_weighted_interior_errors.resize(k.size());
+    long double total_squared = 0.0L;
+    for (std::size_t i = 0; i < k.size(); ++i) {
+        const long double cell = result.cell_residual_errors[i];
+        const long double boundary = result.boundary_residual_errors[i];
+        const long double cell2 = cell * cell / k[i];
+        const long double boundary2 = boundary * boundary / k[i];
+        const long double total2 = cell2 + boundary2 + interior_squared[i];
+        result.cell_residual_errors[i] = checked_norm(cell2, "Energy cell residual overflow.");
+        result.boundary_residual_errors[i] = checked_norm(boundary2, "Energy boundary residual overflow.");
+        result.energy_weighted_interior_errors[i] = checked_norm(interior_squared[i], "Energy interior residual overflow.");
+        result.element_errors[i] = checked_norm(total2, "Energy element residual overflow.");
+        total_squared += total2;
+    }
+    result.total_error = checked_norm(total_squared, "Energy global residual overflow.");
+    return result;
+}
+
 } // namespace toxal::fem

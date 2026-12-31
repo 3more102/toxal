@@ -89,7 +89,8 @@ using BoundaryEdge3D = std::array<std::size_t, 2>;
 [[nodiscard]] DiffusionResidualIndicators3D estimate(
     const ScalarDiffusion3DProblem& problem,
     const ScalarDiffusion3DResult& solved,
-    const std::vector<BoundaryFace3D>& exterior
+    const std::vector<BoundaryFace3D>& exterior,
+    DiffusionResidualScaling3D scaling = DiffusionResidualScaling3D::Unweighted
 ) {
     const auto essential = dirichlet_map(problem);
     const auto neumann = neumann_map(problem);
@@ -127,6 +128,9 @@ using BoundaryEdge3D = std::array<std::size_t, 2>;
         }
     }
 
+    if (scaling == DiffusionResidualScaling3D::CellwiseScalarEnergy)
+        return estimate_cellwise_diffusion_energy_residual_3d(
+            problem, solved.values, natural, robin_residuals);
     const auto cell_fields = evaluate_p1_tetrahedral_flux_3d(problem, solved.values);
     return estimate_diffusion_residual_error_3d(
         problem.mesh, solved.values, cell_fields, source, natural, robin_residuals,
@@ -296,11 +300,20 @@ AdaptiveDiffusionRun3D solve_adaptive_diffusion_3d(
             "Adaptive 3D multi-cycle solve requires at least one cycle.");
     }
 
+    if (options.residual_scaling != DiffusionResidualScaling3D::Unweighted &&
+        options.residual_scaling != DiffusionResidualScaling3D::CellwiseScalarEnergy) {
+        throw std::invalid_argument("Unknown adaptive diffusion residual scaling.");
+    }
+    if (options.residual_scaling == DiffusionResidualScaling3D::CellwiseScalarEnergy &&
+        (problem.cell_diffusivity.empty() || problem.diffusivity ||
+         problem.diffusivity_tensor || !problem.cell_diffusivity_tensors.empty())) {
+        throw std::invalid_argument("Energy adaptive estimator requires scalar cellwise conductivity.");
+    }
     AdaptiveDiffusionRun3D result;
     result.final_problem = problem;
     result.final_solution = solve_checked(problem, solver_options, "Coarse");
     auto exterior = extract_boundary_faces_3d(problem.mesh);
-    result.final_indicators = estimate(problem, result.final_solution, exterior);
+    result.final_indicators = estimate(problem, result.final_solution, exterior, options.residual_scaling);
     result.initial_indicator = result.final_indicators.total_error;
     result.target_indicator = std::max(options.absolute_tolerance,
                                        options.relative_tolerance * result.initial_indicator);
@@ -328,7 +341,7 @@ AdaptiveDiffusionRun3D solve_adaptive_diffusion_3d(
         }
         if (summary.marked_elements > 0U) {
             result.final_solution = solve_checked(result.final_problem, solver_options, "Refined");
-            result.final_indicators = estimate(result.final_problem, result.final_solution, exterior);
+            result.final_indicators = estimate(result.final_problem, result.final_solution, exterior, options.residual_scaling);
         }
 
         summary.refined_nodes = result.final_problem.mesh.nodes.size();
