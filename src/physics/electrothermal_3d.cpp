@@ -6,6 +6,8 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <map>
+#include <numeric>
 #include <stdexcept>
 #include <utility>
 
@@ -33,6 +35,55 @@ void require_same_mesh(const fem::TetrahedralMesh3D& a,
                 "Electrothermal 3D meshes have different element ordering.");
         }
     }
+}
+
+// Exact mesh correspondence: sorted coordinates and unordered tetrahedral
+// vertex sets. Validate before any physics callback or partial transfer.
+[[nodiscard]] std::vector<std::size_t> match_reordered_mesh(
+    const fem::TetrahedralMesh3D& a, const fem::TetrahedralMesh3D& b) {
+    if (a.nodes.size() != b.nodes.size() ||
+        a.elements.size() != b.elements.size()) {
+        throw std::invalid_argument(
+            "Electrothermal 3D reordered meshes must have equal counts.");
+    }
+    a.validate();
+    b.validate();
+    using PointKey = std::array<double, 3>;
+    std::map<PointKey, std::size_t> coordinates;
+    for (std::size_t i = 0; i < a.nodes.size(); ++i) {
+        const auto& p = a.nodes[i];
+        if (!coordinates.emplace(PointKey{p.x,p.y,p.z}, i).second)
+            throw std::invalid_argument("Electrothermal 3D ambiguous electrical vertex.");
+    }
+    std::vector<std::size_t> node_map(b.nodes.size());
+    std::vector<bool> used_nodes(a.nodes.size(), false);
+    for (std::size_t i = 0; i < b.nodes.size(); ++i) {
+        const auto& p = b.nodes[i];
+        const auto found = coordinates.find(PointKey{p.x,p.y,p.z});
+        if (found == coordinates.end() || used_nodes[found->second])
+            throw std::invalid_argument("Electrothermal 3D no unique exact thermal vertex match.");
+        node_map[i] = found->second;
+        used_nodes[found->second] = true;
+    }
+    std::map<fem::Tetrahedron3D, std::size_t> cells;
+    for (std::size_t i = 0; i < a.elements.size(); ++i) {
+        auto key = a.elements[i];
+        std::sort(key.begin(), key.end());
+        if (!cells.emplace(key, i).second)
+            throw std::invalid_argument("Electrothermal 3D ambiguous electrical cell.");
+    }
+    std::vector<std::size_t> cell_map(b.elements.size());
+    for (std::size_t i = 0; i < b.elements.size(); ++i) {
+        auto key = b.elements[i];
+        for (auto& n : key) n = node_map[n];
+        std::sort(key.begin(), key.end());
+        const auto found = cells.find(key);
+        if (found == cells.end())
+            throw std::invalid_argument("Electrothermal 3D no unique exact thermal cell match.");
+        cell_map[i] = found->second;
+        cells.erase(found);
+    }
+    return cell_map;
 }
 
 [[nodiscard]] double checked_double(const long double value, const char* message) {
@@ -105,9 +156,19 @@ DCJouleHeating3DResult solve_dc_joule_heating_3d(
 Electrothermal3DResult solve_one_way_electrothermal_3d(
     const Electrothermal3DProblem& problem,
     const linalg::SolverOptions& electrical_options,
-    const linalg::SolverOptions& thermal_options
+    const linalg::SolverOptions& thermal_options,
+    ElectrothermalMeshMatch3D mesh_match
 ) {
-    require_same_mesh(problem.electrical.mesh, problem.thermal.mesh);
+    std::vector<std::size_t> cell_map;
+    if (mesh_match == ElectrothermalMeshMatch3D::ExactReordered) {
+        cell_map = match_reordered_mesh(problem.electrical.mesh, problem.thermal.mesh);
+    } else if (mesh_match == ElectrothermalMeshMatch3D::IdenticalOrdering) {
+        require_same_mesh(problem.electrical.mesh, problem.thermal.mesh);
+        cell_map.resize(problem.thermal.mesh.elements.size());
+        std::iota(cell_map.begin(), cell_map.end(), std::size_t{0});
+    } else {
+        throw std::invalid_argument("Electrothermal 3D unknown mesh matching mode.");
+    }
     auto joule = solve_dc_joule_heating_3d(problem.electrical, electrical_options);
     Electrothermal3DResult result;
     result.electrical_solution = std::move(joule.electrical_solution);
@@ -116,6 +177,7 @@ Electrothermal3DResult solve_one_way_electrothermal_3d(
     result.joule_density = std::move(joule.joule_density);
     result.total_joule_power_watts = joule.total_joule_power_watts;
     result.heated_thermal_problem = problem.thermal;
+    result.thermal_to_electrical_cell = std::move(cell_map);
     auto& sources = result.heated_thermal_problem.cell_source;
     if (!sources.empty() && sources.size() != result.joule_density.size()) {
         throw std::invalid_argument(
@@ -129,7 +191,7 @@ Electrothermal3DResult solve_one_way_electrothermal_3d(
         }
         sources[i] = checked_double(
             static_cast<long double>(sources[i]) +
-            static_cast<long double>(result.joule_density[i]),
+            static_cast<long double>(result.joule_density[result.thermal_to_electrical_cell[i]]),
             "Electrothermal 3D combined thermal source overflows.");
     }
 
