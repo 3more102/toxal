@@ -85,6 +85,7 @@ add_library(toxal_core
     src/physics/semiconductor_poisson_1d.cpp
     src/physics/semiconductor_terminal_response_1d.cpp
     src/physics/electrothermal_3d.cpp
+    src/physics/adaptive_stationary_electrothermal_3d.cpp
     src/physics/thermal_reduced_basis_3d.cpp
     src/physics/thermoelastic_3d.cpp
     src/physics/electrical_terminal_power_3d.cpp
@@ -909,6 +910,12 @@ if(TOXAL_BUILD_TESTS)
     toxal_enable_warnings(toxal_optical_inverse_design_tests)
     toxal_assert_unique_target_sources(toxal_optical_inverse_design_tests)
     add_test(NAME toxal_optical_inverse_design_tests COMMAND toxal_optical_inverse_design_tests)
+
+    add_executable(toxal_adaptive_stationary_electrothermal_3d_tests tests/test_adaptive_stationary_electrothermal_3d.cpp)
+    target_link_libraries(toxal_adaptive_stationary_electrothermal_3d_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_adaptive_stationary_electrothermal_3d_tests)
+    toxal_assert_unique_target_sources(toxal_adaptive_stationary_electrothermal_3d_tests)
+    add_test(NAME toxal_adaptive_stationary_electrothermal_3d_tests COMMAND toxal_adaptive_stationary_electrothermal_3d_tests)
 
     add_executable(toxal_optical_fdtd_1d_tests tests/test_optical_fdtd_1d.cpp)
     target_link_libraries(toxal_optical_fdtd_1d_tests PRIVATE TOXAL::Core)

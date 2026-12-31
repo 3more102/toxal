@@ -60,6 +60,15 @@ struct RefinedTetrahedralMesh3D {
     const std::vector<BoundaryFace3D>& boundary_faces = {}
 );
 
+// Exact native conforming closure counts before allocating child geometry.
+// Validates mesh and marked indices; uses the same canonical split-edge
+// count table as the adaptive refiner. Useful for node/element budgets.
+struct AdaptiveRefinementCounts3D {
+    std::size_t nodes{},elements{};
+};
+[[nodiscard]] AdaptiveRefinementCounts3D measure_adaptive_refinement_3d(
+    const TetrahedralMesh3D& mesh,std::span<const std::size_t> marked_elements);
+
 // One indicator-driven adaptation cycle: validate indicator count, apply
 // deterministic Dörfler marking, and perform conforming local refinement.
 // An all-zero indicator field produces an unchanged mesh. The returned
