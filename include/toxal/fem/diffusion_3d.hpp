@@ -89,22 +89,34 @@ struct ScalarDiffusion3DResult {
     const linalg::SolverOptions& solver_options = {});
 
 // Matrix-free stationary P1 scalar diffusion. Exactly one positive
-// isotropic cell_diffusivity per tetrahedron; spatial material callbacks
-// and cell tensors are excluded. The operator stores weighted gradients
-// (not element matrices or a global sparse matrix); Robin uses rank-one
+// isotropic cell_diffusivity or validated anisotropic cell_diffusivity_tensors
+// per tetrahedron; spatial material callbacks are excluded. Tensor mode uses
+// extended-precision direct contraction of physical gradients with the
+// original validated tensor, and scatter before binary64 output. Scalar mode
+// stores weighted gradients; tensor mode stores physical gradients, tensor
+// coefficients and volume (neither stores element matrices or global CSR).
+// Robin uses rank-one
 // quadrature factors. All existing source and boundary types, assembled
 // nodal loads, and compatible pure-Neumann gauges are retained. CG supports
 // None and Jacobi only. No IC(0) factor or global CSR is constructed.
 struct MatrixFreeDiffusion3DResult {
     ScalarDiffusion3DResult forward;
     std::size_t operator_applications{}; // all physical and CG actions
-    std::size_t stored_volume_factors{}; // one weighted gradient block per cell
+    std::size_t stored_volume_factors{}; // one scalar factor or tensor record per cell
     std::size_t stored_robin_factors{};  // one nonzero-weight quadrature per face
 };
 [[nodiscard]] MatrixFreeDiffusion3DResult solve_scalar_diffusion_matrix_free_3d(
     const ScalarDiffusion3DProblem& problem,
     const linalg::SolverOptions& solver_options = {},
     std::span<const double> assembled_source_W = {});
+
+// Unconstrained tensor volume-only action K*u on a declared P1 mesh.
+// Uses exactly the matrix-free tensor kernel (no source, boundary or solve).
+// Zero constant action is exact; finite output is checked. No forward-error
+// certificate for ill-conditioned assembled systems.
+[[nodiscard]] std::vector<double> apply_matrix_free_tensor_volume_3d(
+    const TetrahedralMesh3D&,std::span<const SymmetricTensor3D>,
+    std::span<const double> nodal_values);
 
 // Discrete adjoint for a fixed linear nodal objective J = sum(w_i*u_i).
 // Exactly one positive isotropic cell_diffusivity per tetrahedron is needed;

@@ -84,6 +84,15 @@ public:
         }
         volume.push_back(g);
     }
+    struct TensorCell { GradientBlock gradients; SymmetricTensor3D tensor; long double volume; };
+    void add_cell(const TetrahedronP1PhysicalGradients3D& basis,const SymmetricTensor3D& k){
+        validate_symmetric_tensor_3d(k);
+        TensorCell c{};c.tensor=k;c.volume=std::abs(static_cast<long double>(basis.signed_jacobian_determinant))/6;
+        if(!(c.volume>0)||!std::isfinite(c.volume))throw std::overflow_error("Invalid tensor cell volume.");
+        for(std::size_t i=0;i<3;++i)c.gradients[i]=basis.gradients[i+1];
+        tensor_volume.push_back(c);
+    }
+    std::size_t volume_count()const{return volume.size()+tensor_volume.size();}
     void add_robin(BoundaryFace3D face,const std::array<double,3>& shape,
                    double transfer,double weight) {
         if (transfer==0) return;
@@ -96,12 +105,14 @@ public:
     }
 
     std::vector<GradientBlock> volume;
+    std::vector<TensorCell> tensor_volume;
     std::vector<RobinFactor> robin;
     mutable std::size_t applications{};
 
     void apply(std::span<const double> input,std::span<double> output,
                const std::vector<std::optional<double>>* prescribed) const {
         ++applications;
+        if(!tensor_volume.empty()){apply_tensor(input,output,prescribed);return;}
         std::fill(output.begin(),output.end(),0.);
         const auto read=[&](std::size_t i){return prescribed&&(*prescribed)[i]?0.:input[i];};
         for(std::size_t e=0;e<volume.size();++e) {
@@ -128,6 +139,7 @@ public:
     }
 
     std::vector<double> diagonal(const std::vector<std::optional<double>>& fixed) const {
+        if(!tensor_volume.empty())return tensor_diagonal(fixed);
         std::vector<double> d(mesh_.nodes.size());
         for(std::size_t e=0;e<volume.size();++e) {
             const auto& t=mesh_.elements[e];const auto& g=volume[e];std::array<double,3> sum{};
@@ -147,6 +159,88 @@ public:
         return d;
     }
 private:
+    static double narrow(long double value){
+        if(!std::isfinite(value)||std::abs(value)>std::numeric_limits<double>::max())
+            throw std::overflow_error("Matrix-free tensor action or diagonal exceeds finite binary64 range.");
+        return static_cast<double>(value);
+    }
+    using Wide3 = std::array<long double,3>;
+    // Neumaier accumulation of three products including FMA product errors.
+    // This improves cancellation within the available long-double range;
+    // it is not an exact multiword dot or a guarantee of component accuracy.
+    static long double dot3(const Wide3& a,const Wide3& b){
+        const Wide3 product{a[0]*b[0],a[1]*b[1],a[2]*b[2]};
+        const long double plain=(product[0]+product[1])+product[2];
+        const long double magnitude=std::abs(product[0])+std::abs(product[1])+std::abs(product[2]);
+        // A wide fast path avoids software extended-precision FMA when the
+        // sum is not strongly cancelled. The fallback handles opposite-sign
+        // products and includes product and addition errors.
+        if(magnitude==0||std::abs(plain)>=magnitude/4)return plain;
+        long double sum=0,correction=0;
+        for(std::size_t i=0;i<3;++i){
+            const long double p=product[i],t=sum+p;
+            correction+=std::fma(a[i],b[i],-p);
+            correction+=std::abs(sum)>=std::abs(p)?(sum-t)+p:(p-t)+sum;
+            sum=t;
+        }
+        return sum+correction;
+    }
+    static Wide3 multiply_tensor(const SymmetricTensor3D& k,const Wide3& x){
+        return {dot3({k.xx,k.xy,k.xz},x),dot3({k.xy,k.yy,k.yz},x),dot3({k.xz,k.yz,k.zz},x)};
+    }
+    static Wide3 wide_gradient(const std::array<double,3>& g){return {g[0],g[1],g[2]};}
+    void apply_tensor(std::span<const double> input,std::span<double> output,
+                      const std::vector<std::optional<double>>* prescribed)const{
+        using W=long double;
+        // Accumulate full cell-local and nodal actions before converting to
+        // binary64, so intermediate product overflow/cancellation is not
+        // confused with a nonrepresentable final action.
+        std::vector<W> accumulator(output.size());
+        const auto read=[&](std::size_t i)->W{return prescribed&&(*prescribed)[i]?0.L:static_cast<W>(input[i]);};
+        for(std::size_t e=0;e<tensor_volume.size();++e){
+            const auto& t=mesh_.elements[e];const auto& cell=tensor_volume[e];
+            const auto& g=cell.gradients;const W u0=read(t[0]);
+            Wide3 differences{},gradient{};
+            for(std::size_t a=0;a<3;++a)differences[a]=read(t[a+1])-u0;
+            for(std::size_t j=0;j<3;++j)gradient[j]=dot3({g[0][j],g[1][j],g[2][j]},differences);
+            const auto flux=multiply_tensor(cell.tensor,gradient);
+            W sum=0;
+            for(std::size_t a=0;a<3;++a){
+                const W y=cell.volume*dot3(wide_gradient(g[a]),flux);
+                accumulator[t[a+1]]+=y;sum+=y;
+            }
+            accumulator[t[0]]-=sum;
+        }
+        for(const auto& r:robin){
+            W value=0;for(std::size_t a=0;a<3;++a)value=std::fma(static_cast<W>(r.factor[a]),read(r.face[a]),value);
+            for(std::size_t a=0;a<3;++a)accumulator[r.face[a]]+=static_cast<W>(r.factor[a])*value;
+        }
+        for(std::size_t i=0;i<output.size();++i)
+            output[i]=prescribed&&(*prescribed)[i]?input[i]:narrow(accumulator[i]);
+    }
+    std::vector<double> tensor_diagonal(const std::vector<std::optional<double>>& fixed)const{
+        using W=long double;std::vector<W> d(mesh_.nodes.size());
+        for(std::size_t e=0;e<tensor_volume.size();++e){
+            const auto& t=mesh_.elements[e];const auto& cell=tensor_volume[e];const auto& g=cell.gradients;Wide3 sum{};
+            auto energy=[&](const Wide3& x){
+                const W value=cell.volume*dot3(x,multiply_tensor(cell.tensor,x));
+                if(!std::isfinite(value)||!(value>0))throw std::overflow_error("Matrix-free tensor cell diagonal is not numerically positive.");
+                return value;
+            };
+            for(std::size_t a=0;a<3;++a){
+                for(std::size_t j=0;j<3;++j)sum[j]+=g[a][j];
+                d[t[a+1]]+=energy(wide_gradient(g[a]));
+            }
+            d[t[0]]+=energy(sum);
+        }
+        for(const auto& r:robin)for(std::size_t a=0;a<3;++a)d[r.face[a]]+=static_cast<W>(r.factor[a])*r.factor[a];
+        std::vector<double> result(d.size());
+        for(std::size_t i=0;i<d.size();++i){
+            result[i]=fixed[i]?1.:narrow(d[i]);
+            if(!(result[i]>0))throw std::overflow_error("Matrix-free tensor diagonal is not representable and positive.");
+        }
+        return result;
+    }
     const TetrahedralMesh3D& mesh_;
 };
 
@@ -169,13 +263,16 @@ ScalarDiffusionSensitivity3DResult solve_diffusion_direct_or_adjoint(
 
     const detail::DiffusionMaterials3D materials(problem);
     if(matrix_free_result &&
-       (problem.cell_diffusivity.size()!=problem.mesh.elements.size() ||
+       ((problem.cell_diffusivity.empty()&&problem.cell_diffusivity_tensors.empty()) ||
         (solver_options.preconditioner!=linalg::PreconditionerType::None &&
          solver_options.preconditioner!=linalg::PreconditionerType::Jacobi))) {
-        throw std::invalid_argument("Matrix-free diffusion requires cellwise scalar conductivity and None or Jacobi CG.");
+        throw std::invalid_argument("Matrix-free diffusion requires cellwise scalar or tensor conductivity and None or Jacobi CG.");
     }
     MatrixFreeP1Operator matrix_free(problem.mesh);
-    if(matrix_free_result)matrix_free.volume.reserve(problem.mesh.elements.size());
+    if(matrix_free_result){
+        if(problem.cell_diffusivity_tensors.empty())matrix_free.volume.reserve(problem.mesh.elements.size());
+        else matrix_free.tensor_volume.reserve(problem.mesh.elements.size());
+    }
     if (!problem.cell_source.empty()) {
         if (problem.cell_source.size() != problem.mesh.elements.size()) {
             throw std::invalid_argument("Cell source requires one value per tetrahedron.");
@@ -303,7 +400,8 @@ ScalarDiffusionSensitivity3DResult solve_diffusion_direct_or_adjoint(
             };
         detail::P1Matrix3D local_matrix{};
         if(matrix_free_result) {
-            matrix_free.add_cell(physical,problem.cell_diffusivity[element]);
+            if(problem.cell_diffusivity_tensors.empty())matrix_free.add_cell(physical,problem.cell_diffusivity[element]);
+            else matrix_free.add_cell(physical,problem.cell_diffusivity_tensors[element]);
             for(const auto& q:tetrahedron_degree_two_quadrature)
                 source_term(detail::simplex_point(problem.mesh,cell,q.shape),
                             q.shape,absolute_determinant*q.weight);
@@ -457,7 +555,7 @@ ScalarDiffusionSensitivity3DResult solve_diffusion_direct_or_adjoint(
             },diagonal},rhs,solver_options);
         for(std::size_t i=0;i<node_count;++i)if(prescribed[i])solver.solution[i]=*prescribed[i];
         matrix_free_result->operator_applications=matrix_free.applications;
-        matrix_free_result->stored_volume_factors=matrix_free.volume.size();
+        matrix_free_result->stored_volume_factors=matrix_free.volume_count();
         matrix_free_result->stored_robin_factors=matrix_free.robin.size();
         result.forward={nullspace.physical_values(solver.solution),std::move(solver)};
         return result;
@@ -548,6 +646,18 @@ MatrixFreeDiffusion3DResult solve_scalar_diffusion_matrix_free_3d(
     result.forward=solve_diffusion_direct_or_adjoint(problem,assembled_source_W,
                                                    solver_options,{},&result).forward;
     return result;
+}
+
+std::vector<double> apply_matrix_free_tensor_volume_3d(const TetrahedralMesh3D& mesh,
+    std::span<const SymmetricTensor3D> tensors,std::span<const double> values){
+    mesh.validate();
+    if(tensors.size()!=mesh.elements.size()||values.size()!=mesh.nodes.size()||
+       !std::all_of(values.begin(),values.end(),[](double v){return std::isfinite(v);}))
+        throw std::invalid_argument("Tensor volume action requires finite nodal values and one tensor per cell.");
+    MatrixFreeP1Operator op(mesh);op.tensor_volume.reserve(tensors.size());
+    for(std::size_t i=0;i<tensors.size();++i)
+        op.add_cell(evaluate_tetrahedron_p1_physical_gradients_3d(mesh,i),tensors[i]);
+    std::vector<double> out(values.size());op.apply(values,out,nullptr);return out;
 }
 
 ScalarDiffusionSensitivity3DResult solve_scalar_diffusion_sensitivity_3d(
