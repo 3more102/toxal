@@ -284,6 +284,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_electrothermal_3d.cpp
         tests/test_electrical_terminal_power_3d.cpp
         tests/test_nonlinear_electrothermal_3d.cpp
+        tests/test_electrothermal_aitken.cpp
         tests/test_transient_electrothermal_3d.cpp
         tests/test_floating_electrodes_3d.cpp
         tests/test_floating_conductor_schur_3d.cpp

@@ -39,7 +39,12 @@ struct NonlinearElectrothermal3DOptions {
     // and cautiously restores it after a >20% decrease. It is a heuristic,
     // not a globalized Newton or sufficient-decrease line search.
     bool adaptive_relaxation{false};
-    double minimum_relaxation{0.1}; // (0, relaxation] if adaptive
+    double minimum_relaxation{0.1}; // (0, relaxation] if adaptive or Aitken
+    // Optional bounded vector Aitken residual-secant relaxation. Uses two
+    // consecutive unrelaxed fixed-point residuals; mutually exclusive with
+    // adaptive_relaxation. Initial and maximum relaxation remain relaxation.
+    // Heuristic acceleration only; no global convergence guarantee.
+    bool aitken_relaxation{false};
 };
 
 // One entry for each completed pair of electrical and thermal linear solves.
