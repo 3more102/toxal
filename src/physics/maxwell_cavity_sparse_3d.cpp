@@ -639,4 +639,118 @@ MaxwellCavitySparseResult3D solve_maxwell_cavity_shift_invert_3d(
     return result;
 }
 
+MaxwellCavityAudit3D audit_maxwell_cavity_modes_3d(
+    const fem::TetrahedralMesh3D& mesh,const MaxwellCavityMatrices3D& matrices,
+    std::span<const MaxwellCavityMode3D> modes,const MaxwellCavityAuditOptions3D& options){
+    const auto tolerance=[](double x){return std::isfinite(x)&&x>0.&&x<1.;};
+    if(modes.empty()||!tolerance(options.maximum_action_residual)||
+       !tolerance(options.maximum_gradient_leakage)||!tolerance(options.maximum_curl_gradient_defect)||
+       !tolerance(options.maximum_rayleigh_mismatch)||!tolerance(options.projection_relative_tolerance)||
+       options.projection_iterations==0)
+        throw std::invalid_argument("Invalid Maxwell cavity audit options.");
+    mesh.validate();
+    const auto edges=all_mesh_edges(mesh);
+    const auto free=all_free_edges(mesh,edges);
+    if(matrices.edges!=edges||matrices.free_edges!=free||
+       matrices.stiffness.rows()!=free.size()||matrices.mass.rows()!=free.size())
+        throw std::invalid_argument("Maxwell audit matrices do not match PEC topology.");
+    validate_symmetric(matrices.stiffness,"Maxwell audit stiffness");
+    validate_symmetric(matrices.mass,"Maxwell audit mass");
+    const auto kd=matrices.stiffness.diagonal(),md=matrices.mass.diagonal();
+    for(std::size_t i=0;i<kd.size();++i)if(kd[i]<0.||!(md[i]>0.)||!std::isfinite(kd[i])||!std::isfinite(md[i]))
+        throw std::invalid_argument("Maxwell audit invalid diagonal.");
+    const auto gradient=build_gradient(mesh,matrices);
+    MaxwellCavityAudit3D out;
+    out.gradient_dimension=gradient.potential_count;
+    out.boundary_component_gradient_dimension=gradient.boundary_component_count;
+    if(gradient.potential_count){
+        // Each K row is composed with at most two endpoint incidences per
+        // nonzero. Accumulate only touched scalar-potential entries.
+        std::vector<std::vector<std::pair<std::size_t,double>>> g(free.size());
+        gradient.incidence.for_each_nonzero([&](auto i,auto j,double x){g[i].emplace_back(j,x);});
+        double kscale=0.;
+        matrices.stiffness.for_each_nonzero([&](auto,auto,double x){kscale=std::max(kscale,std::abs(x));});
+        if(!(kscale>0.))throw std::invalid_argument("Maxwell audit zero curl stiffness.");
+        std::vector<long double> acc(gradient.potential_count);
+        std::vector<bool> visited(gradient.potential_count);
+        std::vector<std::size_t> touched;
+        std::size_t row=0;
+        long double knorm=0.,defect=0.;
+        const auto flush=[&]{
+            for(auto j:touched){defect=std::hypot(defect,acc[j]);acc[j]=0.;visited[j]=false;}
+            touched.clear();
+        };
+        matrices.stiffness.for_each_nonzero([&](auto i,auto j,double value){
+            if(i!=row){flush();row=i;}
+            const auto v=static_cast<long double>(value)/kscale;
+            knorm=std::hypot(knorm,v);
+            for(auto [k,s]:g[j]){
+                if(!visited[k]){visited[k]=true;touched.push_back(k);}
+                acc[k]+=v*s;
+            }
+        });
+        flush();
+        out.relative_curl_gradient_defect=static_cast<double>(defect/(knorm*std::sqrt(static_cast<long double>(gradient.incidence.non_zeros()))));
+    }
+    out.passed=out.relative_curl_gradient_defect<=options.maximum_curl_gradient_defect;
+    std::vector<bool> is_free(edges.size());
+    for(auto i:free)is_free[i]=true;
+    for(const auto& mode:modes){
+        if(mode.edge_field.size()!=edges.size()||!(mode.vacuum_wavenumber_squared>0.)||!std::isfinite(mode.vacuum_wavenumber_squared))
+            throw std::invalid_argument("Invalid Maxwell audit mode.");
+        MaxwellCavityModeAudit3D a;a.exact_pec=true;
+        double scale=0.;
+        for(std::size_t i=0;i<edges.size();++i){
+            const auto v=mode.edge_field[i];
+            if(!std::isfinite(v))throw std::invalid_argument("Nonfinite Maxwell audit field.");
+            if(!is_free[i]&&v!=0.)a.exact_pec=false;
+            if(is_free[i])scale=std::max(scale,std::abs(v));
+        }
+        if(!(scale>0.))throw std::invalid_argument("Zero Maxwell audit free field.");
+        std::vector<double> x; x.reserve(free.size());
+        for(auto i:free)x.push_back(mode.edge_field[i]/scale);
+        const auto mx=matrices.mass.multiply(x),kx=matrices.stiffness.multiply(x);
+        const auto xn=mass_norm(x,mx);
+        if(!(xn>0.))throw std::invalid_argument("Invalid Maxwell audit M norm.");
+        const long double lambda=mode.vacuum_wavenumber_squared;
+        long double rn=0.,kn=0.,mn=0.;
+        for(std::size_t i=0;i<x.size();++i){
+            rn=std::hypot(rn,static_cast<long double>(kx[i])-lambda*mx[i]);
+            kn=std::hypot(kn,static_cast<long double>(kx[i]));
+            mn=std::hypot(mn,lambda*mx[i]);
+        }
+        a.action_relative_residual=static_cast<double>(rn/(kn+mn));
+        a.rayleigh_wavenumber_squared=dot(x,kx)/dot(x,mx);
+        a.relative_rayleigh_mismatch=static_cast<double>(std::abs(static_cast<long double>(a.rayleigh_wavenumber_squared)-lambda)/lambda);
+        a.projection_converged=true;
+        if(gradient.potential_count){
+            std::vector<double> rhs(gradient.potential_count);
+            gradient.incidence.for_each_nonzero([&](auto i,auto j,double v){rhs[j]+=v*mx[i];});
+            const auto bnorm=norm(rhs);
+            if(bnorm>0.){
+                // Scale right-hand side to avoid an absolute solve tolerance
+                // masking an almost solenoidal mode.
+                for(auto& v:rhs)v/=bnorm;
+                linalg::SolverOptions solve{options.projection_iterations,options.projection_relative_tolerance,0.,linalg::PreconditionerType::Jacobi};
+                const auto result=linalg::solve_conjugate_gradient(gradient.gram,rhs,solve);
+                a.projection_iterations=result.iterations;
+                auto residual=gradient.gram.multiply(result.solution);
+                for(std::size_t i=0;i<rhs.size();++i)residual[i]-=rhs[i];
+                a.projection_relative_residual=norm(residual)/norm(rhs);
+                a.projection_converged=result.converged&&a.projection_relative_residual<=options.projection_relative_tolerance;
+                auto corr=gradient.incidence.multiply(result.solution);
+                for(auto& v:corr)v*=bnorm;
+                a.gradient_mass_fraction=mass_norm(corr,matrices.mass.multiply(corr))/xn;
+            }
+        }
+        a.passed=a.exact_pec&&a.projection_converged&&std::isfinite(a.action_relative_residual)&&
+            a.action_relative_residual<=options.maximum_action_residual&&std::isfinite(a.gradient_mass_fraction)&&
+            a.gradient_mass_fraction<=options.maximum_gradient_leakage&&std::isfinite(a.relative_rayleigh_mismatch)&&
+            a.relative_rayleigh_mismatch<=options.maximum_rayleigh_mismatch;
+        out.passed=out.passed&&a.passed;
+        out.modes.push_back(a);
+    }
+    return out;
+}
+
 } // namespace toxal::physics

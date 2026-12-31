@@ -50,9 +50,16 @@ cmp "$out/uq1-oracle.csv" "$out/uq2-oracle.csv"
 for item in summary.csv models.csv mesh_nodes.csv mesh_cells.csv fields.csv training_snapshots.csv training.csv; do cmp "$out/rom1/$item" "$out/rom2/$item"; done
 cmp "$out/rom1-reference/reference.csv" "$out/rom2-reference/reference.csv"
 for item in attempts.csv cells.csv nodes.csv optical.csv summary.csv oracle-optical.csv oracle-thermal.csv oracle-ledger.csv oracle-continuum.csv; do cmp "$out/certified-planar1/$item" "$out/certified-planar2/$item"; done
+# Generation4 material-to-time-domain integration: actual fit feeds driven native solver.
+for i in 1 2; do
+  "$build/toxal_g4_lorentz_fit_to_drive_benchmark" >"$out/g4-lorentz$i.csv"
+  python "$src/verification/experiments/g4_lorentz_fit_to_drive/oracle.py" "$out/g4-lorentz$i.csv" "$out/g4-lorentz$i-oracle.csv" >"$out/g4-lorentz$i.oracle.log"
+done
+cmp "$out/g4-lorentz1.csv" "$out/g4-lorentz2.csv"
+cmp "$out/g4-lorentz1-oracle.csv" "$out/g4-lorentz2-oracle.csv"
 # Verify installed, relocated dependency propagation and exact CSR results.
 CMAKE_BIN="$cmake_bin" CTEST_BIN="$ctest_bin" bash "$src/verification/experiments/installed_parallel_consumer/verify.sh" "$build" "$out/installed"
 (
  cd "$out"
- sha256sum run1/*.csv oracle.csv ctest.log installed/ctest.log installed/repeat.log optical-electrothermal1/*.csv optical-electrothermal1/*.vtk optical-electrothermal-reference/*.csv scalar-cavity1/*.csv uq1.csv uq1-oracle.csv rom1/*.csv rom1-reference/*.csv certified-planar1/*.csv > SHA256SUMS
+ sha256sum run1/*.csv oracle.csv ctest.log installed/ctest.log installed/repeat.log optical-electrothermal1/*.csv optical-electrothermal1/*.vtk optical-electrothermal-reference/*.csv scalar-cavity1/*.csv uq1.csv uq1-oracle.csv rom1/*.csv rom1-reference/*.csv certified-planar1/*.csv g4-lorentz1.csv g4-lorentz1-oracle.csv > SHA256SUMS
 )

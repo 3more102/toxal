@@ -1,0 +1,7 @@
+# Generation 4 integration wave 1
+
+Five Generation4 native numerical research modules integrated atop exact Generation3 final preview: T01 discrete Maxwell mode audit, T02 mass-shifted entity block equilibration, T03 revised cancellation-safe discrete Maxwell response residual bound, T04 passive Lorentz dielectric fitting, T05 driven ADE and discrete energy ledger.
+
+Actual native CMake 88 build actions; 155/155 CTests passed (117.18s shared host), 814 aggregate native checks. Full local research gate exited zero with repeated G3 scientific runs and installed relocated consumer. Added native fit-to-drive benchmark actually passes fitted Lorentz material from frequency-domain fitting into driven time-domain oscillator, 18 cases per replay, 12,600 independently re-solved midpoint components per pass; raw and reference CSV exact across two repetitions. Max relative fitted parameter vs independent SciPy 8.39e-12; max discrete state error1.27e-16; field energy defect3.43e-16, material3.93e-16. One actual continuous time refinement error .0070857→.0003782; distinct model-fit and discretization errors. The raw frequency data are analytically generated, not measured. No device/material certification, continuum interval proof, or physical performance. T03 high-precision cancellation regression and adverse baseline preserved. T06 and later modules separately qualified before subsequent integration.
+
+Versioned summaries accompany reproducible native CMake target and CI gate, main unchanged. Hosted results separate.

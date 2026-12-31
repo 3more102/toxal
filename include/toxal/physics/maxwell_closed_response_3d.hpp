@@ -21,6 +21,24 @@ struct ClosedMaxwellResponseResult3D {
 // Uniform strictly positive loss tangent (eps=eps_real*(1+i*tau)); not a
 // dispersive material or open-boundary model. Input weak loads in the exposed
 // full-edge order, PEC entries ignored in the reduced equations.
+struct ClosedMaxwellErrorBoundOptions3D {
+    // Optional finite-budget mass inverse approximation; zero is diagonal-only.
+    std::size_t maximum_mass_cg_steps{0};
+};
+struct ClosedMaxwellErrorBound3D {
+    double residual_euclidean{};
+    double residual_mass_dual_upper_diagonal{};
+    double residual_mass_dual_lower{};
+    double residual_mass_dual_upper{};
+    double minimum_mass_diagonal_lower{};
+    double coefficient_error_upper{};
+    double weighted_electric_l2_error_upper{}; // sqrt(e^H M e)
+    double weighted_curl_plus_mass_error_upper{}; // sqrt(e^H (K+k0^2 M)e)
+    std::size_t real_mass_iterations{},imag_mass_iterations{};
+};
+// A posteriori bounds for the exact-arithmetic discrete PEC Galerkin
+// equation, not continuum or directed-rounding certification. Optional
+// CG need not converge: the mass-dual remainder is explicitly bounded.
 class ClosedMaxwellResponse3D {
 public:
     ClosedMaxwellResponse3D(fem::TetrahedralMesh3D mesh,
@@ -34,6 +52,10 @@ public:
         const ClosedMaxwellResponsePoint3D& point,
         std::span<const std::complex<double>> edge_load,
         const linalg::GmresOptions& options={}) const;
+    [[nodiscard]] ClosedMaxwellErrorBound3D audit_error_bound(
+        const ClosedMaxwellResponsePoint3D&,std::span<const std::complex<double>> edge_load,
+        std::span<const std::complex<double>> trial_edge_field,
+        const ClosedMaxwellErrorBoundOptions3D& options={}) const;
 private:
     fem::TetrahedralMesh3D mesh_;
     std::vector<MaxwellCellMaterial3D> materials_;

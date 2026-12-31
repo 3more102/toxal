@@ -48,4 +48,40 @@ struct MaxwellCavitySparseResult3D {
     const MaxwellCavityMatrices3D& matrices,
     const MaxwellCavitySparseOptions3D& options = {});
 
+// Independent action and discrete-gradient audit for lowest-order PEC modes.
+// Only the exact assembled discrete pencil is assessed, not continuum error,
+// spectral completeness, or higher-order/vector divergence pointwise.
+struct MaxwellCavityAuditOptions3D {
+    double maximum_action_residual{1e-6};
+    double maximum_gradient_leakage{1e-8};
+    double maximum_curl_gradient_defect{1e-12};
+    double maximum_rayleigh_mismatch{1e-6};
+    std::size_t projection_iterations{4000};
+    double projection_relative_tolerance{1e-12};
+};
+struct MaxwellCavityModeAudit3D {
+    bool passed{};
+    bool exact_pec{};
+    bool projection_converged{};
+    double action_relative_residual{}; // ||Kx-lambda Mx||/(||Kx||+lambda||Mx||)
+    double gradient_mass_fraction{}; // ||G(G^T M G)^-1 G^T M x||_M/||x||_M
+    double projection_relative_residual{};
+    double rayleigh_wavenumber_squared{};
+    double relative_rayleigh_mismatch{};
+    std::size_t projection_iterations{};
+};
+struct MaxwellCavityAudit3D {
+    bool passed{};
+    std::size_t gradient_dimension{},boundary_component_gradient_dimension{};
+    // Frobenius ||KG||/(||K|| ||G||), dimensionless, zero if G is empty.
+    double relative_curl_gradient_defect{};
+    std::vector<MaxwellCavityModeAudit3D> modes;
+};
+// Recomputes every diagnostic; does not trust mode.relative_residual,
+// frequency_hz, or a prior solver's converged flag. Arbitrary finite
+// nonzero full-edge mode scaling is normalized before numerical work.
+[[nodiscard]] MaxwellCavityAudit3D audit_maxwell_cavity_modes_3d(
+    const fem::TetrahedralMesh3D&,const MaxwellCavityMatrices3D&,
+    std::span<const MaxwellCavityMode3D>,const MaxwellCavityAuditOptions3D& = {});
+
 } // namespace toxal::physics

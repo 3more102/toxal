@@ -82,6 +82,8 @@ add_library(toxal_core
     src/physics/optical_inverse_design.cpp
     src/physics/optical_fdtd_1d.cpp
     src/physics/optical_lorentz_fdtd_1d.cpp
+    src/physics/lorentz_dielectric_fit.cpp
+    src/physics/maxwell_order2_shifted_solver_3d.cpp
     src/physics/optical_fdtd_3d.cpp
     src/physics/optical_fdtd_pml_3d.cpp
     src/physics/optical_fdtd_cpml_3d.cpp
@@ -90,6 +92,7 @@ add_library(toxal_core
     src/physics/waveguide_modes_2d.cpp
     src/physics/scalar_optical_cavity_2d.cpp
     src/physics/maxwell_closed_response_3d.cpp
+    src/physics/maxwell_closed_error_bound_3d.cpp
     src/physics/optical_kerr_helmholtz_1d.cpp
     src/physics/optical_electrothermal_3d.cpp
     src/physics/adaptive_stationary_electrothermal_3d.cpp
@@ -309,6 +312,8 @@ if(TOXAL_BUILD_TESTS)
         tests/test_thermal_conductivity_inverse_3d.cpp
         tests/test_thermal_discrete_certificate_3d.cpp
         tests/test_certified_planar_heat_3d.cpp
+        tests/test_maxwell_cavity_audit_3d.cpp
+        tests/test_lorentz_dielectric_fit.cpp
         tests/test_electrothermal_reduced_basis_3d.cpp
         tests/test_shifted_ic0.cpp
         tests/test_shifted_ic0_checkpoint.cpp
@@ -939,6 +944,12 @@ if(TOXAL_BUILD_TESTS)
     toxal_assert_unique_target_sources(toxal_optical_inverse_design_tests)
     add_test(NAME toxal_optical_inverse_design_tests COMMAND toxal_optical_inverse_design_tests)
 
+    add_executable(toxal_maxwell_closed_error_bound_3d_tests tests/test_maxwell_closed_error_bound_3d.cpp)
+    target_link_libraries(toxal_maxwell_closed_error_bound_3d_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_maxwell_closed_error_bound_3d_tests)
+    toxal_assert_unique_target_sources(toxal_maxwell_closed_error_bound_3d_tests)
+    add_test(NAME toxal_maxwell_closed_error_bound_3d_tests COMMAND toxal_maxwell_closed_error_bound_3d_tests)
+
     add_executable(toxal_maxwell_closed_response_3d_tests tests/test_maxwell_closed_response_3d.cpp)
     target_link_libraries(toxal_maxwell_closed_response_3d_tests PRIVATE TOXAL::Core)
     toxal_enable_warnings(toxal_maxwell_closed_response_3d_tests)
@@ -1023,6 +1034,23 @@ if(TOXAL_BUILD_TESTS)
     toxal_enable_warnings(toxal_optical_fdtd_1d_tests)
     toxal_assert_unique_target_sources(toxal_optical_fdtd_1d_tests)
     add_test(NAME toxal_optical_fdtd_1d_tests COMMAND toxal_optical_fdtd_1d_tests)
+
+    add_executable(toxal_maxwell_order2_shifted_solver_3d_tests tests/test_maxwell_order2_shifted_solver_3d.cpp)
+    target_link_libraries(toxal_maxwell_order2_shifted_solver_3d_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_maxwell_order2_shifted_solver_3d_tests)
+    toxal_assert_unique_target_sources(toxal_maxwell_order2_shifted_solver_3d_tests)
+    add_test(NAME toxal_maxwell_order2_shifted_solver_3d_tests COMMAND toxal_maxwell_order2_shifted_solver_3d_tests)
+
+    add_executable(toxal_driven_lorentz_energy_1d_tests tests/test_driven_lorentz_energy_1d.cpp)
+    target_link_libraries(toxal_driven_lorentz_energy_1d_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_driven_lorentz_energy_1d_tests)
+    toxal_assert_unique_target_sources(toxal_driven_lorentz_energy_1d_tests)
+    add_test(NAME toxal_driven_lorentz_energy_1d_tests COMMAND toxal_driven_lorentz_energy_1d_tests)
+
+    add_executable(toxal_g4_lorentz_fit_to_drive_benchmark verification/experiments/g4_lorentz_fit_to_drive/driver.cpp)
+    target_link_libraries(toxal_g4_lorentz_fit_to_drive_benchmark PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_g4_lorentz_fit_to_drive_benchmark)
+    toxal_assert_unique_target_sources(toxal_g4_lorentz_fit_to_drive_benchmark)
 
     add_executable(toxal_optical_lorentz_fdtd_1d_tests tests/test_optical_lorentz_fdtd_1d.cpp)
     target_link_libraries(toxal_optical_lorentz_fdtd_1d_tests PRIVATE TOXAL::Core)
