@@ -318,3 +318,52 @@ TOXAL_TEST(gmres_reports_overflow_in_true_residual_for_finite_iterate) {
     TOXAL_REQUIRE(r.residual_norm == std::numeric_limits<double>::infinity());
     TOXAL_REQUIRE(r.message.find("recomputed true residual became non-finite") != std::string::npos);
 }
+
+TOXAL_TEST(gmres_restarts_from_true_residual_after_optimistic_happy_breakdown) {
+    using namespace toxal::linalg;
+    const auto A=CsrMatrix::from_triplets(2,2,{{0,0,2.25},{0,1,-1},{1,0,-1.25},{1,1,2.25}});
+    const std::vector<double> expected{1.,1.125};
+    const auto b=A.multiply(expected);
+    GmresOptions opt;opt.restart=2;opt.solver.max_iterations=2;
+    opt.solver.relative_tolerance=2e-16;opt.solver.absolute_tolerance=0.;
+    const auto limited=solve_gmres(A,b,opt);
+    TOXAL_REQUIRE(!limited.converged && limited.iterations==2);
+    opt.solver.max_iterations=8;
+    const auto recovered=solve_gmres(A,b,opt);
+    TOXAL_REQUIRE(recovered.converged);
+    TOXAL_REQUIRE(recovered.iterations>2 && recovered.iterations<=8);
+    TOXAL_REQUIRE(recovered.residual_norm==0.);
+    TOXAL_REQUIRE_NEAR(recovered.solution[0],1.,1e-15);
+    TOXAL_REQUIRE_NEAR(recovered.solution[1],1.125,1e-15);
+}
+
+TOXAL_TEST(gmres_happy_breakdown_stagnation_retains_best_audited_field) {
+    using namespace toxal::linalg;
+    const auto A=CsrMatrix::from_triplets(3,3,{{0,0,3},{0,1,-1},{1,0,-2},{1,1,3},{1,2,-1},{2,1,-2},{2,2,3}});
+    const std::vector<double> expected{1.,1.125,1.25};
+    const auto b=A.multiply(expected);
+    GmresOptions opt;opt.restart=3;opt.solver.max_iterations=3;
+    opt.solver.relative_tolerance=5e-17;opt.solver.absolute_tolerance=0.;
+    const auto prior=solve_gmres(A,b,opt);
+    opt.solver.max_iterations=12;
+    const auto tried=solve_gmres(A,b,opt);
+    TOXAL_REQUIRE(!prior.converged && !tried.converged);
+    TOXAL_REQUIRE(tried.iterations>3 && tried.iterations<=12);
+    TOXAL_REQUIRE(tried.residual_norm<=prior.residual_norm);
+    const auto product=A.multiply(tried.solution);
+    TOXAL_REQUIRE_NEAR(tried.residual_norm,std::hypot(b[0]-product[0],b[1]-product[1],b[2]-product[2]),1e-29);
+    TOXAL_REQUIRE(tried.message.find("stagnated")!=std::string::npos);
+}
+
+TOXAL_TEST(gmres_happy_breakdown_preserves_budget_and_inconsistent_system_nonconvergence) {
+    using namespace toxal::linalg;
+    const auto A=CsrMatrix::from_triplets(2,2,{{0,0,1.}});
+    const std::vector<double> b{1.,1.};
+    GmresOptions opt;opt.restart=2;opt.solver.max_iterations=8;
+    opt.solver.relative_tolerance=1e-12;opt.solver.absolute_tolerance=0.;
+    const auto r=solve_gmres(A,b,opt);
+    TOXAL_REQUIRE(!r.converged && r.iterations<=8);
+    const auto product=A.multiply(r.solution);
+    TOXAL_REQUIRE_NEAR(r.residual_norm,std::hypot(b[0]-product[0],b[1]-product[1]),1e-12);
+    TOXAL_REQUIRE(r.residual_norm>=1.);
+}
