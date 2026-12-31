@@ -9,6 +9,7 @@ project(TOXAL_Multiphysics
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
 include(cmake/ToxalSourceGuard.cmake)
+find_package(Threads REQUIRED)
 
 option(TOXAL_BUILD_TESTS "Build TOXAL automated tests" ON)
 option(TOXAL_BUILD_EXAMPLES "Build TOXAL examples" ON)
@@ -26,6 +27,7 @@ endfunction()
 
 add_library(toxal_core
     src/linalg/csr_matrix.cpp
+    src/linalg/csr_parallel_matvec.cpp
     src/linalg/conjugate_gradient.cpp
     src/linalg/incomplete_cholesky.cpp
     src/linalg/ic0_apply_dispatch.cpp
@@ -110,6 +112,7 @@ if(NOT TOXAL_ENABLE_X86_FMA_IC0)
         COMPILE_DEFINITIONS TOXAL_DISABLE_X86_FMA_IC0)
 endif()
 target_compile_features(toxal_core PUBLIC cxx_std_20)
+target_link_libraries(toxal_core PUBLIC Threads::Threads)
 target_include_directories(toxal_core PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
@@ -245,6 +248,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_tabulated_thermal_material_3d.cpp
         tests/test_oriented_thermal_material_3d.cpp
         tests/test_csr_matrix.cpp
+        tests/test_csr_parallel_matvec.cpp
         tests/test_conjugate_gradient.cpp
         tests/test_incomplete_cholesky.cpp
         tests/test_bicgstab.cpp
