@@ -15,7 +15,8 @@ struct GmresOptions {
 
 // Solves A*x=b using restarted GMRES for general nonsymmetric square systems.
 // Jacobi preconditioning is applied on the right and requires a finite,
-// nonzero matrix diagonal. max_iterations counts Arnoldi steps across restarts.
+// nonzero matrix diagonal. ILU(0) modes also apply on the right using one
+// reusable row-equilibrated LU factor. max_iterations counts Arnoldi steps across restarts.
 // Approximate happy breakdown is not successful convergence: if its audited
 // true residual improved but misses the tolerance, retry from that residual
 // within the same budget. Stagnation terminates and unsuccessful retries

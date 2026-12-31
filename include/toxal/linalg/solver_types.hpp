@@ -10,7 +10,9 @@ enum class PreconditionerType {
     None,
     Jacobi,
     IncompleteCholesky0, // Strict unshifted natural-order IC(0), CG only.
-    ShiftedIncompleteCholesky0 // Opt-in bounded diagonal-shift recovery, CG only.
+    ShiftedIncompleteCholesky0, // Opt-in bounded diagonal-shift recovery, CG only.
+    IncompleteLu0, // Natural-order row-equilibrated ILU(0), GMRES/BiCGSTAB.
+    SafeguardedIncompleteLu0 // Pivot floor in preconditioner only.
 };
 
 struct SolverOptions {
@@ -31,6 +33,11 @@ struct SolverResult {
     // to the input diagonal and affects the preconditioner, not the system.
     double ic0_relative_shift{};
     std::size_t ic0_factor_attempts{};
+    // Only populated by ILU(0) modes. No modification of the original A.
+    std::size_t ilu0_modified_pivots{};
+    std::size_t ilu0_stored_nonzeros{};
+    double ilu0_minimum_relative_pivot{};
+    double ilu0_maximum_multiplier{};
 };
 
 } // namespace toxal::linalg

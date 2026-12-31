@@ -15,6 +15,7 @@ namespace toxal::linalg {
 // Krylov corrections use power-of-two residual scaling and angle-based
 // breakdown tests. Matvecs, coefficients and the solution must fit in double.
 // Jacobi requires a finite, nonzero diagonal with representable reciprocal.
+// ILU(0) modes apply a fixed row-equilibrated incomplete LU preconditioner.
 [[nodiscard]] SolverResult solve_bicgstab(
     const CsrMatrix& matrix,
     std::span<const double> right_hand_side,

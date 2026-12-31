@@ -30,6 +30,7 @@ add_library(toxal_core
     src/linalg/csr_parallel_matvec.cpp
     src/linalg/conjugate_gradient.cpp
     src/linalg/incomplete_cholesky.cpp
+    src/linalg/incomplete_lu.cpp
     src/linalg/ic0_apply_dispatch.cpp
     src/linalg/bicgstab.cpp
     src/linalg/gmres.cpp
@@ -283,6 +284,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_csr_parallel_matvec.cpp
         tests/test_conjugate_gradient.cpp
         tests/test_incomplete_cholesky.cpp
+        tests/test_incomplete_lu.cpp
         tests/test_shifted_ic0.cpp
         tests/test_shifted_ic0_checkpoint.cpp
         tests/test_bicgstab.cpp
