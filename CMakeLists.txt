@@ -32,6 +32,7 @@ add_library(toxal_core
     src/linalg/conjugate_gradient.cpp
     src/linalg/incomplete_cholesky.cpp
     src/linalg/incomplete_lu.cpp
+    src/linalg/additive_schwarz.cpp
     src/linalg/ic0_apply_dispatch.cpp
     src/linalg/bicgstab.cpp
     src/linalg/gmres.cpp
@@ -88,6 +89,11 @@ add_library(toxal_core
     src/physics/optical_bloch_scan_1d.cpp
     src/physics/waveguide_modes_2d.cpp
     src/physics/scalar_optical_cavity_2d.cpp
+    src/physics/maxwell_closed_response_3d.cpp
+    src/physics/optical_kerr_helmholtz_1d.cpp
+    src/physics/semiconductor_drift_diffusion_1d.cpp
+    src/physics/thermal_discrete_certificate_3d.cpp
+    src/fem/thermal_conductivity_inverse_3d.cpp
     src/physics/waveguide_mode_tracking_2d.cpp
     src/physics/electrostatics_3d.cpp
     src/physics/semiconductor_poisson_1d.cpp
@@ -293,6 +299,9 @@ if(TOXAL_BUILD_TESTS)
         tests/test_conjugate_gradient.cpp
         tests/test_incomplete_cholesky.cpp
         tests/test_incomplete_lu.cpp
+        tests/test_additive_schwarz.cpp
+        tests/test_thermal_conductivity_inverse_3d.cpp
+        tests/test_thermal_discrete_certificate_3d.cpp
         tests/test_shifted_ic0.cpp
         tests/test_shifted_ic0_checkpoint.cpp
         tests/test_bicgstab.cpp
@@ -921,6 +930,24 @@ if(TOXAL_BUILD_TESTS)
     toxal_enable_warnings(toxal_optical_inverse_design_tests)
     toxal_assert_unique_target_sources(toxal_optical_inverse_design_tests)
     add_test(NAME toxal_optical_inverse_design_tests COMMAND toxal_optical_inverse_design_tests)
+
+    add_executable(toxal_maxwell_closed_response_3d_tests tests/test_maxwell_closed_response_3d.cpp)
+    target_link_libraries(toxal_maxwell_closed_response_3d_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_maxwell_closed_response_3d_tests)
+    toxal_assert_unique_target_sources(toxal_maxwell_closed_response_3d_tests)
+    add_test(NAME toxal_maxwell_closed_response_3d_tests COMMAND toxal_maxwell_closed_response_3d_tests)
+
+    add_executable(toxal_optical_kerr_helmholtz_1d_tests tests/test_main.cpp tests/test_optical_kerr_helmholtz_1d.cpp)
+    target_link_libraries(toxal_optical_kerr_helmholtz_1d_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_optical_kerr_helmholtz_1d_tests)
+    toxal_assert_unique_target_sources(toxal_optical_kerr_helmholtz_1d_tests)
+    add_test(NAME toxal_optical_kerr_helmholtz_1d_tests COMMAND toxal_optical_kerr_helmholtz_1d_tests)
+
+    add_executable(toxal_semiconductor_drift_diffusion_1d_tests tests/test_semiconductor_drift_diffusion_1d.cpp)
+    target_link_libraries(toxal_semiconductor_drift_diffusion_1d_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_semiconductor_drift_diffusion_1d_tests)
+    toxal_assert_unique_target_sources(toxal_semiconductor_drift_diffusion_1d_tests)
+    add_test(NAME toxal_semiconductor_drift_diffusion_1d_tests COMMAND toxal_semiconductor_drift_diffusion_1d_tests)
 
     add_executable(toxal_scalar_optical_cavity_2d_tests tests/test_scalar_optical_cavity_2d.cpp)
     target_link_libraries(toxal_scalar_optical_cavity_2d_tests PRIVATE TOXAL::Core)
