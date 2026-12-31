@@ -295,6 +295,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_poisson_1d_p2.cpp
         tests/test_diffusion_2d.cpp
         tests/test_fvm_steady_heat_2d.cpp
+        tests/test_radiative_steady_heat_2d.cpp
         tests/test_fvm_steady_heat_3d.cpp
         tests/test_fvm_conservative_transfer_3d.cpp
         tests/test_fvm_transient_heat_2d.cpp
@@ -672,6 +673,13 @@ if(TOXAL_BUILD_TESTS)
     toxal_enable_warnings(toxal_electrothermal_reduced_basis_3d_reference)
     add_test(NAME toxal_electrothermal_reduced_basis_3d_reference
         COMMAND toxal_electrothermal_reduced_basis_3d_reference)
+    add_executable(toxal_radiative_steady_heat_2d_tests tests/test_main.cpp tests/test_radiative_steady_heat_2d.cpp)
+    target_link_libraries(toxal_radiative_steady_heat_2d_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_radiative_steady_heat_2d_tests)
+    add_test(NAME toxal_radiative_steady_heat_2d_tests COMMAND toxal_radiative_steady_heat_2d_tests)
+    add_executable(toxal_radiative_steady_heat_2d_benchmark verification/experiments/radiative_steady_heat_2d/driver.cpp)
+    target_link_libraries(toxal_radiative_steady_heat_2d_benchmark PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_radiative_steady_heat_2d_benchmark)
     add_executable(toxal_electrothermal_discrete_certificate_3d_reference
         tests/test_main.cpp tests/test_electrothermal_discrete_certificate_3d.cpp)
     target_link_libraries(toxal_electrothermal_discrete_certificate_3d_reference PRIVATE TOXAL::Core)
