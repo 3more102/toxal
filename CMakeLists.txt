@@ -67,6 +67,7 @@ add_library(toxal_core
     src/fem/conservative_face_heat_3d.cpp
     src/physics/linear_elasticity_3d.cpp
     src/physics/optics.cpp
+    src/physics/laminate_effective_medium.cpp
     src/physics/optical_helmholtz_1d.cpp
     src/physics/waveguide_modes_2d.cpp
     src/physics/electrostatics_3d.cpp
@@ -800,6 +801,11 @@ if(TOXAL_BUILD_TESTS)
     toxal_enable_warnings(toxal_optics_reference_tests)
     toxal_assert_unique_target_sources(toxal_optics_reference_tests)
     add_test(NAME toxal_optics_reference_tests COMMAND toxal_optics_reference_tests)
+    add_executable(toxal_laminate_effective_medium_tests tests/test_laminate_effective_medium.cpp)
+    target_link_libraries(toxal_laminate_effective_medium_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_laminate_effective_medium_tests)
+    toxal_assert_unique_target_sources(toxal_laminate_effective_medium_tests)
+    add_test(NAME toxal_laminate_effective_medium_tests COMMAND toxal_laminate_effective_medium_tests)
     add_executable(toxal_optical_helmholtz_1d_tests tests/test_optical_helmholtz_1d.cpp)
     target_link_libraries(toxal_optical_helmholtz_1d_tests PRIVATE TOXAL::Core)
     toxal_enable_warnings(toxal_optical_helmholtz_1d_tests)
