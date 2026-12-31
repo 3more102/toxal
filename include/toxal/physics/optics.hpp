@@ -44,8 +44,9 @@ struct SurfacePlasmon {
 
 // Tangential electric-field amplitudes for both polarizations.
 // Angle is in radians, measured from the interface normal in the incident medium.
-// Exit may be evanescent (zero transmitted normal power); exact critical
-// angles in any retained medium are excluded.
+// Exit may be evanescent or exactly critical (zero transmitted normal power).
+// Finite critical-angle internal layers use the removable E/H state limit.
+// At an exact critical TM exit the transmitted tangential E amplitude is zero.
 enum class Polarization { te, tm };
 [[nodiscard]] StackResult oblique_incidence_stack(double wavelength_m,
     double incident_index, double exit_index, double angle_rad,

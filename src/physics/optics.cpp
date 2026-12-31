@@ -1,4 +1,5 @@
 #include "toxal/physics/optics.hpp"
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <numbers>
@@ -108,6 +109,107 @@ SurfacePlasmon planar_surface_plasmon(double wavelength, double ed, Complex em) 
     return {beta, decay_d, decay_m, length};
 }
 
+namespace {
+// Retain the ordinary scattering cascade except near a zero longitudinal
+// wavevector, where interface admittances can be zero/infinite while the
+// physical tangential E/H state has a finite propagation limit.
+bool oblique_near_critical(Complex n, double s) {
+    const Complex eps = n*n;
+    check(eps);
+    const Complex q2 = (n-s)*(n+s);
+    check(q2);
+    return std::abs(q2) <= 1e-8 * std::max(std::abs(eps),s*s);
+}
+
+Complex oblique_q(Complex n, double s, double incident, double cosine) {
+    // At near-grazing incidence sin(angle) can round to 1. Preserve the
+    // known positive longitudinal phase in an identical real medium.
+    if(n==Complex{incident})return incident*cosine;
+    const Complex q2=(n-s)*(n+s);
+    check(q2);
+    return std::sqrt(Complex{q2.real(),std::abs(q2.imag())});
+}
+
+// expm1(z)/z by its convergent series in the small-phase regime.
+Complex oblique_expm1_over_z(Complex z) {
+    Complex sum=1.,term=1.;
+    for(int j=1;j<=8;++j) {
+        term*=z/static_cast<double>(j+1);
+        sum+=term;
+    }
+    return sum;
+}
+
+StackResult oblique_critical_stack(double k,double incident,double exit,
+        double angle,double s,Polarization pol,std::span<const Layer> layers) {
+    const bool te=pol==Polarization::te;
+    const double ci=std::cos(angle);
+    const double yi=te?incident*ci:incident/ci;
+    positive(yi);
+    const Complex qe=oblique_q(exit,s,incident,ci);
+    // Outgoing finite E/H seed. For TM use E=q, H=eps instead of H=eps/q,
+    // including exactly q=0. Its transmitted tangential electric field
+    // then vanishes at critical incidence, while the state remains finite.
+    Complex E0=te?Complex{1.}:qe;
+    Complex H0=te?qe:Complex{exit*exit};
+    const double seed=std::max(std::abs(E0),std::abs(H0));
+    positive(seed);
+    E0/=seed;H0/=seed;
+    Complex E=E0,H=H0;
+    double log_amplitude=0.,phase_sum=0.;
+    for(std::size_t j=layers.size();j>0;--j) {
+        const auto& l=layers[j-1];
+        if(l.thickness_m==0.)continue;
+        const Complex eps=l.index*l.index;
+        check(eps);
+        const Complex q=oblique_q(l.index,s,incident,ci);
+        const double u=k*l.thickness_m;
+        if(!std::isfinite(u))throw std::overflow_error("nonfinite optical layer phase");
+        const Complex phase=Complex{0.,1.}*q*u;
+        check(phase);
+        const Complex p2=std::exp(2.*phase);
+        const Complex C=(1.+p2)*.5;
+        // Matrix multiplied by exp(i q kd), so no growing exp(+Im(q) kd).
+        // S/q tends to -i kd at q=0. Evaluate via a series near zero
+        // instead of subtracting two nearly equal propagation factors.
+        const Complex S=(1.-p2)*.5;
+        const Complex over_q=std::abs(phase)<5e-4
+            ? Complex{0.,-u}*oblique_expm1_over_z(2.*phase)
+            : S/q;
+        const Complex times_q=S*q;
+        const Complex B=te?over_q:times_q/eps;
+        const Complex D=te?times_q:eps*over_q;
+        check(B);check(D);
+        const Complex next_E=C*E+B*H,next_H=D*E+C*H;
+        check(next_E);check(next_H);
+        const double scale=std::max(std::abs(next_E),std::abs(next_H));
+        positive(scale);
+        E=next_E/scale;H=next_H/scale;
+        log_amplitude+=phase.real()-std::log(scale);
+        phase_sum=std::remainder(phase_sum+std::remainder(phase.imag(),two_pi),two_pi);
+        if(!std::isfinite(log_amplitude))throw std::overflow_error("nonfinite optical attenuation");
+    }
+    const Complex sum=E+H/yi;
+    if(sum==Complex{})throw std::domain_error("singular critical-angle state");
+    const Complex r=(E-H/yi)/sum;
+    check(r);
+    const double log_state=std::log(2.)+log_amplitude-std::log(std::abs(sum));
+    const double arg_state=phase_sum-std::arg(sum);
+    const Complex t=E0==Complex{}?Complex{}:
+        std::polar(std::exp(log_state+std::log(std::abs(E0))),arg_state+std::arg(E0));
+    check(t);
+    const double R=std::norm(r);
+    // Flux of the outgoing state, rather than singular admittance times
+    // vanishing tangential field; exactly critical/evanescent exit has T=0.
+    const double exit_flux=std::real(E0*std::conj(H0));
+    const double T=exit_flux==0.?0.:std::exp(2.*log_state+std::log(exit_flux)-std::log(yi));
+    const double A=1.-R-T;
+    if(!std::isfinite(R)||!std::isfinite(T)||T<0.||A< -1e-9)
+        throw std::runtime_error("passive critical-angle power balance failed");
+    return {r,t,R,T,A};
+}
+} // namespace
+
 StackResult oblique_incidence_stack(double wavelength, double incident, double exit,
                                    double angle, Polarization pol,
                                    std::span<const Layer> layers) {
@@ -119,6 +221,15 @@ StackResult oblique_incidence_stack(double wavelength, double incident, double e
     const double tangential = incident * std::sin(angle);
     const double tangential2 = tangential * tangential;
     if (!std::isfinite(tangential2)) throw std::overflow_error("nonfinite tangential wavevector");
+    bool critical=std::cos(angle)<1e-4 || oblique_near_critical(exit,tangential);
+    for(const auto& l:layers) {
+        if (!finite(l.index) || l.index.real() < 0.0 || l.index.imag() < 0.0 ||
+            l.index == Complex{}) throw std::invalid_argument("invalid passive layer index");
+        nonnegative(l.thickness_m);
+        if(l.thickness_m!=0.)critical=critical||oblique_near_critical(l.index,tangential);
+    }
+    if(critical)return oblique_critical_stack(k,incident,exit,angle,tangential,pol,layers);
+
     const auto admittance = [&](Complex n) {
         const Complex eps = n*n;
         check(eps);
