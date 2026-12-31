@@ -14,12 +14,18 @@ struct AlgebraicMultigridOptions {
     std::size_t aggregate_size{4}; // 2..8
     std::size_t coarse_size{16};  // 1..64; bounded dense terminal solve
     std::size_t max_levels{32};   // 1..64
+    // 1 preserves the original point smoother. Larger values enable
+    // disjoint graph-derived strong-connection principal block sweeps.
+    std::size_t smoother_block_size{1}; // 1..64
+    double strong_connection_ratio{.25}; // (0,1], relative to both endpoint maxima
 };
 struct AlgebraicMultigridResult {
     SolverResult solver;
     std::vector<std::size_t> level_sizes;
     std::vector<std::size_t> level_nonzeros;
     std::size_t inverse_applications{};
+    // Zero for dense terminal; point mode has n singleton blocks, no factors.
+    std::vector<std::size_t> level_smoother_blocks,level_max_smoother_block,level_smoother_factor_entries;
 };
 
 // One graph hierarchy, fixed symmetric smoother/coarse correction per PCG

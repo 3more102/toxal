@@ -15,6 +15,10 @@ namespace {
 
 struct Edge { std::size_t to; double weight; }; // positive conductance
 struct Link { std::size_t a,b; double weight; };
+struct SmootherBlock {
+    std::vector<std::size_t> nodes;
+    std::vector<long double> factor,work;
+};
 struct Level {
     std::vector<std::size_t> offsets;
     std::vector<Edge> edges;
@@ -24,6 +28,8 @@ struct Level {
     std::vector<double> rhs, x;
     std::vector<long double> factor; // terminal lower Cholesky, bounded
     std::vector<long double> dense_work;
+    std::vector<SmootherBlock> smoother;
+    std::vector<std::size_t> smoother_owner;
     [[nodiscard]] std::size_t size() const {return diagonal.size();}
     [[nodiscard]] std::span<const Edge> neighbors(std::size_t i) const {
         return std::span(edges).subspan(offsets[i],offsets[i+1]-offsets[i]);
@@ -164,11 +170,64 @@ void factor_terminal(Level& l) {
     }
 }
 
+void factor_block(SmootherBlock& block,const Level& l) {
+    const auto n=block.nodes.size();block.factor.assign(n*n,0);block.work.resize(n);
+    std::vector<std::size_t> order=block.nodes;
+    for(std::size_t i=0;i<n;i++){
+        const auto id=order[i];block.factor[i*n+i]=l.diagonal[id];
+        for(auto e:l.neighbors(id)){
+            const auto it=std::find(order.begin(),order.begin()+i,e.to);
+            if(it!=order.begin()+i)block.factor[i*n+static_cast<std::size_t>(it-order.begin())]=-e.weight;
+        }
+    }
+    for(std::size_t i=0;i<n;i++)for(std::size_t j=0;j<=i;j++){
+        auto x=block.factor[i*n+j];
+        for(std::size_t k=0;k<j;k++)x-=block.factor[i*n+k]*block.factor[j*n+k];
+        if(i==j){
+            if(!(x>0)||!std::isfinite(x))throw std::runtime_error("AMG strong-block principal Cholesky pivot invalid.");
+            block.factor[i*n+j]=std::sqrt(x);
+        }else block.factor[i*n+j]=x/block.factor[j*n+j];
+    }
+}
+void build_smoother(Level& l,std::size_t capacity,double ratio){
+    constexpr auto none=std::numeric_limits<std::size_t>::max();
+    l.smoother_owner.assign(l.size(),none);
+    std::vector<double> strongest(l.size(),0);
+    for(std::size_t i=0;i<l.size();i++)for(auto e:l.neighbors(i))strongest[i]=std::max(strongest[i],e.weight);
+    for(std::size_t i=0;i<l.size();i++)if(l.smoother_owner[i]==none){
+        const auto owner=l.smoother.size();SmootherBlock block;block.nodes.push_back(i);l.smoother_owner[i]=owner;
+        while(block.nodes.size()<capacity){
+            double best=0;std::size_t next=none;
+            for(auto u:block.nodes)for(auto e:l.neighbors(u)){
+                if(l.smoother_owner[e.to]!=none||
+                   static_cast<long double>(e.weight)<static_cast<long double>(ratio)*std::max(strongest[u],strongest[e.to]))continue;
+                if(e.weight>best||(e.weight==best&&e.to<next)){best=e.weight;next=e.to;}
+            }
+            if(next==none)break;
+            block.nodes.push_back(next);l.smoother_owner[next]=owner;
+        }
+        factor_block(block,l);l.smoother.push_back(std::move(block));
+    }
+}
+void sweep_block(Level& l,std::size_t b,std::span<const double> rhs,std::span<double> x){
+    auto& block=l.smoother[b];const auto n=block.nodes.size();auto& y=block.work;
+    for(std::size_t i=0;i<n;i++){
+        const auto id=block.nodes[i];long double r=rhs[id];
+        for(auto e:l.neighbors(id))if(l.smoother_owner[e.to]!=b)r+=static_cast<long double>(e.weight)*x[e.to];
+        for(std::size_t j=0;j<i;j++)r-=block.factor[i*n+j]*y[j];
+        y[i]=r/block.factor[i*n+i];
+    }
+    for(std::size_t i=n;i-->0;){
+        auto r=y[i];for(std::size_t j=i+1;j<n;j++)r-=block.factor[j*n+i]*y[j];
+        y[i]=r/block.factor[i*n+i];x[block.nodes[i]]=checked(y[i]);
+    }
+}
 class Hierarchy {
 public:
     Hierarchy(const CsrMatrix& a,const AlgebraicMultigridOptions& o) {
         if(o.aggregate_size<2||o.aggregate_size>8||o.coarse_size<1||o.coarse_size>64||
-           o.max_levels<1||o.max_levels>64)
+           o.max_levels<1||o.max_levels>64||o.smoother_block_size<1||o.smoother_block_size>64||
+           !std::isfinite(o.strong_connection_ratio)||o.strong_connection_ratio<=0||o.strong_connection_ratio>1)
             throw std::invalid_argument("AMG options outside bounded ranges.");
         levels.push_back(fine_level(a));
         while(levels.back().size()>o.coarse_size&&levels.size()<o.max_levels){
@@ -178,6 +237,8 @@ public:
         }
         if(levels.back().size()<=o.coarse_size)factor_terminal(levels.back());
         // Otherwise the bounded terminal is one symmetric GS action (SPD).
+        if(o.smoother_block_size>1)for(auto& l:levels)
+            if(l.factor.empty())build_smoother(l,o.smoother_block_size,o.strong_connection_ratio);
     }
     std::vector<Level> levels;
     std::size_t applications{};
@@ -204,7 +265,10 @@ private:
         }
         // Forward GS from zero, followed by Galerkin coarse correction,
         // then its transpose backward GS. Scratch values never leak.
-        for(std::size_t i=0;i<n;++i) {
+        if(!l.smoother.empty()){
+            std::fill(x.begin(),x.end(),0);
+            for(std::size_t i=0;i<l.smoother.size();i++)sweep_block(l,i,rhs,x);
+        }else for(std::size_t i=0;i<n;++i) {
             long double r=rhs[i];for(auto e:l.neighbors(i))if(e.to<i)r+=static_cast<long double>(e.weight)*x[e.to];
             x[i]=checked(r/l.diagonal[i]);
         }
@@ -218,7 +282,9 @@ private:
             cycle(k+1,c.rhs,c.x);
             for(std::size_t i=0;i<n;++i)x[i]+=c.x[l.parent[i]];
         }
-        for(std::size_t i=n;i-->0;) {
+        if(!l.smoother.empty()){
+            for(std::size_t i=l.smoother.size();i-->0;)sweep_block(l,i,rhs,x);
+        }else for(std::size_t i=n;i-->0;) {
             long double r=rhs[i];for(auto e:l.neighbors(i))r+=static_cast<long double>(e.weight)*x[e.to];
             x[i]=checked(r/l.diagonal[i]);
         }
@@ -234,6 +300,14 @@ AlgebraicMultigridResult solve_algebraic_multigrid_cg(
     Hierarchy h(matrix,multigrid);AlgebraicMultigridResult r;
     for(const auto& l:h.levels){
         r.level_sizes.push_back(l.size());r.level_nonzeros.push_back(l.size()+l.edges.size());
+        if(!l.factor.empty()){
+            r.level_smoother_blocks.push_back(0);r.level_max_smoother_block.push_back(0);r.level_smoother_factor_entries.push_back(0);
+        }else if(l.smoother.empty()){
+            r.level_smoother_blocks.push_back(l.size());r.level_max_smoother_block.push_back(1);r.level_smoother_factor_entries.push_back(0);
+        }else{
+            std::size_t mx=0,entries=0;for(const auto& b:l.smoother){mx=std::max(mx,b.nodes.size());entries+=b.factor.size();}
+            r.level_smoother_blocks.push_back(l.smoother.size());r.level_max_smoother_block.push_back(mx);r.level_smoother_factor_entries.push_back(entries);
+        }
     }
     r.solver=detail::solve_cg_with_inverse_action(matrix,rhs,options,
         {&h,[](void* self,std::span<const double> b,std::span<double> x){
