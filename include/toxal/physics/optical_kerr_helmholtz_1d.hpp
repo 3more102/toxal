@@ -50,4 +50,46 @@ struct KerrHelmholtz1DResult {
     double wavelength_m,double incident_index,double exit_index,
     std::span<const double> nodes_m,std::span<const KerrHelmholtz1DCell>,
     const KerrHelmholtz1DOptions& options={});
+// Local pseudo-arclength tracing of the same normalized scalar discrete
+// equations. Dense bordered Newton, intentionally bounded to 129 nodes.
+// Curve coordinate metric is RMS complex field plus coefficient fraction.
+struct KerrHelmholtzBranchOptions1D {
+    KerrHelmholtz1DOptions bounds{};
+    double initial_arclength{.05},minimum_arclength{1e-5},maximum_arclength{.12};
+    unsigned maximum_points{80},maximum_attempts{200};
+    bool compute_condition_estimate{false}; // numeric dense augmented infinity norm
+};
+enum class KerrHelmholtzBranchStatus1D {
+    PointLimit,AttemptLimit,InitialPointFailed,StepUnderflow,ParameterOrConstitutiveBoundary,TangentFailure
+};
+enum class KerrHelmholtzBranchStepStatus1D {
+    Accepted,Boundary,CorrectorLimit,LineSearchFailure,AugmentedJacobianFailure,LocalityFailure
+};
+struct KerrHelmholtzBranchPoint1D {
+    std::vector<Complex> electric_field;
+    std::vector<Complex> arclength_field_tangent;
+    double fraction{},arclength_parameter_tangent{},scaled_residual{},tangent_defect{};
+    double arc_constraint_defect{},predictor_correction_rms{},accepted_arclength{};
+    double augmented_min_scaled_pivot{},augmented_condition_inf_estimate{}; // zero if not computed
+    double maximum_field_amplitude{},maximum_relative_constitutive_shift{};
+    unsigned newton_iterations{},line_search_evaluations{};
+};
+struct KerrHelmholtzBranchAttempt1D {
+    double step{},predicted_fraction{};
+    KerrHelmholtzBranchStepStatus1D status{};
+};
+struct KerrHelmholtzBranchResult1D {
+    std::vector<KerrHelmholtzBranchPoint1D> points;
+    std::vector<KerrHelmholtzBranchAttempt1D> attempts;
+    KerrHelmholtzBranchStatus1D status{};
+    unsigned parameter_tangent_sign_changes{}; // local observed reversals; not global branch/stability proof
+};
+// Tangent predictor, bordered Newton corrector with arclength orthogonality,
+// finite physical-normalization bounds, local trust radius and explicit stop.
+// No guarantee of crossing arbitrary folds, unique branch, time stability,
+// physical bistability, or real intensity normalization.
+[[nodiscard]] KerrHelmholtzBranchResult1D trace_kerr_helmholtz_branch_1d(
+    double wavelength_m,double incident_index,double exit_index,
+    std::span<const double> nodes_m,std::span<const KerrHelmholtz1DCell>,
+    const KerrHelmholtzBranchOptions1D& options={});
 } // namespace toxal::optics

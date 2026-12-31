@@ -72,9 +72,28 @@ for f in g4-cpml g4-robust; do cmp "$out/${f}1.csv" "$out/${f}2.csv"; cmp "$out/
 for item in cells.csv history.csv nodes.csv summary.csv oracle-elements.csv oracle-modes.csv oracle-overlap.csv; do cmp "$out/g4-waveguide1/$item" "$out/g4-waveguide2/$item"; done
 for item in summary.csv fields.csv; do cmp "$out/g4-radial1/$item" "$out/g4-radial2/$item"; done
 cmp "$out/g4-radial1-reference/reference.csv" "$out/g4-radial2-reference/reference.csv"
+# Generation4 wave3 independent references: branch tracking, continuation, sheet-charge, flux.
+for i in 1 2; do
+  "$build/toxal_g4_cavity_tracking_benchmark" "$out/g4-tracking$i"
+  python "$src/verification/experiments/scalar_cavity_tracking_2d/oracle.py" "$out/g4-tracking$i" >"$out/g4-tracking$i.oracle.log"
+  "$build/toxal_g4_kerr_branch_benchmark" "$out/g4-branch$i"
+  python "$src/verification/experiments/kerr_helmholtz_branch_1d/oracle.py" "$out/g4-branch$i" "$out/g4-branch$i-reference" >"$out/g4-branch$i.oracle.log"
+  "$build/toxal_g4_semiconductor_sheet_benchmark" >"$out/g4-sheet$i.csv"
+  python "$src/verification/semiconductor_sheet_charge_1d/oracle.py" "$out/g4-sheet$i.csv" "$out/g4-sheet$i-oracle.csv" >"$out/g4-sheet$i.oracle.log"
+  "$build/toxal_g4_electrothermal_budget_benchmark" >"$out/g4-adapt-budget$i.csv"
+  python "$src/verification/adaptive_electrothermal_budget_3d/oracle.py" "$out/g4-adapt-budget$i.csv" "$out/g4-adapt-budget$i-oracle.csv" >"$out/g4-adapt-budget$i.oracle.log"
+  "$build/toxal_g4_equilibrated_flux_benchmark" "$out/g4-flux$i"
+  python "$src/verification/experiments/equilibrated_flux_3d/oracle.py" "$out/g4-flux$i" >"$out/g4-flux$i.oracle.log"
+done
+for f in audits.csv candidates.csv cells.csv eigen.csv fields.csv groups.csv matches.csv nodes.csv oracle-assignment.csv oracle-audits.csv oracle-eigen.csv oracle-margins.csv oracle-provisional.csv oracle-scores.csv provisional.csv summary.csv; do cmp "$out/g4-tracking1/$f" "$out/g4-tracking2/$f"; done
+for f in summary.csv points.csv fields.csv cells.csv attempts.csv; do cmp "$out/g4-branch1/$f" "$out/g4-branch2/$f"; done
+for f in reference.csv folds.csv three_roots.csv; do cmp "$out/g4-branch1-reference/$f" "$out/g4-branch2-reference/$f"; done
+cmp "$out/g4-sheet1.csv" "$out/g4-sheet2.csv"; cmp "$out/g4-sheet1-oracle.csv" "$out/g4-sheet2-oracle.csv"
+cmp "$out/g4-adapt-budget1.csv" "$out/g4-adapt-budget2.csv"; cmp "$out/g4-adapt-budget1-oracle.csv" "$out/g4-adapt-budget2-oracle.csv"
+for f in cells.csv faces.csv nodes.csv oracle-cells.csv oracle-faces.csv oracle-summary.csv summary.csv; do cmp "$out/g4-flux1/$f" "$out/g4-flux2/$f"; done
 # Verify installed, relocated dependency propagation and exact CSR results.
 CMAKE_BIN="$cmake_bin" CTEST_BIN="$ctest_bin" bash "$src/verification/experiments/installed_parallel_consumer/verify.sh" "$build" "$out/installed"
 (
  cd "$out"
- sha256sum run1/*.csv oracle.csv ctest.log installed/ctest.log installed/repeat.log optical-electrothermal1/*.csv optical-electrothermal1/*.vtk optical-electrothermal-reference/*.csv scalar-cavity1/*.csv uq1.csv uq1-oracle.csv rom1/*.csv rom1-reference/*.csv certified-planar1/*.csv g4-lorentz1.csv g4-lorentz1-oracle.csv g4-cpml1.csv g4-cpml1-oracle.csv g4-robust1.csv g4-robust1-oracle.csv g4-waveguide1/*.csv g4-radial1/*.csv g4-radial1-reference/*.csv > SHA256SUMS
+ sha256sum run1/*.csv oracle.csv ctest.log installed/ctest.log installed/repeat.log optical-electrothermal1/*.csv optical-electrothermal1/*.vtk optical-electrothermal-reference/*.csv scalar-cavity1/*.csv uq1.csv uq1-oracle.csv rom1/*.csv rom1-reference/*.csv certified-planar1/*.csv g4-lorentz1.csv g4-lorentz1-oracle.csv g4-cpml1.csv g4-cpml1-oracle.csv g4-robust1.csv g4-robust1-oracle.csv g4-waveguide1/*.csv g4-radial1/*.csv g4-radial1-reference/*.csv g4-tracking1/*.csv g4-branch1/*.csv g4-branch1-reference/*.csv g4-sheet1.csv g4-sheet1-oracle.csv g4-flux1/*.csv g4-adapt-budget1.csv g4-adapt-budget1-oracle.csv > SHA256SUMS
 )

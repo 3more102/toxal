@@ -93,6 +93,8 @@ add_library(toxal_core
     src/physics/waveguide_modes_2d.cpp
     src/physics/adaptive_waveguide_2d.cpp
     src/physics/scalar_optical_cavity_2d.cpp
+    src/physics/scalar_cavity_tracking_2d.cpp
+    src/fem/equilibrated_flux_3d.cpp
     src/physics/maxwell_closed_response_3d.cpp
     src/physics/maxwell_closed_error_bound_3d.cpp
     src/physics/optical_kerr_helmholtz_1d.cpp
@@ -317,6 +319,8 @@ if(TOXAL_BUILD_TESTS)
         tests/test_maxwell_cavity_audit_3d.cpp
         tests/test_lorentz_dielectric_fit.cpp
         tests/test_adaptive_waveguide_2d.cpp
+        tests/test_scalar_cavity_tracking_2d.cpp
+        tests/test_equilibrated_flux_3d.cpp
         tests/test_electrothermal_reduced_basis_3d.cpp
         tests/test_shifted_ic0.cpp
         tests/test_shifted_ic0_checkpoint.cpp
@@ -970,6 +974,38 @@ if(TOXAL_BUILD_TESTS)
     toxal_assert_unique_target_sources(toxal_maxwell_closed_response_3d_tests)
     add_test(NAME toxal_maxwell_closed_response_3d_tests COMMAND toxal_maxwell_closed_response_3d_tests)
 
+    add_executable(toxal_optical_kerr_helmholtz_branch_1d_tests tests/test_optical_kerr_helmholtz_branch_1d.cpp)
+    target_link_libraries(toxal_optical_kerr_helmholtz_branch_1d_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_optical_kerr_helmholtz_branch_1d_tests)
+    toxal_assert_unique_target_sources(toxal_optical_kerr_helmholtz_branch_1d_tests)
+    add_test(NAME toxal_optical_kerr_helmholtz_branch_1d_tests COMMAND toxal_optical_kerr_helmholtz_branch_1d_tests)
+
+    add_executable(toxal_semiconductor_sheet_charge_1d_tests tests/test_semiconductor_sheet_charge_1d.cpp)
+    target_link_libraries(toxal_semiconductor_sheet_charge_1d_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_semiconductor_sheet_charge_1d_tests)
+    toxal_assert_unique_target_sources(toxal_semiconductor_sheet_charge_1d_tests)
+    add_test(NAME toxal_semiconductor_sheet_charge_1d_tests COMMAND toxal_semiconductor_sheet_charge_1d_tests)
+
+    add_executable(toxal_g4_cavity_tracking_benchmark verification/experiments/scalar_cavity_tracking_2d/benchmark.cpp)
+    target_link_libraries(toxal_g4_cavity_tracking_benchmark PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_g4_cavity_tracking_benchmark)
+    toxal_assert_unique_target_sources(toxal_g4_cavity_tracking_benchmark)
+
+    add_executable(toxal_g4_kerr_branch_benchmark verification/experiments/kerr_helmholtz_branch_1d/driver.cpp)
+    target_link_libraries(toxal_g4_kerr_branch_benchmark PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_g4_kerr_branch_benchmark)
+    toxal_assert_unique_target_sources(toxal_g4_kerr_branch_benchmark)
+
+    add_executable(toxal_g4_semiconductor_sheet_benchmark verification/semiconductor_sheet_charge_1d/driver.cpp)
+    target_link_libraries(toxal_g4_semiconductor_sheet_benchmark PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_g4_semiconductor_sheet_benchmark)
+    toxal_assert_unique_target_sources(toxal_g4_semiconductor_sheet_benchmark)
+
+    add_executable(toxal_g4_equilibrated_flux_benchmark verification/experiments/equilibrated_flux_3d/benchmark.cpp)
+    target_link_libraries(toxal_g4_equilibrated_flux_benchmark PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_g4_equilibrated_flux_benchmark)
+    toxal_assert_unique_target_sources(toxal_g4_equilibrated_flux_benchmark)
+
     add_executable(toxal_optical_kerr_helmholtz_1d_tests tests/test_main.cpp tests/test_optical_kerr_helmholtz_1d.cpp)
     target_link_libraries(toxal_optical_kerr_helmholtz_1d_tests PRIVATE TOXAL::Core)
     toxal_enable_warnings(toxal_optical_kerr_helmholtz_1d_tests)
@@ -1003,6 +1039,17 @@ if(TOXAL_BUILD_TESTS)
     target_link_libraries(toxal_scalar_cavity_layout_2d_benchmark PRIVATE TOXAL::Core)
     toxal_enable_warnings(toxal_scalar_cavity_layout_2d_benchmark)
     toxal_assert_unique_target_sources(toxal_scalar_cavity_layout_2d_benchmark)
+
+    add_executable(toxal_adaptive_electrothermal_budget_3d_tests tests/test_adaptive_electrothermal_budget_3d.cpp)
+    target_link_libraries(toxal_adaptive_electrothermal_budget_3d_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_adaptive_electrothermal_budget_3d_tests)
+    toxal_assert_unique_target_sources(toxal_adaptive_electrothermal_budget_3d_tests)
+    add_test(NAME toxal_adaptive_electrothermal_budget_3d_tests COMMAND toxal_adaptive_electrothermal_budget_3d_tests)
+
+    add_executable(toxal_g4_electrothermal_budget_benchmark verification/adaptive_electrothermal_budget_3d/driver.cpp)
+    target_link_libraries(toxal_g4_electrothermal_budget_benchmark PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_g4_electrothermal_budget_benchmark)
+    toxal_assert_unique_target_sources(toxal_g4_electrothermal_budget_benchmark)
 
     add_executable(toxal_adaptive_stationary_electrothermal_3d_tests tests/test_adaptive_stationary_electrothermal_3d.cpp)
     target_link_libraries(toxal_adaptive_stationary_electrothermal_3d_tests PRIVATE TOXAL::Core)
