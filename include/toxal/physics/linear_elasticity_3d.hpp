@@ -5,6 +5,7 @@
 
 #include <array>
 #include <cstddef>
+#include <span>
 #include <vector>
 
 namespace toxal::physics {
@@ -73,5 +74,28 @@ struct LinearElasticity3DResult {
     const LinearElasticity3DProblem& problem,
     const linalg::SolverOptions& solver_options = {}
 );
+
+// Sensitivity of J = sum_node weights[node] dot displacement[node] with
+// fixed elastic materials, constraints, geometry and nonthermal loads.
+// Temperature change and expansion coefficients are independent cell inputs;
+// both arrays must be supplied. The adjoint has homogeneous prescribed DOFs,
+// including when the primal has nonzero prescribed displacement.
+struct ElasticThermalSensitivity3DResult {
+    LinearElasticity3DResult forward;
+    linalg::SolverResult adjoint; // Cartesian DOFs, mesh node order
+    double objective{};
+    std::vector<double> d_objective_d_cell_temperature;
+    std::vector<double> d_objective_d_cell_expansion;
+};
+
+// One native stiffness assembly, two linear solves using the same eliminated
+// symmetric matrix; IC(0), when selected, is cached across the two solves.
+// Throws on nonconverged primal or adjoint. This is a prescribed eigenstrain
+// derivative, not a heat-equation, constitutive or shape sensitivity.
+[[nodiscard]] ElasticThermalSensitivity3DResult
+solve_elastic_thermal_sensitivity_3d(
+    const LinearElasticity3DProblem& problem,
+    std::span<const ElasticVector3D> objective_weights,
+    const linalg::SolverOptions& solver_options = {});
 
 } // namespace toxal::physics

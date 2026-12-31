@@ -221,15 +221,24 @@ void require_rigid_mode_anchors(
     };
 }
 
-} // namespace
-
-LinearElasticity3DResult solve_linear_elasticity_3d(
+LinearElasticity3DResult solve_impl(
     const LinearElasticity3DProblem& problem,
-    const linalg::SolverOptions& solver_options
+    const linalg::SolverOptions& solver_options,
+    std::span<const ElasticVector3D> objective_weights,
+    ElasticThermalSensitivity3DResult* sensitivity
 ) {
     problem.mesh.validate();
     const auto node_count = problem.mesh.nodes.size();
     const auto cell_count = problem.mesh.elements.size();
+    if (sensitivity && (objective_weights.size() != node_count ||
+        problem.cell_thermal_expansion_per_kelvin.size() != cell_count ||
+        problem.cell_temperature_change_kelvin.size() != cell_count ||
+        !std::all_of(objective_weights.begin(), objective_weights.end(),
+                     [](const auto& w) { return finite(w); }))) {
+        throw std::invalid_argument(
+            "Elastic thermal sensitivity requires finite nodal weights and both thermal cell arrays.");
+    }
+
     if (node_count > std::numeric_limits<std::size_t>::max() / 3U) {
         throw std::length_error("3D elasticity DOF count overflows.");
     }
@@ -417,7 +426,55 @@ LinearElasticity3DResult solve_linear_elasticity_3d(
         for (std::size_t row = 0; row < dof; ++row) {
             if (prescribed[row]) initial[row] = rhs[row] = *prescribed[row];
         }
-        return linalg::solve_conjugate_gradient(matrix, rhs, solver_options, initial);
+        if (!sensitivity) {
+            return linalg::solve_conjugate_gradient(matrix, rhs, solver_options, initial);
+        }
+        linalg::CachedConjugateGradient solver;
+        auto forward = solver.solve(matrix, rhs, solver_options, initial);
+        if (!forward.converged) {
+            throw std::runtime_error("Elastic thermal sensitivity primal solve did not converge.");
+        }
+        std::vector<double> adjoint_rhs(dof, 0.0);
+        long double objective = 0.;
+        for (std::size_t row = 0; row < dof; ++row) {
+            const auto weight = objective_weights[row / 3U][row % 3U];
+            objective += static_cast<long double>(weight) * forward.solution[row];
+            if (!prescribed[row]) adjoint_rhs[row] = weight;
+        }
+        const auto checked = [](long double value) {
+            if (!std::isfinite(value) ||
+                std::abs(value) > static_cast<long double>(std::numeric_limits<double>::max())) {
+                throw std::overflow_error("Elastic thermal sensitivity is outside double range.");
+            }
+            return static_cast<double>(value);
+        };
+        sensitivity->objective = checked(objective);
+        sensitivity->adjoint = solver.solve(matrix, adjoint_rhs, solver_options);
+        if (!sensitivity->adjoint.converged) {
+            throw std::runtime_error("Elastic thermal sensitivity adjoint solve did not converge.");
+        }
+        sensitivity->d_objective_d_cell_temperature.reserve(cell_count);
+        sensitivity->d_objective_d_cell_expansion.reserve(cell_count);
+        for (std::size_t e = 0; e < cell_count; ++e) {
+            const auto& g = geometries[e];
+            const auto& mat = materials[e];
+            long double divergence = 0.;
+            for (std::size_t a = 0; a < 4U; ++a) {
+                const auto node = problem.mesh.elements[e][a];
+                for (std::size_t i = 0; i < 3U; ++i) {
+                    divergence += static_cast<long double>(
+                        sensitivity->adjoint.solution[3U * node + i]) * g.gradients[a][i];
+                }
+            }
+            const long double common = std::abs(static_cast<long double>(
+                g.signed_jacobian_determinant)) / 6.0L *
+                (3.0L * mat.lambda + 2.0L * mat.mu) * divergence;
+            sensitivity->d_objective_d_cell_temperature.push_back(
+                checked(common * expansion[e]));
+            sensitivity->d_objective_d_cell_expansion.push_back(
+                checked(common * delta_temperature[e]));
+        }
+        return forward;
     }();
     result.displacement.resize(node_count);
     for (std::size_t node = 0; node < node_count; ++node) {
@@ -478,6 +535,25 @@ LinearElasticity3DResult solve_linear_elasticity_3d(
         result.cell_strain.push_back(strain);
         result.cell_stress.push_back(stress);
     }
+    return result;
+}
+
+} // namespace
+
+LinearElasticity3DResult solve_linear_elasticity_3d(
+    const LinearElasticity3DProblem& problem,
+    const linalg::SolverOptions& solver_options
+) {
+    return solve_impl(problem, solver_options, {}, nullptr);
+}
+
+ElasticThermalSensitivity3DResult solve_elastic_thermal_sensitivity_3d(
+    const LinearElasticity3DProblem& problem,
+    std::span<const ElasticVector3D> objective_weights,
+    const linalg::SolverOptions& solver_options
+) {
+    ElasticThermalSensitivity3DResult result;
+    result.forward = solve_impl(problem, solver_options, objective_weights, &result);
     return result;
 }
 
