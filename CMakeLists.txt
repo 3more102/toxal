@@ -44,6 +44,7 @@ add_library(toxal_core
     src/physics/planar_photothermal_3d.cpp
     src/physics/cartesian_optical_heat_3d.cpp
     src/physics/cartesian_tetra_heat_3d.cpp
+    src/physics/optical_electrothermal_3d.cpp
     src/physics/thermo_optic_3d.cpp
     src/physics/maxwell_cavity_3d.cpp
     src/physics/maxwell_cavity_sparse_3d.cpp
@@ -685,6 +686,13 @@ if(TOXAL_BUILD_TESTS)
     toxal_enable_warnings(toxal_fvm_cell_transfer_3d_reference)
     toxal_assert_unique_target_sources(toxal_fvm_cell_transfer_3d_reference)
     add_test(NAME toxal_fvm_cell_transfer_3d_reference COMMAND toxal_fvm_cell_transfer_3d_reference)
+
+    add_executable(toxal_optical_electrothermal_3d_reference
+        tests/test_main.cpp tests/test_optical_electrothermal_3d.cpp)
+    target_link_libraries(toxal_optical_electrothermal_3d_reference PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_optical_electrothermal_3d_reference)
+    add_test(NAME toxal_optical_electrothermal_3d_reference
+        COMMAND toxal_optical_electrothermal_3d_reference)
 
     add_executable(toxal_cartesian_optical_heat_3d_reference
         verification/experiments/verify_cartesian_optical_heat_3d.cpp)
