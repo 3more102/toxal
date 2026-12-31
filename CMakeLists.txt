@@ -65,6 +65,7 @@ add_library(toxal_core
     src/fvm/conservative_cell_transfer_3d.cpp
     src/fem/p1_flux_3d.cpp
     src/fem/equilibrated_flux_3d.cpp
+    src/fem/rt1_flux_3d.cpp
     src/fem/interior_flux_jumps_3d.cpp
     src/fem/residual_error_estimator_3d.cpp
     src/fem/adaptive_diffusion_3d.cpp
@@ -344,6 +345,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_cell_conduction_3d.cpp
         tests/test_p1_flux_3d.cpp
         tests/test_equilibrated_flux_3d.cpp
+        tests/test_rt1_flux_3d.cpp
         tests/test_interior_flux_jumps_3d.cpp
         tests/test_residual_error_estimator_3d.cpp
         tests/test_adaptive_diffusion_3d.cpp
@@ -1264,3 +1266,9 @@ install(FILES
     "${CMAKE_CURRENT_BINARY_DIR}/TOXALConfigVersion.cmake"
     DESTINATION "${TOXAL_INSTALL_CMAKE_DIR}"
 )
+
+if(TOXAL_BUILD_TESTS)
+    add_executable(toxal_rt1_flux_3d_reference tests/test_main.cpp tests/test_rt1_flux_3d.cpp tests/test_equilibrated_flux_3d.cpp)
+    target_link_libraries(toxal_rt1_flux_3d_reference PRIVATE toxal_core)
+    add_test(NAME toxal_rt1_flux_3d_reference COMMAND toxal_rt1_flux_3d_reference)
+endif()

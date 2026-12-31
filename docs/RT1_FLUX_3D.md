@@ -1,0 +1,12 @@
+# Conservative RT1 reconstruction from declared traces
+
+This is the local polynomial reconstruction stage, not a PDE solver, flux estimator from arbitrary P1 temperatures, or mesh optimizer. Inputs are one shared linear normal trace per canonical face (three physical flux-density values at sorted face vertices, oriented outward from the lowest-index owner), and one affine source per tetrahedron (four vertex values). A separate global method or exact manufactured reference must supply compatible face means. The native API rejects inconsistent cell mean divergence and net outward flux before constructing the field; it also reports actual stored field trace and divergence audit results separately.
+
+For each tetrahedron the linear normal restrictions on the three incident faces at a vertex determine the physical vector at that vertex by a 3×3 solve. Write x_i as physical tetrahedron vertices, b_i as barycentric coordinates, f_i as affine divergence vertex values, and R=x−x_0. The field is
+
+    q(x) = sum_i b_i q_i + ( R*(f(x)-f_0)
+              - sum_i b_i*(x_i-x_0)*(f_i-f_0) ) / 4.
+
+The quadratic part has zero normal trace on every face: the normal component of R is constant on a planar face and the quadratic term therefore has linear normal trace already removed by interpolation. It is in RT1=[P1]^3 + R P1. Its divergence adds the prescribed affine slope because div(R*(f-f0))=4(f-f0). The remaining constant is fixed by net mean compatibility, via the divergence theorem. One shared trace guarantees normal continuity; tangential components need not coincide. The same formulas work under reversed vertex ordering. The implementation uses wide intermediate calculations but no rigorous interval enclosure; audit tolerances are numerical checks, and near-degenerate geometries can fail.
+
+The supplied synthetic manufactured comparison uses q=k(x²,y²,z²), matching temperature T=−(x³+y³+z³)/3 with constant conductivity k and f=2k(x+y+z). Face normal traces are L2 projected analytically (exact cubic triangle quadrature), and affine f exactly. This is a trace-to-volume numerical test, not an inference from a solved temperature field. Independently, Python exactly integrates barycentric triple moments and directly solves 12-coefficient linear polynomial systems with the known divergence quadratic term. RT0 comparator uses the same face mean quantities, not a separate PDE solve. Exact degree-four tetrahedral quadrature integrates the squared field differences. No physical or continuum certification.
