@@ -281,6 +281,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_conservative_face_heat_3d.cpp
         tests/test_linear_elasticity_3d.cpp
         tests/test_electrostatics_3d.cpp
+        tests/test_electrostatic_si_defaults_3d.cpp
         tests/test_electrothermal_3d.cpp
         tests/test_electrical_terminal_power_3d.cpp
         tests/test_nonlinear_electrothermal_3d.cpp

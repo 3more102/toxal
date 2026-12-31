@@ -60,7 +60,7 @@ struct CapacitanceMatrix3D {
 [[nodiscard]] CapacitanceMatrix3D extract_capacitance_matrix_3d(
     const Electrostatics3DProblem& dielectric_problem,
     std::span<const ElectrodeBoundaryGroup3D> electrodes,
-    const linalg::SolverOptions& solver_options = {}
+    const linalg::SolverOptions& solver_options = electrostatics_3d_solver_defaults()
 );
 
 
@@ -109,7 +109,7 @@ evaluate_discrete_electrode_reactions_3d(
 [[nodiscard]] CapacitanceMatrix3D extract_discrete_capacitance_matrix_3d(
     const Electrostatics3DProblem& dielectric_problem,
     std::span<const ElectrodeBoundaryGroup3D> electrodes,
-    const linalg::SolverOptions& solver_options = {}
+    const linalg::SolverOptions& solver_options = electrostatics_3d_solver_defaults()
 );
 
 } // namespace toxal::physics

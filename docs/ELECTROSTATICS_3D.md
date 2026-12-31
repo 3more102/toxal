@@ -341,3 +341,24 @@ boundary flux is still available unchanged for comparisons.
 ## Scope and limitations
 
 This is an experimental electrostatic Poisson interface, not a general Maxwell solver. It supports straight first-order tetrahedra, scalar or symmetric positive-definite tensor permittivity, optional per-cell material data, fixed potentials and prescribed normal displacement. It does not yet implement floating conductor boundary constraints inside the FEM solve, surface-charge unknowns, nonlinear dielectric response, AC or transient Maxwell equations, or a locally equilibrated displacement field. Per-cell D is a constitutive element average, not an equilibrated face flux or a Gauss-law error estimator. This prototype is not production-certified.
+
+## Default linear solver convergence for SI-scale geometries
+
+The native 3D electrostatic field solve, both capacitance matrix extraction
+functions, and the floating-electrode field reconstruction / Schur solve
+default to `electrostatics_3d_solver_defaults()`. This uses CG with Jacobi
+preconditioning, relative tolerance 1e-10 and zero absolute residual floor.
+Electrostatic free-node residuals have units of coulombs; a fixed absolute
+floor appropriate to another PDE can accept a nonzero charge residual at
+iteration zero for micrometre-size passive dielectric meshes. Relative-only
+convergence avoids that early-exit mechanism without changing the assembly,
+physical field, charge, or energy units.
+
+An exactly zero initial residual can still converge at iteration zero.
+An explicitly supplied `linalg::SolverOptions` is honored unchanged:
+choose a physical absolute tolerance deliberately when using one, and
+inspect `linear_solver.converged`, the iteration count and residual.
+Neither convergence nor the new defaults guarantee accuracy on arbitrarily
+ill-conditioned meshes, arbitrary coefficient contrasts or all finite
+floating-point scales. Use mesh convergence and independent verification.
+This numerical policy is not a hardware or dielectric qualification.
