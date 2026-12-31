@@ -196,4 +196,94 @@ SemiconductorDriftDiffusion1DResult solve_semiconductor_drift_diffusion_1d(
     out.converged=true;out.stop_reason=SemiconductorTransportStopReason1D::TargetSatisfied;
     return out;
 }
+
+SemiconductorSheetChargeResult1D solve_semiconductor_drift_diffusion_sheet_charge_1d(
+    const SemiconductorDriftDiffusion1DProblem& p,std::span<const SemiconductorFixedSheetCharge1D> sheets,
+    const SemiconductorDriftDiffusion1DOptions& options){
+    const size_t n=p.net_doping_per_m3.size();
+    if(n<3||n>1000001||!positive(p.length_m)||sheets.size()>n-2)
+        throw std::invalid_argument("invalid sheet charge grid");
+    std::vector<SemiconductorFixedSheetCharge1D> sorted(sheets.begin(),sheets.end());
+    std::sort(sorted.begin(),sorted.end(),[](auto a,auto b){return a.node<b.node;});
+    const W dx=static_cast<W>(p.length_m)/(n-1);
+    std::vector<W> fixed(n,0);
+    auto effective=p;
+    for(size_t j=0;j<sorted.size();j++){
+        const auto a=sorted[j];
+        if(!a.node||a.node>=n-1||!std::isfinite(a.charge_C_m2)||!std::isfinite(p.net_doping_per_m3[a.node])||(j&&a.node==sorted[j-1].node))
+            throw std::invalid_argument("invalid or duplicate interior sheet charge");
+        fixed[a.node]=a.charge_C_m2;
+        // One node-centered control-volume source represents the fixed
+        // sheet. Only the interior Poisson source changes; endpoint
+        // neutral carrier contact constraints remain original.
+        effective.net_doping_per_m3[a.node]=narrow(static_cast<W>(p.net_doping_per_m3[a.node])+fixed[a.node]/(q*dx));
+    }
+    SemiconductorSheetChargeResult1D out;
+    out.equilibrium_requested=p.left_bias_V==p.right_bias_V;
+    out.transport=solve_semiconductor_drift_diffusion_1d(effective,options);
+    auto& t=out.transport;if(!t.converged)return out;
+    const W vt=t.thermal_voltage_V,ni=p.intrinsic_density_per_m3,ep=eps0*p.relative_permittivity;
+    std::vector<W> bulk(n),prebulk(n+1),presheet(n+1),absbulk(n+1),abssheet(n+1);
+    std::vector<W> displacement(n-1);
+    for(size_t i=0;i<n;i++){
+        const W en=t.electron_density_per_m3[i],hp=t.hole_density_per_m3[i],d=p.net_doping_per_m3[i];
+        const W weight=(i==0||i+1==n)?.5L:1.L;
+        bulk[i]=q*dx*weight*(d+hp-en);
+        prebulk[i+1]=prebulk[i]+bulk[i];presheet[i+1]=presheet[i]+fixed[i];
+        absbulk[i+1]=absbulk[i]+std::abs(bulk[i]);abssheet[i+1]=abssheet[i]+std::abs(fixed[i]);
+        if(i==0||i+1==n)out.maximum_contact_neutrality_defect=std::max(out.maximum_contact_neutrality_defect,
+            narrow(std::abs(d+hp-en)/std::max({ni,std::abs(d),en,hp})));
+        if(out.equilibrium_requested)out.maximum_equilibrium_log_mass_action_defect=std::max(
+            out.maximum_equilibrium_log_mass_action_defect,narrow(std::abs(std::log(en/ni)+std::log(hp/ni))));
+        if(i+1<n)displacement[i]=ep*t.face_electric_field_V_per_m[i];
+    }
+    const W Ql=t.left_terminal_charge_C_m2,Qr=t.right_terminal_charge_C_m2;
+    const W global=Ql+Qr+prebulk[n]+presheet[n];
+    const W scale=std::max(q*ni*p.length_m,std::abs(Ql)+std::abs(Qr)+absbulk[n]+abssheet[n]);
+    out.total_bulk_charge_C_m2=narrow(prebulk[n]);out.total_sheet_charge_C_m2=narrow(presheet[n]);
+    out.total_neutrality_defect_C_m2=narrow(global);out.normalized_neutrality_defect=narrow(std::abs(global)/scale);
+    W worst=std::max({static_cast<W>(out.normalized_neutrality_defect),
+                     static_cast<W>(out.maximum_contact_neutrality_defect),
+                     static_cast<W>(out.maximum_equilibrium_log_mass_action_defect)});
+    std::vector<W> suffix_bulk(n+1),suffix_sheet(n+1),suffix_absbulk(n+1),suffix_abssheet(n+1);
+    for(size_t i=n;i-->0;){
+        // Independent backward sums avoid subtraction of large prefixes.
+        suffix_bulk[i]=suffix_bulk[i+1]+bulk[i];suffix_sheet[i]=suffix_sheet[i+1]+fixed[i];
+        suffix_absbulk[i]=suffix_absbulk[i+1]+std::abs(bulk[i]);suffix_abssheet[i]=suffix_abssheet[i+1]+std::abs(fixed[i]);
+    }
+    auto opposing_scale=[&](size_t i,bool holes){
+        const W delta=(static_cast<W>(t.potential_V[i+1])-t.potential_V[i])/vt;
+        const W bp=bernoulli(delta),bm=bernoulli(-delta);
+        const auto& density=holes?t.hole_density_per_m3:t.electron_density_per_m3;
+        const W mob=holes?p.hole_mobility_m2_Vs:p.electron_mobility_m2_Vs;
+        return q*mob*vt/dx*std::max({ni,bp*density[holes?i:i+1],bm*density[holes?i+1:i]});
+    };
+    for(auto a:sorted){
+        const size_t i=a.node;
+        const W Dl=displacement[i-1],Dr=displacement[i];
+        const W jump=Dr-Dl-bulk[i]-fixed[i];
+        const W jump_scale=std::max(q*ni*dx,std::abs(Dl)+std::abs(Dr)+std::abs(bulk[i])+std::abs(fixed[i]));
+        const W left=Ql+prebulk[i]+presheet[i]-Dl,right=Qr+suffix_bulk[i+1]+suffix_sheet[i+1]+Dr;
+        const W left_scale=std::max(q*ni*dx*i,std::abs(Ql)+std::abs(Dl)+absbulk[i]+abssheet[i]);
+        const W right_scale=std::max(q*ni*dx*(n-1-i),std::abs(Qr)+std::abs(Dr)+suffix_absbulk[i+1]+suffix_abssheet[i+1]);
+        const W ej=static_cast<W>(t.face_electron_current_A_m2[i])-t.face_electron_current_A_m2[i-1];
+        const W hj=static_cast<W>(t.face_hole_current_A_m2[i])-t.face_hole_current_A_m2[i-1];
+        const W curr=std::max(std::abs(ej)/std::max(opposing_scale(i,false),opposing_scale(i-1,false)),
+                              std::abs(hj)/std::max(opposing_scale(i,true),opposing_scale(i-1,true)));
+        const W n_jump=std::abs(jump)/jump_scale,n_reg=std::max(std::abs(left)/left_scale,std::abs(right)/right_scale);
+        worst=std::max({worst,n_jump,n_reg,curr});
+        out.interfaces.push_back({i,t.coordinates_m[i],narrow(fixed[i]),narrow(bulk[i]),narrow(Dl),narrow(Dr),
+            narrow(jump),narrow(n_jump),narrow(prebulk[i]),narrow(presheet[i]),narrow(suffix_bulk[i+1]),narrow(suffix_sheet[i+1]),
+            narrow(left),narrow(right),narrow(n_reg),narrow(ej),narrow(hj),narrow(curr)});
+    }
+    // Output-boundary doubles add rounding to the native extended-precision
+    // checks. Relative audit is explicit and never normalized by zero current.
+    out.audit_passed=worst<=std::max(32*static_cast<W>(options.relative_tolerance),128*static_cast<W>(std::numeric_limits<double>::epsilon()));
+    if(!out.audit_passed){
+        t.converged=false;t.stop_reason=SemiconductorTransportStopReason1D::ConservationFailure;
+        t.coordinates_m.clear();t.potential_V.clear();t.electron_density_per_m3.clear();t.hole_density_per_m3.clear();
+        t.face_electric_field_V_per_m.clear();t.face_electron_current_A_m2.clear();t.face_hole_current_A_m2.clear();
+    }
+    return out;
+}
 }
