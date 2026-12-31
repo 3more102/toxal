@@ -247,6 +247,8 @@ if(TOXAL_BUILD_TESTS)
         tests/test_csr_matrix.cpp
         tests/test_conjugate_gradient.cpp
         tests/test_incomplete_cholesky.cpp
+        tests/test_shifted_ic0.cpp
+        tests/test_shifted_ic0_checkpoint.cpp
         tests/test_bicgstab.cpp
         tests/test_gmres.cpp
         tests/test_sparse_symmetric_eigen.cpp

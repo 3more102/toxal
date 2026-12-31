@@ -5,6 +5,7 @@
 #include "krylov_dot.hpp"
 #include "krylov_norm.hpp"
 #include "shared_matrix_cg_cache.hpp"
+#include <array>
 
 #include <algorithm>
 #include <chrono>
@@ -110,11 +111,14 @@ SolverResult solve_conjugate_gradient_impl(
     }
     if (options.preconditioner != PreconditionerType::None &&
         options.preconditioner != PreconditionerType::Jacobi &&
-        options.preconditioner != PreconditionerType::IncompleteCholesky0) {
+        options.preconditioner != PreconditionerType::IncompleteCholesky0 &&
+        options.preconditioner != PreconditionerType::ShiftedIncompleteCholesky0) {
         throw std::invalid_argument("Unsupported conjugate-gradient preconditioner.");
     }
 
     std::optional<IncompleteCholesky0> incomplete_factor;
+    double used_shift = 0.0;
+    std::size_t shift_attempts = 0;
     std::vector<double> jacobi_diagonal;
     {
         CgStage setup(timings ? &timings->setup_seconds : nullptr);
@@ -125,6 +129,22 @@ SolverResult solve_conjugate_gradient_impl(
                     throw std::invalid_argument(
                         "Jacobi preconditioning requires a finite, strictly positive diagonal."
                     );
+                }
+            }
+        } else if (options.preconditioner == PreconditionerType::ShiftedIncompleteCholesky0) {
+            // Use strict IC(0) when possible; otherwise apply a bounded
+            // sequence of dimensionless positive diagonal shifts to M,
+            // never to A. Other validation errors propagate immediately.
+            constexpr std::array shifts{0.0, 1.0e-4, 1.0e-3, 1.0e-2, 1.0e-1, 1.0, 10.0, 100.0};
+            for (double shift : shifts) {
+                ++shift_attempts;
+                if (timings) ++timings->factor_builds;
+                try {
+                    incomplete_factor.emplace(matrix, shift);
+                    used_shift = shift;
+                    break;
+                } catch (const detail::Ic0PivotFailure&) {
+                    if (shift == shifts.back()) throw;
                 }
             }
         } else if (options.preconditioner == PreconditionerType::IncompleteCholesky0 &&
@@ -168,6 +188,8 @@ SolverResult solve_conjugate_gradient_impl(
     }
 
     SolverResult result;
+    result.ic0_relative_shift = used_shift;
+    result.ic0_factor_attempts = shift_attempts;
     result.initial_residual_norm = euclidean_norm(residual);
     result.residual_norm = result.initial_residual_norm;
 
@@ -303,6 +325,8 @@ SolverResult solve_conjugate_gradient_impl(
                 result.converged = true;
                 if (inverse_action) {
                     result.message = "Converged with external SPD preconditioning.";
+                } else if (options.preconditioner == PreconditionerType::ShiftedIncompleteCholesky0) {
+                    result.message = "Converged with safeguarded IC(0) preconditioning.";
                 } else if (options.preconditioner == PreconditionerType::IncompleteCholesky0) {
                     result.message = "Converged with IC(0) preconditioning.";
                 } else if (options.preconditioner == PreconditionerType::Jacobi) {

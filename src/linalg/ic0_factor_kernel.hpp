@@ -26,12 +26,24 @@ inline void validate_ic0_rhs(std::size_t dimension, std::span<const double> rhs)
     }
 }
 
+// Distinguish an unresolved factor pivot from invalid matrix input.
+// Only this failure is eligible for the explicit shifted-CG retry policy.
+class Ic0PivotFailure : public std::invalid_argument {
+public:
+    using std::invalid_argument::invalid_argument;
+};
+
 // One kernel for both immutable compact factors and the public native
 // factor, retaining the exact duplicate/symmetry checks and FMA order.
 template<class Index>
 void build_ic0_factor(const CsrMatrix& matrix, std::vector<Index>& row_offsets,
                       std::vector<Index>& columns, std::vector<double>& lower,
-                      std::vector<double>& diagonal) {
+                      std::vector<double>& diagonal,
+                      double relative_shift = 0.0) {
+    if (!std::isfinite(relative_shift) || relative_shift < 0.0 ||
+        !std::isfinite(1.0 + relative_shift)) {
+        throw std::invalid_argument("IC(0) relative shift must be finite and nonnegative.");
+    }
     const auto n = matrix.rows();
     if (n == 0 || n != matrix.columns()) {
         throw std::invalid_argument("IC(0) requires a non-empty square matrix.");
@@ -75,7 +87,9 @@ void build_ic0_factor(const CsrMatrix& matrix, std::vector<Index>& row_offsets,
 
     diagonal.resize(n);
     for (std::size_t i = 0; i < n; ++i) {
-        double pivot = 1.0;
+        // Equilibrated A + shift*diag(A) has diagonal 1+shift.
+        // No new matrix copy or shifted physical diagonal multiplication.
+        double pivot = 1.0 + relative_shift;
         for (auto p = row_offsets[i]; p < row_offsets[i+1]; ++p) {
             const auto j = static_cast<std::size_t>(columns[p]);
             double entry = lower[p];
@@ -99,7 +113,7 @@ void build_ic0_factor(const CsrMatrix& matrix, std::vector<Index>& row_offsets,
             pivot = std::fma(-lower[p], lower[p], pivot);
         }
         if (!(pivot > 32 * roundoff) || !std::isfinite(pivot)) {
-            throw std::invalid_argument("IC(0) has a non-positive or unresolved pivot at row " + std::to_string(i));
+            throw Ic0PivotFailure("IC(0) has a non-positive or unresolved pivot at row " + std::to_string(i));
         }
         diagonal[i] = std::sqrt(pivot);
     }

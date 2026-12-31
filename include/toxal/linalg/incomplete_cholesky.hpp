@@ -14,10 +14,14 @@ class CgWorkspaceAccess;
 // Natural-order, zero-fill incomplete Cholesky for a symmetric matrix.
 // The lower factor has exactly the input's lower-triangular sparsity pattern.
 // Missing diagonal entries, asymmetric patterns/values, and unresolved
-// pivots are rejected. No reordering, diagonal shift, or fallback is applied.
+// pivots are rejected. The one-argument form applies no reordering, shift,
+// or fallback. The two-argument form is an explicit preconditioner shift.
 class IncompleteCholesky0 {
 public:
     explicit IncompleteCholesky0(const CsrMatrix& matrix);
+    // Explicit relative diagonal shift: factor A + shift*diag(A) while
+    // preserving the input's sparsity. The input matrix is never changed.
+    IncompleteCholesky0(const CsrMatrix& matrix, double relative_shift);
 
     [[nodiscard]] std::size_t dimension() const noexcept { return diagonal_.size(); }
     [[nodiscard]] std::size_t stored_entries() const noexcept {

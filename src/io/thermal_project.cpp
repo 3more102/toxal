@@ -27,6 +27,7 @@ std::string_view preconditioner_name(Preconditioner value) {
     case Preconditioner::None: return "none";
     case Preconditioner::Jacobi: return "jacobi";
     case Preconditioner::IncompleteCholesky0: return "ic0";
+    case Preconditioner::ShiftedIncompleteCholesky0: return "shifted_ic0";
     }
     throw std::invalid_argument("Unknown CG preconditioner.");
 }
@@ -226,6 +227,7 @@ model::ThermalProject read_thermal_project(std::istream& input) {
     const auto& name = solver.words[3];
     if (name == "jacobi") p.solver.preconditioner = Preconditioner::Jacobi;
     else if (name == "ic0") p.solver.preconditioner = Preconditioner::IncompleteCholesky0;
+    else if (name == "shifted_ic0") p.solver.preconditioner = Preconditioner::ShiftedIncompleteCholesky0;
     else if (name == "none") p.solver.preconditioner = Preconditioner::None;
     else solver.fail("Unknown CG preconditioner '" + name + "'.");
     p.solver.max_iterations = solver.number<std::size_t>(4);
