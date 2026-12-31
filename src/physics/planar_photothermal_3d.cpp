@@ -6,6 +6,7 @@
 #include <stdexcept>
 #include <string>
 #include <utility>
+#include <optional>
 
 namespace toxal::physics {
 
@@ -13,7 +14,8 @@ namespace {
 PlanarPhotothermal3DResult solve_planar_at_permittivity(
     const PlanarPhotothermal3DProblem& problem,
     std::span<const optics::Complex> permittivity,
-    const linalg::SolverOptions& thermal_options) {
+    const linalg::SolverOptions& thermal_options,
+    const PlanarP1Transfer3D* transfer = nullptr) {
     const auto& base = problem.thermal.cell_source;
     const auto n = problem.thermal.mesh.elements.size();
     if ((!base.empty() && base.size() != n)
@@ -40,7 +42,8 @@ PlanarPhotothermal3DResult solve_planar_at_permittivity(
     };
     switch (problem.projection) {
     case PlanarHeatProjection::ConsistentP1:
-        result.deposited_heat = project_planar_absorption_p1_heat_3d(
+        result.deposited_heat = transfer ? transfer->project(
+            result.optical.cell_absorptance,problem.irradiance_W_m2,true) : project_planar_absorption_p1_heat_3d(
             problem.thermal.mesh, problem.optical_planes_m, result.optical.cell_absorptance,
             problem.irradiance_W_m2, problem.aperture_m2);
         result.thermal = fem::solve_scalar_diffusion_3d_with_assembled_load(
@@ -50,7 +53,8 @@ PlanarPhotothermal3DResult solve_planar_at_permittivity(
             problem.thermal, result.thermal.values, result.deposited_heat.nodal_load_W);
         break;
     case PlanarHeatProjection::CellAverage:
-        result.deposited_heat = project_nonmatching_planar_absorption_heat_3d(
+        result.deposited_heat = transfer ? transfer->project(
+            result.optical.cell_absorptance,problem.irradiance_W_m2,false) : project_nonmatching_planar_absorption_heat_3d(
             problem.thermal.mesh, problem.optical_planes_m, result.optical.cell_absorptance,
             problem.irradiance_W_m2, problem.aperture_m2);
         {
@@ -103,6 +107,9 @@ PlanarThermoOptic3DResult solve_planar_thermo_optic_3d(
         options.max_iterations == 0) {
         throw std::invalid_argument("Invalid planar thermo-optic options or feedback law.");
     }
+    std::optional<PlanarP1Transfer3D> transfer;
+    if (options.reuse_transfer_geometry)
+        transfer.emplace(problem.thermal.mesh,problem.optical_planes_m,problem.aperture_m2);
     PlanarThermoOptic3DResult out;
     const auto slabs = d_epsilon_d_K.size();
     out.slab_temperature_used_K.assign(slabs,options.reference_temperature_K);
@@ -118,11 +125,13 @@ PlanarThermoOptic3DResult solve_planar_thermo_optic_3d(
     for (std::size_t n = 0; n < options.max_iterations; ++n) {
         for (std::size_t i = 0; i != slabs; ++i)
             out.permittivity_used[i] = epsilon_at(i,out.slab_temperature_used_K[i]);
-        out.fields = solve_planar_at_permittivity(problem,out.permittivity_used,thermal_options);
+        out.fields = solve_planar_at_permittivity(problem,out.permittivity_used,thermal_options,
+            transfer ? &*transfer : nullptr);
         if (!std::all_of(out.fields.thermal.values.begin(),out.fields.thermal.values.end(),
                          positive_finite))
             throw std::invalid_argument("Planar thermo-optic temperatures must be positive Kelvin.");
-        out.slab_temperature_solved_K = average_planar_p1_field_3d(
+        out.slab_temperature_solved_K = transfer ? transfer->average(out.fields.thermal.values) :
+            average_planar_p1_field_3d(
             problem.thermal.mesh,problem.optical_planes_m,out.fields.thermal.values,problem.aperture_m2);
         out.max_temperature_defect_K = 0;
         out.max_permittivity_defect = 0;

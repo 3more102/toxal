@@ -2,6 +2,7 @@
 #include "toxal/fem/mesh3d.hpp"
 
 #include <span>
+#include <memory>
 #include <vector>
 
 namespace toxal::physics {
@@ -50,5 +51,24 @@ project_planar_absorption_p1_heat_3d(const fem::TetrahedralMesh3D& mesh,
 [[nodiscard]] std::vector<double> average_planar_p1_field_3d(
     const fem::TetrahedralMesh3D& mesh, std::span<const double> z_planes_m,
     std::span<const double> nodal_field, double area_m2);
+
+// Immutable snapshot of exact nonmatching mesh/plane intersections. Build once
+// and reuse for multiple optical loads and reciprocal P1 field averages.
+// The snapshot owns its geometry; changing the original mesh cannot change it.
+// Storage scales with intersecting cell/slab pairs, not cells times slabs.
+class PlanarP1Transfer3D {
+public:
+    PlanarP1Transfer3D(const fem::TetrahedralMesh3D& mesh,
+                       std::span<const double> z_planes_m, double area_m2);
+    [[nodiscard]] PlanarAbsorptionHeat3D project(
+        std::span<const double> cell_absorptance, double incident_flux_W_m2,
+        bool assemble_p1) const;
+    [[nodiscard]] std::vector<double> average(
+        std::span<const double> nodal_field) const;
+    [[nodiscard]] std::size_t stored_intersections() const noexcept;
+private:
+    struct Impl;
+    std::shared_ptr<const Impl> geometry_;
+};
 
 } // namespace toxal::physics

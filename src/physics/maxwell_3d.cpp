@@ -1,5 +1,7 @@
 #include "toxal/physics/maxwell_3d.hpp"
 #include "toxal/physics/maxwell_cavity_3d.hpp"
+#include "../linalg/streaming_csr_builder.hpp"
+#include "maxwell_real_block_builder.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -98,7 +100,12 @@ MaxwellSystem3D assemble_maxwell_3d_selective_pec(
     const auto n=out.free_edges.size();
     const auto invalid=std::numeric_limits<std::size_t>::max();
     const auto reduced=make_reduced(out);
-    std::vector<linalg::Triplet> entries;
+    // Accumulate directly into canonical sparse rows. The former triplet
+    // list retained every element contribution and duplicated both real
+    // blocks (and both imaginary blocks) before a second sorting pass.
+    // Deferred duplicate overflow preserves the validation order of the
+    // previous triplet assembly: reject a later invalid cell first.
+    detail::MaxwellRealBlockBuilder entries(n);
     for (std::size_t c=0;c<mesh.elements.size();++c) {
         const auto cell=fem::make_nedelec_tetrahedron_3d(mesh,c);
         const auto local=fem::nedelec_element_matrices_3d(cell);
@@ -112,18 +119,11 @@ MaxwellSystem3D assemble_maxwell_3d_selective_pec(
                 const Complex a=local.curl_curl[e][f]/m.relative_permeability
                               -k2*local.mass[e][f]*m.relative_permittivity;
                 if (!finite(a)) throw std::overflow_error("Maxwell matrix overflow.");
-                if (a.real()!=0.0) {
-                    entries.push_back({i,j,a.real()});
-                    entries.push_back({i+n,j+n,a.real()});
-                }
-                if (a.imag()!=0.0) {
-                    entries.push_back({i,j+n,-a.imag()});
-                    entries.push_back({i+n,j,a.imag()});
-                }
+                entries.add(i,j,a);
             }
         }
     }
-    out.real_block=linalg::CsrMatrix::from_triplets(2*n,2*n,entries);
+    out.real_block=std::move(entries).finish();
     return out;
 }
 
@@ -295,7 +295,9 @@ MaxwellCavityMatrices3D assemble_maxwell_cavity_3d(
     const auto reduced=make_reduced(topology);
     const auto invalid=std::numeric_limits<std::size_t>::max();
     const auto n=topology.free_edges.size();
-    std::vector<linalg::Triplet> stiffness,mass;
+    // Both generalized eigen matrices use the same local contribution
+    // order as before, but no mesh-wide triplet buffers are retained.
+    linalg::detail::StreamingCsrBuilder stiffness(n,n,true),mass(n,n,true);
     for (std::size_t c=0;c<mesh.elements.size();++c) {
         const auto cell=fem::make_nedelec_tetrahedron_3d(mesh,c);
         const auto local=fem::nedelec_element_matrices_3d(cell);
@@ -309,14 +311,14 @@ MaxwellCavityMatrices3D assemble_maxwell_cavity_3d(
                 const double m=local.mass[e][f]*materials[c].relative_permittivity.real();
                 if (!std::isfinite(k) || !std::isfinite(m))
                     throw std::overflow_error("Cavity matrix overflow.");
-                stiffness.push_back({i,j,k});
-                mass.push_back({i,j,m});
+                stiffness.add(i,j,k);
+                mass.add(i,j,m);
             }
         }
     }
     return {std::move(topology.edges),std::move(topology.free_edges),
-        linalg::CsrMatrix::from_triplets(n,n,stiffness),
-        linalg::CsrMatrix::from_triplets(n,n,mass)};
+        std::move(stiffness).finish(),
+        std::move(mass).finish()};
 }
 
 } // namespace toxal::physics

@@ -44,6 +44,19 @@ using detail::euclidean_norm;
     });
 }
 
+// Apply a quotient of scaled inner products to a vector entry without
+// materializing alpha (or alpha times the residual unit) outside binary64.
+[[nodiscard]] double ratio_times_value(
+    const ScaledDot& numerator, const ScaledDot& denominator,
+    double value, int additional_exponent = 0
+) {
+    if (value == 0.0 || !std::isfinite(value)) return value;
+    int value_exponent = 0;
+    const double mantissa = std::frexp(value, &value_exponent);
+    return std::scalbn((numerator.mantissa / denominator.mantissa) * mantissa,
+        numerator.exponent - denominator.exponent + value_exponent + additional_exponent);
+}
+
 } // namespace
 
 namespace {
@@ -190,6 +203,24 @@ SolverResult solve_conjugate_gradient_impl(
         return result;
     }
 
+    // In exceptional unpreconditioned systems, the physical residual can
+    // carry the same extreme common scale as A. A*p would then square
+    // that scale even though the solution is ordinary. Use a power-of-two
+    // residual unit for the recurrence while retaining physical solution,
+    // true residual, threshold and reported norms. Ordinary and explicitly
+    // preconditioned paths retain their established arithmetic.
+    const int initial_exponent = std::ilogb(result.initial_residual_norm);
+    const bool normalized_residual =
+        options.preconditioner == PreconditionerType::None &&
+        inverse_action == nullptr && (initial_exponent < -400 || initial_exponent > 400);
+    const int residual_exponent = normalized_residual ? initial_exponent : 0;
+    const auto scale_physical_residual = [&] {
+        if (normalized_residual) {
+            for (double& value : residual) value = std::scalbn(value, -residual_exponent);
+        }
+    };
+    scale_physical_residual();
+
     // q = A*p dies after the residual update. Reuse the same memory for
     // z = M^-1*r, including after a true-residual replacement. The identity
     // preconditioner can simply read r directly.
@@ -254,14 +285,22 @@ SolverResult solve_conjugate_gradient_impl(
                 "CG breakdown: non-positive or non-finite search-direction curvature.");
         }
 
-        const double alpha = dot_ratio(rho, curvature);
-        if (!std::isfinite(alpha)) {
-            return breakdown(iteration, "CG breakdown: non-finite step length.");
-        }
+        if (normalized_residual) {
+            for (std::size_t index = 0; index < solution.size(); ++index) {
+                solution[index] += ratio_times_value(
+                    rho, curvature, direction[index], residual_exponent);
+                residual[index] -= ratio_times_value(rho, curvature, workspace[index]);
+            }
+        } else {
+            const double alpha = dot_ratio(rho, curvature);
+            if (!std::isfinite(alpha)) {
+                return breakdown(iteration, "CG breakdown: non-finite step length.");
+            }
 
-        for (std::size_t index = 0; index < solution.size(); ++index) {
-            solution[index] += alpha * direction[index];
-            residual[index] -= alpha * workspace[index];
+            for (std::size_t index = 0; index < solution.size(); ++index) {
+                solution[index] += alpha * direction[index];
+                residual[index] -= alpha * workspace[index];
+            }
         }
 
         if (!all_finite(solution) || !all_finite(residual)) {
@@ -271,6 +310,9 @@ SolverResult solve_conjugate_gradient_impl(
 
         result.iterations = iteration + 1;
         result.residual_norm = euclidean_norm(residual);
+        if (normalized_residual) {
+            result.residual_norm = std::scalbn(result.residual_norm, residual_exponent);
+        }
 
         if (!std::isfinite(result.residual_norm)) {
             return breakdown(result.iterations, "CG breakdown: residual norm became non-finite.");
@@ -318,7 +360,9 @@ SolverResult solve_conjugate_gradient_impl(
             if (at_iteration_limit) break;
 
             // The recursive residual drifted below tolerance before the true
-            // residual did. Restart from the recomputed residual.
+            // residual did. Restart from the recomputed residual, expressed
+            // in the same recurrence units when exceptional scaling is active.
+            scale_physical_residual();
             const auto& preconditioned_residual = apply_preconditioner();
             rho = dot(residual, preconditioned_residual);
 

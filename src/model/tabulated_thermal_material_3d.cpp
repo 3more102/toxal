@@ -160,7 +160,7 @@ std::optional<fem::NonlinearHeatMaterial3D::CellTemperatures> affine_secants(
     }
     return c;
 }
-fem::NonlinearHeatMaterial3D read_material(std::istream& input,bool grouped) {
+std::shared_ptr<const Table> read_table(std::istream& input) {
     char buffer[512];
     if (!input.getline(buffer, sizeof buffer) ||
         remove_cr(std::string_view(buffer, static_cast<std::size_t>(input.gcount()) - !input.eof())) != header) {
@@ -189,7 +189,10 @@ fem::NonlinearHeatMaterial3D read_material(std::istream& input,bool grouped) {
         throw std::invalid_argument("Incomplete or unreadable thermal material table.");
     }
 
-    const std::shared_ptr<const Table> data = std::move(table);
+    return table;
+}
+
+fem::NonlinearHeatMaterial3D make_material(std::shared_ptr<const Table> data,bool grouped) {
     const auto conductivity=[data](double t) { return sample(*data,t).k; };
     const auto certify=[data](const auto& a,const auto& b) { return affine_secants(*data,a,b); };
     if (grouped && data->size()>grouped_min_crossings) {
@@ -199,13 +202,49 @@ fem::NonlinearHeatMaterial3D read_material(std::istream& input,bool grouped) {
     }
     return { conductivity,[data](double a,double b) { return secant<false>(*data,a,b,nullptr); },certify };
 }
+// Halve only after a direct finite subtraction would overflow. For finite
+// nonoverflowing differences (including subnormals) the ordinary ratio
+// avoids losing tiny values. Positive temperature knots ensure finite width.
+double slope(double a,double b,double width) {
+    const double difference=b-a;
+    const double result=std::isfinite(difference)
+        ? difference/width : (b*0.5-a*0.5)/(width*0.5);
+    if (!std::isfinite(result))
+        throw std::overflow_error("Thermal material sensitivity exceeds finite range.");
+    return result;
+}
+ThermalMaterialDerivative3D derivative(const Sample& a,const Sample& b) {
+    const double width=b.t-a.t;
+    const auto d=[width](double left,double right){return slope(left,right,width);};
+    return {d(a.c,b.c),{d(a.k.xx,b.k.xx),d(a.k.yy,b.k.yy),d(a.k.zz,b.k.zz),
+                        d(a.k.xy,b.k.xy),d(a.k.xz,b.k.xz),d(a.k.yz,b.k.yz)}};
+}
+ThermalMaterialPointSensitivity3D point_sensitivity(const Table& table,double t) {
+    const auto value=sample(table,t);
+    const auto right=upper(table,t);
+    const auto left=std::prev(right);
+    ThermalMaterialPointSensitivity3D result{value.c,value.k,{},{}};
+    if (t==left->t) {
+        if (left!=table.begin())result.below=derivative(*std::prev(left),*left);
+        if (right!=table.end())result.above=derivative(*left,*right);
+    } else {
+        result.below=derivative(*left,*right);
+        result.above=result.below;
+    }
+    return result;
+}
 } // namespace
 
 fem::NonlinearHeatMaterial3D read_tabulated_thermal_material_3d(std::istream& input) {
-    return read_material(input,false);
+    return make_material(read_table(input),false);
 }
 
 fem::NonlinearHeatMaterial3D read_tabulated_thermal_material_3d_grouped(std::istream& input) {
-    return read_material(input,true);
+    return make_material(read_table(input),true);
+}
+TabulatedThermalMaterialSensitivity3D
+read_tabulated_thermal_material_3d_with_sensitivity(std::istream& input,bool grouped) {
+    const auto data=read_table(input);
+    return {make_material(data,grouped),[data](double t){return point_sensitivity(*data,t);}};
 }
 } // namespace toxal::model

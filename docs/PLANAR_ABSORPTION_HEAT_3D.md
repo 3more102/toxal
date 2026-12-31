@@ -131,3 +131,30 @@ Eight focused tests passed with the transfer translation unit instrumented
 by ASan+UBSan; leak detection and other translation units were not instrumented.
 
 The public end-to-end steady solver and live optical evidence are documented in [Planar photothermal 3D](verification/planar-photothermal-live/README.md).
+
+## Reusable cut-cell geometry for repeated coupling
+
+For recurring optical source and reciprocal slab-mean evaluations on unchanged
+meshes, construct an immutable geometry snapshot once:
+
+```cpp
+const toxal::physics::PlanarP1Transfer3D transfer(thermal.mesh, z_planes_m, area);
+const auto deposited = transfer.project(absorptance, irradiance, true);
+const auto means = transfer.average(temperature);
+```
+
+Set `PlanarThermoOptic3DOptions::reuse_transfer_geometry = true` to use this
+snapshot throughout the native two-way Picard solve. The default remains the
+original streaming implementation. The cache stores exact slab fractions
+and four P1 moments for each actual intersecting cell/slab pair, with original
+element and slab ordering. It does not store a dense cell-by-slab matrix.
+Geometry validation, moment positivity, slab volumes, load positivity/range,
+and total assembled load checks remain active. This mode validates all P1
+moments eagerly, including initially transparent slabs; unresolved geometry
+throws rather than bypassing these checks. A snapshot must be reconstructed
+when physical geometry changes. The increased memory cost is deliberate:
+O(number of actual intersections + cells + slabs), avoiding repeated
+intersection calculation during coupled iteration. This does not change the
+optical/thermal model or its convergence criterion. It does not establish
+general geometry coverage beyond the existing constant-aperture partition
+contract.

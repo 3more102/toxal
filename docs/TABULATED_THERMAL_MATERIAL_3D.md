@@ -54,3 +54,38 @@ The last three inputs are the initial temperature in kelvins, uniform
 power density in W/m³, and step duration in seconds. The example uses a
 fixed, insulated one-metre cube (48 tetrahedra) and prints the first
 nodal temperature; it is not a general-purpose project interface.
+
+## Local material temperature sensitivity
+
+`read_tabulated_thermal_material_3d_with_sensitivity(input, grouped)`
+returns the existing nonlinear material law and a callable `sensitivity(T)`
+sharing one immutable validated table. The point result exposes heat
+capacity C(T)=dH/dT, the six conductivity components K(T), and the local
+analytic slopes dC/dT and dK/dT. It uses the same piecewise-linear model,
+without a finite difference or new material database.
+
+At an interior knot the below/above fields are separate one-sided slopes;
+between knots they are equal. At the two endpoints only the inward
+direction is defined. Nonfinite or out-of-domain T is rejected, and a
+nonrepresentable slope throws overflow_error rather than silently
+returning infinity; the original material callbacks remain usable.
+Signed cross-term differences that overflow before division are scaled
+by 1/2 in numerator and denominator. Conductivity is W/(m K), its
+temperature derivative W/(m K²), capacity J/(m³ K), its derivative
+J/(m³ K²). Derivative tensors need not be positive definite.
+
+Example (synthetic data, not actual material calibration):
+```cpp
+std::istringstream input("TOXAL_THERMAL_MATERIAL_V1 K J/(m3*K) W/(m*K)\n"
+                         "300 100 2 3 4 0 0 0\n"
+                         "310 200 4 5 6 1 0 0\n"
+                         "330 240 6 7 8 0 1 0\n");
+const auto law = toxal::model::read_tabulated_thermal_material_3d_with_sensitivity(input);
+const auto point = law.sensitivity(310.);
+ // point.below->capacity_per_kelvin = 10
+ // point.above->capacity_per_kelvin = 2
+```
+
+This is constitutive temperature sensitivity, not the derivative of a
+complete PDE solve with respect to geometry or fit coefficients, or a
+material's experimentally measured derivative. No physical signoff.

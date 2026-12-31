@@ -17,6 +17,8 @@ struct StackResult {
     double absorptance;
 };
 // Normal incidence, nonmagnetic isotropic layers, real positive exterior indices.
+// Positive-thickness nonzero near-zero indices use a scaled transfer state
+// to avoid interface coefficient cancellation; exact zero remains invalid.
 [[nodiscard]] StackResult normal_incidence_stack(double wavelength_m,
     double incident_index, double exit_index, std::span<const Layer> layers);
 // Passive Drude relative permittivity; frequencies in rad/s.
@@ -39,13 +41,16 @@ struct SurfacePlasmon {
     double intensity_propagation_length_m;
 };
 // Bound TM mode at a planar interface between a lossless dielectric and passive metal.
+// Stable shared decay factor near the dielectric light line; infinity in the
+// propagation length means lossless or beyond representable double range.
 [[nodiscard]] SurfacePlasmon planar_surface_plasmon(double wavelength_m,
     double dielectric_permittivity, Complex metal_permittivity);
 
 // Tangential electric-field amplitudes for both polarizations.
 // Angle is in radians, measured from the interface normal in the incident medium.
-// Exit may be evanescent (zero transmitted normal power); exact critical
-// angles in any retained medium are excluded.
+// Exit may be evanescent or exactly critical (zero transmitted normal power).
+// Finite critical-angle internal layers use the removable E/H state limit.
+// At an exact critical TM exit the transmitted tangential E amplitude is zero.
 enum class Polarization { te, tm };
 [[nodiscard]] StackResult oblique_incidence_stack(double wavelength_m,
     double incident_index, double exit_index, double angle_rad,

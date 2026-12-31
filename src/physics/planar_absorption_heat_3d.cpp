@@ -354,4 +354,159 @@ std::vector<double> average_planar_p1_field_3d(
     return means;
 }
 
+struct PlanarP1Transfer3D::Impl {
+    struct Cut {
+        std::size_t slab;
+        long double fraction;
+        Moment moments;
+    };
+    struct Cell {
+        std::array<std::size_t,4> nodes;
+        double volume;
+        std::size_t start, end;
+    };
+    std::size_t nodes{};
+    double area{};
+    std::vector<Cell> cells;
+    std::vector<Cut> cuts;
+    std::vector<long double> volumes;
+};
+
+PlanarP1Transfer3D::PlanarP1Transfer3D(const fem::TetrahedralMesh3D& mesh,
+    std::span<const double> planes, double area) {
+    if (planes.size() < 2 || !std::isfinite(planes.front()) ||
+        !std::isfinite(area) || area <= 0)
+        throw std::invalid_argument("Invalid planar transfer geometry.");
+    auto g = std::make_shared<Impl>();
+    g->nodes = mesh.nodes.size();
+    g->area = area;
+    const auto count = planes.size()-1;
+    g->volumes.resize(count);
+    std::vector<double> expected(count);
+    for (std::size_t slab = 0; slab != count; ++slab) {
+        const auto thickness = planes[slab+1]-planes[slab];
+        if (!std::isfinite(thickness) || thickness <= 0)
+            throw std::invalid_argument("Invalid planar transfer slab.");
+        expected[slab] = area*thickness;
+        if (!std::isfinite(expected[slab]) || expected[slab] <= 0)
+            throw std::overflow_error("Planar transfer slab volume out of range.");
+    }
+    mesh.validate();
+    g->cells.reserve(mesh.elements.size());
+    // Maintain original element/slab order and original rounding operations.
+    for (std::size_t eid = 0; eid != mesh.elements.size(); ++eid) {
+        const auto [nodes,heights] = sorted_height_nodes(mesh,eid);
+        const auto volume = std::abs(fem::evaluate_tetrahedron_p1_physical_gradients_3d(
+            mesh,eid).signed_jacobian_determinant)/6.0;
+        if (!std::isfinite(volume) || volume <= 0)
+            throw std::overflow_error("Planar transfer tetrahedron volume out of range.");
+        const auto start = g->cuts.size();
+        visit_slab_fractions(mesh,eid,planes,[&](auto slab, auto fraction) {
+            auto m = checked_slab_moments(heights,planes[slab],planes[slab+1],fraction);
+            g->volumes[slab] += fraction*volume;
+            g->cuts.push_back({slab,fraction,m});
+        });
+        g->cells.push_back({nodes,volume,start,g->cuts.size()});
+    }
+    for (std::size_t slab = 0; slab != count; ++slab)
+        if (!std::isfinite(g->volumes[slab]) ||
+            std::abs(g->volumes[slab]/expected[slab]-1.0L) > 1e-10L)
+            throw std::invalid_argument("Thermal volume does not match optical slab aperture.");
+    geometry_ = std::move(g);
+}
+
+std::size_t PlanarP1Transfer3D::stored_intersections() const noexcept {
+    return geometry_->cuts.size();
+}
+
+PlanarAbsorptionHeat3D PlanarP1Transfer3D::project(
+    std::span<const double> absorption, double flux, bool assemble_p1) const {
+    const auto& g = *geometry_;
+    if (absorption.size() != g.volumes.size() || !std::isfinite(flux) || flux < 0)
+        throw std::invalid_argument("Invalid cached planar absorption inputs.");
+    PlanarAbsorptionHeat3D out;
+    out.incident_W = flux*g.area;
+    if (!std::isfinite(out.incident_W) || (flux > 0 && out.incident_W == 0))
+        throw std::overflow_error("Incident optical power out of range.");
+    out.slab_power_W.resize(absorption.size());
+    std::vector<double> density(absorption.size());
+    long double sum_fraction = 0;
+    for (std::size_t i = 0; i != absorption.size(); ++i) {
+        if (!std::isfinite(absorption[i]) || absorption[i] < 0 || absorption[i] > 1)
+            throw std::invalid_argument("Invalid cached planar absorption slab.");
+        out.slab_power_W[i] = out.incident_W*absorption[i];
+        if (out.incident_W > 0 && absorption[i] > 0 && out.slab_power_W[i] == 0)
+            throw std::overflow_error("Absorbed optical power out of range.");
+        sum_fraction += absorption[i];
+        density[i] = static_cast<double>(out.slab_power_W[i]/g.volumes[i]);
+        if (!std::isfinite(density[i]) || (out.slab_power_W[i] > 0 && density[i] == 0))
+            throw std::overflow_error("Planar heat density out of range.");
+    }
+    if (sum_fraction > 1.0L + 1e-8L)
+        throw std::invalid_argument("Planar absorption exceeds incident power.");
+    out.absorbed_W = static_cast<double>(out.incident_W*sum_fraction);
+    if (!std::isfinite(out.absorbed_W))
+        throw std::overflow_error("Absorbed optical power out of range.");
+    out.cell_density_W_m3.reserve(g.cells.size());
+    std::vector<long double> nodal;
+    if (assemble_p1) nodal.resize(g.nodes);
+    for (const auto& cell : g.cells) {
+        long double value = 0;
+        bool absorbs = false;
+        for (auto j=cell.start; j!=cell.end; ++j) {
+            const auto& cut = g.cuts[j];
+            const auto q = density[cut.slab];
+            absorbs = absorbs || q > 0;
+            value += cut.fraction*q;
+            if (assemble_p1 && q > 0)
+                for (std::size_t i=0; i!=4; ++i)
+                    nodal[cell.nodes[i]] += (cut.moments[i]*cell.volume)*q;
+        }
+        if (!std::isfinite(value) || value > std::numeric_limits<double>::max())
+            throw std::overflow_error("Averaged planar heat density out of range.");
+        const auto rounded=static_cast<double>(value);
+        if (absorbs && rounded == 0)
+            throw std::overflow_error("Averaged planar heat density underflow.");
+        out.cell_density_W_m3.push_back(rounded);
+    }
+    if (assemble_p1) {
+        out.nodal_load_W.reserve(g.nodes);
+        long double total=0;
+        for (auto load:nodal) {
+            if (!std::isfinite(load) || load > std::numeric_limits<double>::max())
+                throw std::overflow_error("Planar P1 load overflow.");
+            const auto rounded=static_cast<double>(load);
+            if (load > 0 && rounded == 0)
+                throw std::overflow_error("Planar P1 load underflow.");
+            out.nodal_load_W.push_back(rounded);
+            total += rounded;
+        }
+        if (!std::isfinite(total) ||
+            std::abs(total-out.absorbed_W) > 1e-10L*out.absorbed_W)
+            throw std::range_error("Assembled planar P1 loads do not recover optical power.");
+    }
+    return out;
+}
+
+std::vector<double> PlanarP1Transfer3D::average(std::span<const double> field) const {
+    const auto& g=*geometry_;
+    if (field.size()!=g.nodes ||
+        !std::all_of(field.begin(),field.end(),[](double v){return std::isfinite(v);}))
+        throw std::invalid_argument("Invalid cached planar field.");
+    std::vector<long double> integrated(g.volumes.size());
+    for (const auto& cell:g.cells)
+        for (auto j=cell.start; j!=cell.end; ++j) {
+            const auto& cut=g.cuts[j];
+            for (std::size_t i=0; i!=4; ++i)
+                integrated[cut.slab] += (cut.moments[i]*cell.volume)*field[cell.nodes[i]];
+        }
+    std::vector<double> means(g.volumes.size());
+    for (std::size_t slab=0; slab!=means.size(); ++slab) {
+        means[slab]=static_cast<double>(integrated[slab]/g.volumes[slab]);
+        if (!std::isfinite(means[slab]))
+            throw std::overflow_error("Planar P1 field mean exceeds numeric range.");
+    }
+    return means;
+}
+
 } // namespace toxal::physics

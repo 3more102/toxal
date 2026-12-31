@@ -107,6 +107,82 @@ using FaceKey = std::array<std::size_t, 3>;
     return false;
 }
 
+// Child counts depend only on the marked subset of canonical coarse edges,
+// not on vertex coordinates or local winding. Enumerate topology on small
+// canonical labels using the same ordered binary splits, without allocation.
+template<std::size_t N>
+[[nodiscard]] auto ordered_edges(const std::array<std::size_t, N>& element) {
+    std::array<EdgeKey, N * (N - 1U) / 2U> edges{};
+    std::size_t k = 0;
+    for (std::size_t i = 0; i < N; ++i) {
+        for (std::size_t j = i + 1; j < N; ++j) {
+            edges[k++] = edge_key(element[i], element[j]);
+        }
+    }
+    std::sort(edges.begin(), edges.end());
+    return edges;
+}
+
+template<std::size_t N>
+[[nodiscard]] auto make_child_counts() {
+    constexpr std::size_t edge_count = N * (N - 1U) / 2U;
+    std::array<std::size_t, 1U << edge_count> counts{};
+    std::array<std::size_t, N> canonical{};
+    for (std::size_t i = 0; i < N; ++i) canonical[i] = i;
+    const auto edges = ordered_edges(canonical);
+    for (std::size_t mask = 0; mask < counts.size(); ++mask) {
+        std::array<std::array<std::size_t, N>, 1U << edge_count> children{};
+        children[0] = canonical;
+        std::size_t count = 1;
+        for (std::size_t j = 0; j < edge_count; ++j) {
+            if (!(mask & (1U << j))) continue;
+            const std::size_t prior = count;
+            for (std::size_t i = 0; i < prior; ++i) {
+                auto& child = children[i];
+                const auto a = std::find(child.begin(), child.end(), edges[j][0]);
+                const auto b = std::find(child.begin(), child.end(), edges[j][1]);
+                if (a == child.end() || b == child.end()) continue;
+                auto sibling = child;
+                sibling[static_cast<std::size_t>(a - child.begin())] = N + j;
+                *b = N + j;
+                children[count++] = sibling;
+            }
+        }
+        counts[mask] = count;
+    }
+    return counts;
+}
+
+// An exact result-size prepass replaces pessimistic whole-mesh reserves.
+// Cache a one-byte mask per parent and reuse it for the ordered split pass.
+template<std::size_t N>
+[[nodiscard]] auto measure_refined_cells(
+    const std::vector<std::array<std::size_t, N>>& cells,
+    const std::vector<EdgeKey>& split_edges,
+    const std::size_t limit
+) {
+    static const auto counts = make_child_counts<N>();
+    std::vector<unsigned char> masks;
+    masks.reserve(cells.size());
+    std::size_t total = 0;
+    for (const auto& cell : cells) {
+        const auto edges = ordered_edges(cell);
+        unsigned char mask = 0;
+        for (std::size_t j = 0; j < edges.size(); ++j) {
+            if (std::binary_search(split_edges.begin(), split_edges.end(), edges[j])) {
+                mask |= static_cast<unsigned char>(1U << j);
+            }
+        }
+        masks.push_back(mask);
+        const auto count = counts[mask];
+        if (count > limit - total) {
+            throw std::length_error("Adaptive tetrahedral refinement exceeds capacity.");
+        }
+        total += count;
+    }
+    return std::pair{std::move(masks), total};
+}
+
 } // namespace
 
 RefinedTetrahedralMesh3D refine_tetrahedra_uniformly_3d(
@@ -404,22 +480,15 @@ RefinedTetrahedralMesh3D refine_tetrahedra_adaptively_3d(
     result.coarse_element_count = mesh.elements.size();
     result.mesh.nodes = mesh.nodes;
 
-    if (mesh.elements.size() > result.mesh.elements.max_size() / 8U ||
-        mesh.elements.size() > result.parent_elements.max_size() / 8U ||
-        boundary_faces.size() > result.boundary_faces.max_size() / 4U ||
-        boundary_faces.size() > result.parent_boundary_faces.max_size() / 4U ||
-        marked_edges.size() > result.mesh.nodes.max_size() - mesh.nodes.size() ||
+    if (marked_edges.size() > result.mesh.nodes.max_size() - mesh.nodes.size() ||
         marked_edges.size() > result.midpoint_parent_edges.max_size()) {
         throw std::length_error("Adaptive tetrahedral refinement exceeds capacity.");
     }
 
-    result.mesh.elements.reserve(8U * mesh.elements.size());
-    result.parent_elements.reserve(8U * mesh.elements.size());
-    result.boundary_faces.reserve(4U * boundary_faces.size());
-    result.parent_boundary_faces.reserve(4U * boundary_faces.size());
-
     if (marked_edges.empty()) {
         result.mesh.elements = mesh.elements;
+        result.parent_elements.reserve(mesh.elements.size());
+        result.parent_boundary_faces.reserve(boundary_faces.size());
         for (std::size_t i = 0; i < mesh.elements.size(); ++i) {
             result.parent_elements.push_back(i);
         }
@@ -430,9 +499,18 @@ RefinedTetrahedralMesh3D refine_tetrahedra_adaptively_3d(
         return result;
     }
 
+    const auto [cell_masks, cell_count] = measure_refined_cells(
+        mesh.elements, marked_edges,
+        std::min(result.mesh.elements.max_size(), result.parent_elements.max_size()));
+    const auto [face_masks, face_count] = measure_refined_cells(
+        boundary_faces, marked_edges,
+        std::min(result.boundary_faces.max_size(), result.parent_boundary_faces.max_size()));
+    result.mesh.elements.reserve(cell_count);
+    result.parent_elements.reserve(cell_count);
+    result.boundary_faces.reserve(face_count);
+    result.parent_boundary_faces.reserve(face_count);
     result.mesh.nodes.reserve(mesh.nodes.size() + marked_edges.size());
     result.midpoint_parent_edges.reserve(marked_edges.size());
-    std::map<EdgeKey, std::size_t> midpoint_ids;
     for (const EdgeKey& edge : marked_edges) {
         const auto& a = mesh.nodes[edge[0]];
         const auto& b = mesh.nodes[edge[1]];
@@ -446,8 +524,6 @@ RefinedTetrahedralMesh3D refine_tetrahedra_adaptively_3d(
             throw std::overflow_error(
                 "Adaptive tetrahedral refinement midpoint is non-finite.");
         }
-        const std::size_t id = result.mesh.nodes.size();
-        midpoint_ids.emplace(edge, id);
         result.midpoint_parent_edges.push_back(edge);
         result.mesh.nodes.push_back(midpoint);
     }
@@ -457,29 +533,23 @@ RefinedTetrahedralMesh3D refine_tetrahedra_adaptively_3d(
     // same global split order while keeping work O(N log M), not O(N*M).
     for (std::size_t parent = 0; parent < mesh.elements.size(); ++parent) {
         const auto& original = mesh.elements[parent];
-        std::array<EdgeKey, 6> cell_edges{};
-        std::size_t edge_index = 0U;
-        for (std::size_t i = 0; i < 4U; ++i) {
-            for (std::size_t j = i + 1U; j < 4U; ++j) {
-                cell_edges[edge_index++] = edge_key(original[i], original[j]);
-            }
-        }
-        std::sort(cell_edges.begin(), cell_edges.end());
-
+        const auto cell_edges = ordered_edges(original);
         std::array<Tetrahedron3D, 8> children{};
         children[0] = original;
         std::size_t child_count = 1U;
-        for (const EdgeKey& edge : cell_edges) {
-            if (!std::binary_search(marked_edges.begin(), marked_edges.end(), edge)) {
-                continue;
-            }
+        for (std::size_t j = 0; j < cell_edges.size(); ++j) {
+            if (!(cell_masks[parent] & (1U << j))) continue;
+            const auto& edge = cell_edges[j];
+            const auto midpoint = result.coarse_node_count +
+                static_cast<std::size_t>(std::lower_bound(
+                    marked_edges.begin(), marked_edges.end(), edge) - marked_edges.begin());
 
             std::array<Tetrahedron3D, 8> next{};
             std::size_t next_count = 0U;
             for (std::size_t i = 0; i < child_count; ++i) {
                 std::array<Tetrahedron3D, 2> split{};
                 if (bisect_tetrahedron_on_edge(
-                        children[i], edge, midpoint_ids.at(edge), split)) {
+                        children[i], edge, midpoint, split)) {
                     if (next_count > next.size() - 2U) {
                         throw std::logic_error(
                             "Adaptive tetrahedral edge refinement exceeded eight children.");
@@ -509,27 +579,23 @@ RefinedTetrahedralMesh3D refine_tetrahedra_adaptively_3d(
 
     for (std::size_t parent = 0; parent < boundary_faces.size(); ++parent) {
         const auto& original = boundary_faces[parent];
-        std::array<EdgeKey, 3> face_edges{{
-            edge_key(original[0], original[1]),
-            edge_key(original[1], original[2]),
-            edge_key(original[2], original[0])
-        }};
-        std::sort(face_edges.begin(), face_edges.end());
-
+        const auto face_edges = ordered_edges(original);
         std::array<BoundaryFace3D, 4> children{};
         children[0] = original;
         std::size_t child_count = 1U;
-        for (const EdgeKey& edge : face_edges) {
-            if (!std::binary_search(marked_edges.begin(), marked_edges.end(), edge)) {
-                continue;
-            }
+        for (std::size_t j = 0; j < face_edges.size(); ++j) {
+            if (!(face_masks[parent] & (1U << j))) continue;
+            const auto& edge = face_edges[j];
+            const auto midpoint = result.coarse_node_count +
+                static_cast<std::size_t>(std::lower_bound(
+                    marked_edges.begin(), marked_edges.end(), edge) - marked_edges.begin());
 
             std::array<BoundaryFace3D, 4> next{};
             std::size_t next_count = 0U;
             for (std::size_t i = 0; i < child_count; ++i) {
                 std::array<BoundaryFace3D, 2> split{};
                 if (bisect_boundary_triangle_on_edge(
-                        children[i], edge, midpoint_ids.at(edge), split)) {
+                        children[i], edge, midpoint, split)) {
                     if (next_count > next.size() - 2U) {
                         throw std::logic_error(
                             "Adaptive boundary refinement exceeded four children.");
@@ -557,6 +623,10 @@ RefinedTetrahedralMesh3D refine_tetrahedra_adaptively_3d(
         }
     }
 
+    if (result.mesh.elements.size() != cell_count ||
+        result.boundary_faces.size() != face_count) {
+        throw std::logic_error("Adaptive refinement topology count mismatch.");
+    }
     result.mesh.validate();
     if (!boundary_faces.empty()) {
         std::map<FaceKey, BoundaryFace3D> refined_exterior;

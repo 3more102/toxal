@@ -84,7 +84,12 @@ WaveguideModesResult2D solve_waveguide_modes_2d(
         throw std::overflow_error("Vacuum wavenumber exceeds the supported numeric range.");
     }
 
+    const double cladding_squared = problem.cladding_index * problem.cladding_index;
+    if (!positive_finite(cladding_squared)) {
+        throw std::overflow_error("Cladding light-line index exceeds supported numeric range.");
+    }
     double maximum_material_index = 0.0;
+    double maximum_light_line_gap = 0.0;
     for (const auto& material : problem.materials) {
         if (!positive_finite(material.relative_permittivity) ||
             !positive_finite(material.relative_permeability)) {
@@ -97,6 +102,12 @@ WaveguideModesResult2D solve_waveguide_modes_2d(
             throw std::overflow_error("Waveguide material index exceeds the supported numeric range.");
         }
         maximum_material_index = std::max(maximum_material_index, index);
+        const double gap = std::fma(material.relative_permittivity,
+                                    material.relative_permeability, -cladding_squared);
+        if (!std::isfinite(gap)) {
+            throw std::overflow_error("Waveguide material light-line difference overflow.");
+        }
+        maximum_light_line_gap = std::max(maximum_light_line_gap, gap);
     }
     const double index_scale = std::max({1.0, problem.cladding_index, maximum_material_index});
     const double index_tolerance =
@@ -165,44 +176,46 @@ WaveguideModesResult2D solve_waveguide_modes_2d(
         const auto& p0 = problem.mesh.nodes[element[0]];
         const auto& p1 = problem.mesh.nodes[element[1]];
         const auto& p2 = problem.mesh.nodes[element[2]];
-        const double determinant =
-            (p1.x - p0.x) * (p2.y - p0.y) -
-            (p2.x - p0.x) * (p1.y - p0.y);
+        // Work with local k0-scaled offsets, rather than SI gradients or
+        // absolute dimensioned coordinates. The generalized spectrum is
+        // n_eff^2 - n_clad^2, not beta^2, avoiding a large common light line.
+        const double x1 = k0 * (p1.x-p0.x);
+        const double y1 = k0 * (p1.y-p0.y);
+        const double x2 = k0 * (p2.x-p0.x);
+        const double y2 = k0 * (p2.y-p0.y);
+        const double determinant = x1*y2-x2*y1;
         const double area = 0.5 * std::abs(determinant);
         if (!positive_finite(area) || !std::isfinite(determinant)) {
-            throw std::invalid_argument("Invalid triangle geometry in waveguide assembly.");
+            throw std::invalid_argument("Invalid normalized triangle geometry in waveguide assembly.");
         }
-
         const std::array<std::array<double, 2>, 3> gradients{{
-            {{(p1.y - p2.y) / determinant, (p2.x - p1.x) / determinant}},
-            {{(p2.y - p0.y) / determinant, (p0.x - p2.x) / determinant}},
-            {{(p0.y - p1.y) / determinant, (p1.x - p0.x) / determinant}}
+            {{(y1-y2)/determinant, (x2-x1)/determinant}},
+            {{y2/determinant, -x2/determinant}},
+            {{-y1/determinant, x1/determinant}}
         }};
 
         const auto& material = problem.materials[element_index];
         double gradient_coefficient = 0.0;
-        double potential_coefficient = 0.0;
         double mass_coefficient = 0.0;
         if (problem.polarization == WaveguidePolarization2D::TE_Ez) {
             gradient_coefficient = 1.0 / material.relative_permeability;
-            potential_coefficient = material.relative_permittivity;
             mass_coefficient = 1.0 / material.relative_permeability;
         } else {
             gradient_coefficient = 1.0 / material.relative_permittivity;
-            potential_coefficient = material.relative_permeability;
             mass_coefficient = 1.0 / material.relative_permittivity;
         }
 
         if (!positive_finite(gradient_coefficient) ||
-            !positive_finite(potential_coefficient) ||
             !positive_finite(mass_coefficient)) {
             throw std::overflow_error("Waveguide material weighting exceeds the supported numeric range.");
         }
         const double mass_scale = area / 12.0;
-        const double potential_scale = k0_squared * potential_coefficient * mass_scale;
+        const double material_gap = std::fma(material.relative_permittivity,
+                                             material.relative_permeability, -cladding_squared);
+        const double potential_scale = material_gap * mass_coefficient * mass_scale;
         const double gradient_scale = area * gradient_coefficient;
         const double weighted_mass_scale = mass_coefficient * mass_scale;
-        if (!positive_finite(mass_scale) || !positive_finite(potential_scale) ||
+        if (!positive_finite(mass_scale) || !std::isfinite(potential_scale) ||
             !positive_finite(gradient_scale) || !positive_finite(weighted_mass_scale)) {
             throw std::overflow_error("Waveguide element coefficient overflow.");
         }
@@ -245,39 +258,68 @@ WaveguideModesResult2D solve_waveguide_modes_2d(
     result.mass_solve_iterations = eigen.mass_solve_iterations;
     result.converged = eigen.converged;
 
-    const double cladding_beta = k0 * problem.cladding_index;
-    const double maximum_beta = k0 * maximum_material_index;
-    const double cutoff_squared = cladding_beta * cladding_beta;
-    const double maximum_squared = maximum_beta * maximum_beta;
-    if (!std::isfinite(cutoff_squared) || !std::isfinite(maximum_squared)) {
-        throw std::overflow_error("Waveguide propagation-constant bound overflow.");
+    const double maximum_squared = maximum_material_index*maximum_material_index;
+    if (!positive_finite(maximum_squared)) {
+        throw std::overflow_error("Waveguide index bound overflow.");
     }
-    const double spectral_scale = std::max(1.0, maximum_squared);
-    const double spectral_tolerance = std::max(
-        128.0 * std::numeric_limits<double>::epsilon() * spectral_scale,
-        100.0 * sparse_options.relative_tolerance * spectral_scale);
+    // Material contrast and rounding determine the light-line margin,
+    // rather than an unrelated fixed multiple of the iterative tolerance.
+    const double roundoff_margin =
+        128.0 * std::numeric_limits<double>::epsilon() *
+        std::max({1.0,cladding_squared,maximum_squared});
+    const auto mass_diagonal = mass.diagonal();
 
     for (auto it = eigen.eigenpairs.begin();
          it != eigen.eigenpairs.end() && result.modes.size() < max_modes; ++it) {
-        const double beta_squared = it->eigenvalue;
-        if (!std::isfinite(beta_squared)) {
+        const double gap = it->eigenvalue;
+        if (!std::isfinite(gap)) {
             throw std::runtime_error("Waveguide eigensolver returned a nonfinite eigenvalue.");
         }
-        if (beta_squared <= cutoff_squared + spectral_tolerance) {
-            continue; // radiation continuum and cutoff modes are not bound modes
+        const auto Ax = wave_operator.multiply(it->eigenvector);
+        const auto Mx = mass.multiply(it->eigenvector);
+        // For a consistent scalar P1 triangle mass matrix, M >= D/2
+        // where D is its diagonal. The property is preserved by assembly
+        // and by removing constrained rows/columns. Therefore a normalized
+        // Ritz vector has eigenvalue residual bound
+        // ||r||_(M^-1) <= sqrt(2 sum_i r_i^2 / D_ii).
+        // This bounds distance to a discrete eigenvalue, not spectral order
+        // or error to the continuous/open waveguide problem.
+        double residual_bound = 0.0;
+        for (std::size_t i=0;i<Ax.size();++i) {
+            const double r = std::fma(-gap,Mx[i],Ax[i]);
+            residual_bound = std::hypot(residual_bound,
+                std::sqrt(2.0)*r/std::sqrt(mass_diagonal[i]));
         }
-        if (beta_squared > maximum_squared + spectral_tolerance) {
+        if (!std::isfinite(residual_bound)) {
+            throw std::runtime_error("Waveguide light-line residual bound is nonfinite.");
+        }
+        const double uncertainty = residual_bound + roundoff_margin;
+        if (gap <= uncertainty) {
+            if (gap + uncertainty >= 0.0) {
+                ++result.unresolved_light_line_candidates;
+                result.converged = false;
+            }
+            continue;
+        }
+        if (gap > maximum_light_line_gap + uncertainty) {
             throw std::runtime_error("Waveguide eigenvalue exceeds the maximum material light line.");
         }
-        if (beta_squared >= maximum_squared - spectral_tolerance) {
-            continue; // exclude the strict core-index endpoint
+        if (gap >= maximum_light_line_gap - uncertainty) {
+            ++result.unresolved_light_line_candidates;
+            result.converged = false;
+            continue;
         }
 
-        const double beta = std::sqrt(beta_squared);
-        const double effective_index = beta / k0;
-        if (!positive_finite(beta) ||
-            !(effective_index > problem.cladding_index &&
+        const double effective_index = std::sqrt(cladding_squared+gap);
+        const double beta = k0*effective_index;
+        const double beta_squared = beta*beta;
+        if (!positive_finite(beta) || !positive_finite(beta_squared)) {
+            throw std::overflow_error("Waveguide propagation constant exceeds supported numeric range.");
+        }
+        if (!(effective_index > problem.cladding_index &&
               effective_index < maximum_material_index)) {
+            ++result.unresolved_light_line_candidates;
+            result.converged = false;
             continue;
         }
 
@@ -286,10 +328,17 @@ WaveguideModesResult2D solve_waveguide_modes_2d(
         mode.propagation_constant_per_m = beta;
         mode.propagation_constant_squared_per_m2 = beta_squared;
         mode.relative_residual = it->relative_residual;
+        mode.light_line_index_squared_gap = gap;
+        mode.light_line_gap_residual_bound = residual_bound;
         mode.scalar_field.assign(problem.mesh.nodes.size(), 0.0);
         for (std::size_t node = 0; node < problem.mesh.nodes.size(); ++node) {
             if (free_index[node] != invalid_index) {
-                mode.scalar_field[node] = it->eigenvector[free_index[node]];
+                // M_scaled = k0^2 M_SI, so multiplying by k0 restores
+                // the existing physical modal mass normalization.
+                mode.scalar_field[node] = k0*it->eigenvector[free_index[node]];
+                if (!std::isfinite(mode.scalar_field[node])) {
+                    throw std::overflow_error("Waveguide SI modal field overflow.");
+                }
             }
         }
 
@@ -307,9 +356,9 @@ WaveguideModesResult2D solve_waveguide_modes_2d(
         for (std::size_t element_index = 0;
              element_index < problem.mesh.elements.size(); ++element_index) {
             const auto& element = problem.mesh.elements[element_index];
-            const double u0 = mode.scalar_field[element[0]];
-            const double u1 = mode.scalar_field[element[1]];
-            const double u2 = mode.scalar_field[element[2]];
+            const double u0 = mode.scalar_field[element[0]]/k0;
+            const double u1 = mode.scalar_field[element[1]]/k0;
+            const double u2 = mode.scalar_field[element[2]]/k0;
             const double field_sum = u0 + u1 + u2;
             const double quadratic_sum =
                 u0 * u0 + u1 * u1 + u2 * u2 + field_sum * field_sum;

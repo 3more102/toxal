@@ -97,6 +97,31 @@ for (const auto& step : result.history) {
 }
 ```
 
+## Optional bounded vector Aitken acceleration
+
+Set options.aitken_relaxation=true to use vector Aitken Δ² relaxation.
+This is mutually exclusive with adaptive_relaxation. Both use the existing
+minimum_relaxation, which must be positive and no greater than relaxation.
+The configured relaxation is also the maximum and the first update factor.
+
+Let r_n = T_solved^n - T_iter^n be the unrelaxed nodal residual. After two
+completed paired solves, the next factor is the bounded residual-secant
+estimate
+
+    alpha_n = clamp(-alpha_(n-1) * dot(r_(n-1), r_n-r_(n-1))
+                     / norm(r_n-r_(n-1))^2,
+                    minimum_relaxation, relaxation).
+
+The dot products are evaluated with scaled long-double arithmetic. Nearly
+equal residuals or a nonfinite proposal retain the previous factor.
+A negative proposal is bounded to the configured minimum. Updates remain
+convex, and convergence is still checked using the unrelaxed residual.
+History reports the actual factor used; the converged or capped last step
+reports zero. Default and existing heuristic behavior are unchanged.
+This is a bounded acceleration heuristic, not a line-search or global
+convergence proof. Extra storage at most two nodal residual vectors;
+the algorithm uses one linear-time dot-product pass per eligible iteration.
+
 ## C++ usage
 
 ```cpp
@@ -164,7 +189,8 @@ verified in GitHub Actions.
 - The returned energy budget is an assembled discrete weak-form balance; it
   is not an independently certified continuum heat-flux calculation.
 - Fixed-point convergence is **not proof of uniqueness**, continuum accuracy,
-  energy-norm convergence or global nonlinear stability. No automatic line
+  energy-norm convergence or global nonlinear stability. Aitken acceleration
+  is not a globalized solver. No automatic line
   search, Newton Jacobian, temperature-dependent contact resistance, radiation,
   Seebeck or Peltier coupling.
 - No mesh-to-mesh transfer, different physics meshes, transient thermal

@@ -48,6 +48,8 @@ struct PlanarThermoOptic3DOptions {
     double temperature_tolerance_K{1e-6};
     double permittivity_tolerance{1e-8};
     std::size_t max_iterations{40};
+    // Opt-in: reuse immutable exact cut-cell geometry across Picard iterations.
+    bool reuse_transfer_geometry{false};
 };
 
 struct PlanarThermoOptic3DResult {
