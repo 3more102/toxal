@@ -7,6 +7,10 @@ IncompleteCholesky0::IncompleteCholesky0(const CsrMatrix& matrix) {
     detail::build_ic0_factor(matrix, row_offsets_, columns_, lower_, diagonal_);
 }
 
+IncompleteCholesky0::IncompleteCholesky0(const CsrMatrix& matrix, double relative_shift) {
+    detail::build_ic0_factor(matrix, row_offsets_, columns_, lower_, diagonal_, relative_shift);
+}
+
 void IncompleteCholesky0::validate_rhs(std::span<const double> rhs) const {
     detail::validate_ic0_rhs(dimension(), rhs);
 }

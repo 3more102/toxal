@@ -9,7 +9,8 @@ namespace toxal::linalg {
 enum class PreconditionerType {
     None,
     Jacobi,
-    IncompleteCholesky0 // Supported by CG only; natural-order, zero-fill factor.
+    IncompleteCholesky0, // Strict unshifted natural-order IC(0), CG only.
+    ShiftedIncompleteCholesky0 // Opt-in bounded diagonal-shift recovery, CG only.
 };
 
 struct SolverOptions {
@@ -26,6 +27,10 @@ struct SolverResult {
     double initial_residual_norm{0.0};
     double residual_norm{0.0};
     std::string message;
+    // Only populated by ShiftedIncompleteCholesky0. The shift is relative
+    // to the input diagonal and affects the preconditioner, not the system.
+    double ic0_relative_shift{};
+    std::size_t ic0_factor_attempts{};
 };
 
 } // namespace toxal::linalg

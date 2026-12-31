@@ -45,3 +45,44 @@ power in a nonuniform dielectric. These are numerical verification
 examples, not measurements, material validation, or physical device
 certification. VTK stores G values indexed by their forward half-cell
 and preceding half-time offsets; x array contains E-node locations.
+
+## Passive finite-interval impedance boundary
+
+The separate `solve_optical_fdtd_1d_open` entry point advances the same scalar
+lossless, nondispersive dielectric on N electric nodes (both endpoints
+included) with N−1 magnetic edges. It does not alter periodic indexing.
+At a boundary the electric control volume has half weight. The time-centered
+outward scaled magnetic flux is Y times the endpoint average
+(E_new+E_old)/2, with finite real dimensionless admittance Y>=0. For the left
+endpoint the flux has the opposite sign; for the right endpoint it has the
+same sign. At either end the update solves the resulting scalar equation
+locally. Y=0 is reflecting; Y=sqrt(epsilon_r,end) is continuum matched
+normal incidence. This local impedance termination is **not a PML**
+and cannot remove all numerical dispersion reflection.
+
+Writing w_i=1/2 at endpoints and 1 elsewhere, the normalized modified energy
+is dx/2 [sum(w_i epsilon_i E_i²)+sum(G^- G^+)], G^+=G^-−s D E.
+Completing squares yields dx/2 times the sum of
+(G^-−s D E/2)², (s(E_i+E_(i+1))/2)², and
+w_i(epsilon_i−s²)E_i², strictly positive for nonzero fields under the same
+strict Courant condition as the periodic solver. The discrete telescoping
+identity per step removes dx*s*(Y_left Eavg_left²+Y_right Eavg_right²).
+Both accumulated endpoint terms and initial/final energies are returned.
+As with the periodic solver, multiply normalized energy by vacuum
+permittivity for units J/m² if fields are in V/m. Restarting retains staggered
+fields; separate-call removed energy ledgers can be summed. Near-perfect
+reflection or extremely tiny amplitudes are subject to finite precision.
+
+For a homogeneous dielectric and discrete plane wave with spatial phase
+theta and temporal phase omega_dt, the exact discrete reflection amplitude
+at a termination is
+
+    r = [sqrt(epsilon)*cos(theta/2) - Y*cos(omega_dt/2)]
+        / [sqrt(epsilon)*cos(theta/2) + Y*cos(omega_dt/2)]
+
+where sin(omega_dt/2)=s*sin(theta/2)/sqrt(epsilon).
+It approaches the continuum reflection amplitude as dx,dt decrease.
+An impedance may be exactly matched to a chosen discrete frequency, but
+the scalar admittance does not imply broadband PML behavior. No external
+time-dependent source, material dispersion, non-normal incidence, hardware
+measurement or multidimensional absorbing boundary is supplied.

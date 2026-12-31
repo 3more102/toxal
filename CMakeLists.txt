@@ -27,6 +27,7 @@ endfunction()
 
 add_library(toxal_core
     src/linalg/csr_matrix.cpp
+    src/linalg/csr_parallel_matvec.cpp
     src/linalg/conjugate_gradient.cpp
     src/linalg/incomplete_cholesky.cpp
     src/linalg/ic0_apply_dispatch.cpp
@@ -72,8 +73,11 @@ add_library(toxal_core
     src/physics/laminate_effective_medium.cpp
     src/physics/optical_helmholtz_1d.cpp
     src/physics/optical_fdtd_1d.cpp
+    src/physics/optical_fdtd_3d.cpp
+    src/physics/optical_fdtd_pml_3d.cpp
     src/physics/optical_bloch_1d.cpp
     src/physics/waveguide_modes_2d.cpp
+    src/physics/waveguide_mode_tracking_2d.cpp
     src/physics/electrostatics_3d.cpp
     src/physics/semiconductor_poisson_1d.cpp
     src/physics/electrothermal_3d.cpp
@@ -100,6 +104,7 @@ add_library(toxal_core
     src/fem/mesh_refinement_2d.cpp
     src/fem/mesh_refinement_3d.cpp
     src/fem/poisson_1d.cpp
+    src/fem/poisson_1d_p2.cpp
     src/fem/diffusion_2d.cpp
     src/fem/diffusion_h1_2d.cpp
     src/fem/transient_heat_2d.cpp
@@ -111,7 +116,7 @@ add_library(toxal_core
 )
 
 add_library(TOXAL::Core ALIAS toxal_core)
-target_link_libraries(toxal_core PRIVATE Threads::Threads)
+target_link_libraries(toxal_core PUBLIC Threads::Threads)
 if(NOT TOXAL_ENABLE_X86_FMA_IC0)
     set_property(SOURCE src/linalg/ic0_apply_dispatch.cpp APPEND PROPERTY
         COMPILE_DEFINITIONS TOXAL_DISABLE_X86_FMA_IC0)
@@ -253,13 +258,17 @@ if(TOXAL_BUILD_TESTS)
         tests/test_tabulated_thermal_sensitivity_3d.cpp
         tests/test_oriented_thermal_material_3d.cpp
         tests/test_csr_matrix.cpp
+        tests/test_csr_parallel_matvec.cpp
         tests/test_conjugate_gradient.cpp
         tests/test_incomplete_cholesky.cpp
+        tests/test_shifted_ic0.cpp
+        tests/test_shifted_ic0_checkpoint.cpp
         tests/test_bicgstab.cpp
         tests/test_gmres.cpp
         tests/test_sparse_symmetric_eigen.cpp
         tests/test_newton_solver.cpp
         tests/test_poisson_1d.cpp
+        tests/test_poisson_1d_p2.cpp
         tests/test_diffusion_2d.cpp
         tests/test_fvm_steady_heat_2d.cpp
         tests/test_fvm_steady_heat_3d.cpp
@@ -282,6 +291,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_maxwell_cavity_physical_ritz_3d.cpp
         tests/test_waveguide_modes_2d.cpp
         tests/test_waveguide_lightline.cpp
+        tests/test_waveguide_mode_tracking_2d.cpp
         tests/test_diffusion_3d.cpp
         tests/test_diffusion_3d_reduced_constraints.cpp
         tests/test_cell_conduction_3d.cpp
@@ -860,6 +870,24 @@ if(TOXAL_BUILD_TESTS)
     toxal_enable_warnings(toxal_optical_fdtd_1d_tests)
     toxal_assert_unique_target_sources(toxal_optical_fdtd_1d_tests)
     add_test(NAME toxal_optical_fdtd_1d_tests COMMAND toxal_optical_fdtd_1d_tests)
+
+    add_executable(toxal_optical_fdtd_open_1d_tests tests/test_optical_fdtd_open_1d.cpp)
+    target_link_libraries(toxal_optical_fdtd_open_1d_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_optical_fdtd_open_1d_tests)
+    toxal_assert_unique_target_sources(toxal_optical_fdtd_open_1d_tests)
+    add_test(NAME toxal_optical_fdtd_open_1d_tests COMMAND toxal_optical_fdtd_open_1d_tests)
+
+    add_executable(toxal_optical_fdtd_3d_tests tests/test_optical_fdtd_3d.cpp)
+    target_link_libraries(toxal_optical_fdtd_3d_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_optical_fdtd_3d_tests)
+    toxal_assert_unique_target_sources(toxal_optical_fdtd_3d_tests)
+    add_test(NAME toxal_optical_fdtd_3d_tests COMMAND toxal_optical_fdtd_3d_tests)
+
+    add_executable(toxal_optical_fdtd_pml_3d_tests tests/test_optical_fdtd_pml_3d.cpp)
+    target_link_libraries(toxal_optical_fdtd_pml_3d_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_optical_fdtd_pml_3d_tests)
+    toxal_assert_unique_target_sources(toxal_optical_fdtd_pml_3d_tests)
+    add_test(NAME toxal_optical_fdtd_pml_3d_tests COMMAND toxal_optical_fdtd_pml_3d_tests)
 
     add_executable(toxal_optical_bloch_1d_tests tests/test_optical_bloch_1d.cpp)
     target_link_libraries(toxal_optical_bloch_1d_tests PRIVATE TOXAL::Core)

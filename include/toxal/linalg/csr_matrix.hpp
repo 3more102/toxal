@@ -20,6 +20,17 @@ struct Triplet {
     double value{};
 };
 
+struct CsrParallelMatvecResult {
+    std::vector<double> values;
+    // Contiguous partition boundaries, starting at zero and ending at
+    // rows(). Each adjacent pair corresponds to one participating worker
+    // (the calling thread participates). Empty matrix: {0}, zero workers.
+    std::vector<std::size_t> row_boundaries;
+    [[nodiscard]] std::size_t workers_used() const noexcept {
+        return row_boundaries.empty() ? 0U : row_boundaries.size() - 1U;
+    }
+};
+
 class CsrMatrix {
 public:
     // Canonical columns, with duplicate contributions accumulated in input
@@ -44,6 +55,18 @@ public:
     // with exact product accumulation. Non-finite vector entries propagate IEEE.
     [[nodiscard]] std::vector<double> multiply(
         std::span<const double> vector
+    ) const;
+
+    // Explicit bounded CPU parallel multiplication. requested_workers must
+    // be in [1,32]; small workloads and non-nearest floating rounding use
+    // the serial path. Independent complete rows retain the exact same
+    // arithmetic and IEEE policy as multiply(), with deterministic
+    // row+nonzero work partitions. The matrix and input must remain
+    // immutable during the call. No persistent threads or GPU; worker
+    // exceptions are rethrown after joining. Floating-point exception flags
+    // from other threads are not aggregated into the caller.
+    [[nodiscard]] CsrParallelMatvecResult multiply_parallel(
+        std::span<const double> vector, std::size_t requested_workers
     ) const;
 
     // Identical numeric policy to multiply(), without evaluating other rows.

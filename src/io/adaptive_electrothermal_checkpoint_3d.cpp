@@ -76,7 +76,8 @@ void validate_options(const physics::AdaptiveTransientElectrothermal3DOptions& o
     const auto valid_preconditioner = [](linalg::PreconditionerType p) {
         return p == linalg::PreconditionerType::None ||
                p == linalg::PreconditionerType::Jacobi ||
-               p == linalg::PreconditionerType::IncompleteCholesky0;
+               p == linalg::PreconditionerType::IncompleteCholesky0 ||
+               p == linalg::PreconditionerType::ShiftedIncompleteCholesky0;
     };
     if (!std::isfinite(thermal.start_time) || !std::isfinite(o.end_time) ||
         !(o.end_time > thermal.start_time) ||

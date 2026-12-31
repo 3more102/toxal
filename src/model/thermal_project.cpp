@@ -120,7 +120,8 @@ void validate_thermal_project(const ThermalProject& project) {
         !std::isfinite(options.absolute_tolerance) || options.absolute_tolerance < 0 ||
         (options.relative_tolerance == 0 && options.absolute_tolerance == 0) ||
         (options.preconditioner != P::None && options.preconditioner != P::Jacobi &&
-         options.preconditioner != P::IncompleteCholesky0)) {
+         options.preconditioner != P::IncompleteCholesky0 &&
+         options.preconditioner != P::ShiftedIncompleteCholesky0)) {
         throw std::invalid_argument("Invalid project CG settings.");
     }
     validate_boundaries(project.boundaries);

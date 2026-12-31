@@ -163,6 +163,21 @@ SolverResult solve_gmres(
     std::vector<double> cosine(capacity), sine(capacity), transformed_rhs(capacity+1);
     std::vector<double> coefficients(capacity), work(matrix.rows()), lifted_correction;
 
+    // Only retain a checkpoint after an optimistic happy-breakdown cycle
+    // requires reliable residual replacement. Do not add an n-vector to
+    // the ordinary convergent path. A failed retry must not degrade the
+    // last verified solution or report a norm belonging to another field.
+    std::vector<double> retry_best_solution;
+    double retry_best_norm = std::numeric_limits<double>::infinity();
+    const auto finish_failure = [&]() {
+        if (!retry_best_solution.empty() && retry_best_norm < result.residual_norm) {
+            solution = std::move(retry_best_solution);
+            result.residual_norm = retry_best_norm;
+        }
+        result.solution = std::move(solution);
+        return std::move(result);
+    };
+
     while (result.iterations < solver_options.max_iterations) {
         // At most n independent Krylov vectors exist. Also avoid reserving
         // storage for iterations that the remaining budget cannot execute.
@@ -170,11 +185,11 @@ SolverResult solve_gmres(
             options.restart, matrix.columns(),
             solver_options.max_iterations - result.iterations
         });
-        double beta = result.residual_norm;
+        const double cycle_start_residual_norm = result.residual_norm;
+        double beta = cycle_start_residual_norm;
         if (!std::isfinite(beta) || beta == 0.0) {
-            result.solution = std::move(solution);
             result.message = "GMRES breakdown: restart residual norm is zero or non-finite.";
-            return result;
+            return finish_failure();
         }
 
         // Below the normal range even a correctly rounded physical norm may
@@ -285,11 +300,10 @@ SolverResult solve_gmres(
         }
 
         if (used_iterations == 0) {
-            result.solution = std::move(solution);
             if (result.message.empty()) {
                 result.message = "GMRES breakdown: no Arnoldi iteration was completed.";
             }
-            return result;
+            return finish_failure();
         }
 
         // Back-substitute the upper-triangular least-squares system.
@@ -309,16 +323,14 @@ SolverResult solve_gmres(
             }
 
             if (near_zero(hessenberg[row][row], row_scale)) {
-                result.solution = std::move(solution);
                 result.message = "GMRES breakdown: singular Hessenberg least-squares system.";
-                return result;
+                return finish_failure();
             }
 
             coefficients[row] = value / hessenberg[row][row];
             if (!std::isfinite(coefficients[row])) {
-                result.solution = std::move(solution);
                 result.message = "GMRES breakdown: least-squares coefficient became non-finite.";
-                return result;
+                return finish_failure();
             }
         }
 
@@ -340,24 +352,21 @@ SolverResult solve_gmres(
 
         if (!all_finite(solution)) {
             result.residual_norm = std::numeric_limits<double>::infinity();
-            result.solution = std::move(solution);
             result.message = "GMRES breakdown: solution became non-finite.";
-            return result;
+            return finish_failure();
         }
 
         compute_true_residual(solution);
         if (!all_finite(residual)) {
             result.residual_norm = std::numeric_limits<double>::infinity();
-            result.solution = std::move(solution);
             result.message = "GMRES breakdown: recomputed true residual became non-finite.";
-            return result;
+            return finish_failure();
         }
 
         result.residual_norm = detail::euclidean_norm(residual);
         if (!std::isfinite(result.residual_norm)) {
-            result.solution = std::move(solution);
             result.message = "GMRES breakdown: true residual norm became non-finite.";
-            return result;
+            return finish_failure();
         }
 
         if (result.residual_norm <= convergence_threshold) {
@@ -369,20 +378,34 @@ SolverResult solve_gmres(
             return result;
         }
 
-        if (arnoldi_failure || happy_breakdown) {
-            result.solution = std::move(solution);
-            if (arnoldi_failure) {
-                result.message = "GMRES breakdown before satisfying the true-residual criterion.";
-            } else {
-                result.message = "GMRES happy breakdown did not satisfy the true-residual criterion.";
+        if (!retry_best_solution.empty() && result.residual_norm < retry_best_norm) {
+            retry_best_solution = solution;
+            retry_best_norm = result.residual_norm;
+        }
+
+        if (arnoldi_failure) {
+            result.message = "GMRES breakdown before satisfying the true-residual criterion.";
+            return finish_failure();
+        }
+        if (happy_breakdown) {
+            // An almost invariant Arnoldi subspace is not a certificate that
+            // the rounded correction satisfies the physical equation. When
+            // it reduced the audited residual, solve a new correction from
+            // the freshly recomputed b-A*x, subject to the original budget.
+            // A non-improving happy-breakdown cycle is genuine stagnation.
+            if (!(result.residual_norm < cycle_start_residual_norm)) {
+                result.message = "GMRES happy-breakdown restart stagnated before satisfying the true-residual criterion.";
+                return finish_failure();
             }
-            return result;
+            if (retry_best_solution.empty()) {
+                retry_best_solution = solution;
+                retry_best_norm = result.residual_norm;
+            }
         }
     }
 
-    result.solution = std::move(solution);
     result.message = "GMRES reached the maximum Arnoldi iteration count before convergence.";
-    return result;
+    return finish_failure();
 }
 
 } // namespace toxal::linalg

@@ -773,3 +773,36 @@ TOXAL_TEST(residual_estimator_3d_preserves_six_argument_empty_material_call) {
             box.mesh, values, {}, [](double, double, double) { return 0.0; }, {}, {});
     }));
 }
+
+TOXAL_TEST(adaptive_diffusion_energy_scaling_invariant_physical_acceptance) {
+    using namespace toxal::fem;
+    auto box=make_box_mesh_3d(0,1,0,1,0,1,2,2,2);
+    auto a=make_wall(box,4.);
+    auto b=make_wall(box,400.);
+    std::fill(b.cell_diffusivity.begin(),b.cell_diffusivity.end(),200.);
+    AdaptiveDiffusionOptions3D opt;
+    opt.max_cycles=1;opt.relative_tolerance=0;opt.absolute_tolerance=100.;
+    opt.residual_scaling=DiffusionResidualScaling3D::CellwiseScalarEnergy;
+    auto ra=solve_adaptive_diffusion_3d(a,opt);
+    opt.absolute_tolerance*=10;
+    auto rb=solve_adaptive_diffusion_3d(b,opt);
+    TOXAL_REQUIRE(ra.final_indicators.scaling==DiffusionResidualScaling3D::CellwiseScalarEnergy);
+    TOXAL_REQUIRE(ra.tolerance_satisfied && rb.tolerance_satisfied);
+    TOXAL_REQUIRE(ra.cycles[0].marked_elements==0 && rb.cycles[0].marked_elements==0);
+    TOXAL_REQUIRE_NEAR(rb.initial_indicator,10*ra.initial_indicator,1e-9);
+}
+
+TOXAL_TEST(adaptive_diffusion_energy_mode_propagates_through_mark_refine_resolve) {
+    using namespace toxal::fem;
+    auto box=make_box_mesh_3d(0,1,0,1,0,1,2,2,2);
+    auto p=make_wall(box,4.);
+    AdaptiveDiffusionOptions3D opt;
+    opt.max_cycles=2;opt.relative_tolerance=0;opt.absolute_tolerance=0;
+    opt.residual_scaling=DiffusionResidualScaling3D::CellwiseScalarEnergy;
+    auto r=solve_adaptive_diffusion_3d(p,opt);
+    TOXAL_REQUIRE(r.cycles.size()==2);
+    TOXAL_REQUIRE(r.cycles[0].marked_elements>0);
+    TOXAL_REQUIRE(r.final_indicators.scaling==DiffusionResidualScaling3D::CellwiseScalarEnergy);
+    TOXAL_REQUIRE(r.final_indicators.energy_weighted_interior_errors.size()==r.final_problem.mesh.elements.size());
+    TOXAL_REQUIRE(r.final_indicators.total_error<r.initial_indicator);
+}
