@@ -261,6 +261,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_mesh_topology_3d.cpp
         tests/test_h1_space_3d.cpp
         tests/test_maxwell_3d.cpp
+        tests/test_maxwell_real_block_builder.cpp
         tests/test_photothermal_3d.cpp
         tests/test_planar_absorption_heat_3d.cpp
         tests/test_planar_photothermal_3d.cpp
