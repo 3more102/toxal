@@ -40,6 +40,7 @@ add_library(toxal_core
     src/fem/nedelec_tetrahedron_3d.cpp
     src/physics/maxwell_3d.cpp
     src/physics/maxwell_closed_response_3d.cpp
+    src/physics/maxwell_closed_error_bound_3d.cpp
     src/physics/photothermal_3d.cpp
     src/physics/planar_absorption_heat_3d.cpp
     src/physics/planar_photothermal_3d.cpp
@@ -916,6 +917,11 @@ if(TOXAL_BUILD_TESTS)
     toxal_enable_warnings(toxal_maxwell_closed_response_3d_tests)
     toxal_assert_unique_target_sources(toxal_maxwell_closed_response_3d_tests)
     add_test(NAME toxal_maxwell_closed_response_3d_tests COMMAND toxal_maxwell_closed_response_3d_tests)
+    add_executable(toxal_maxwell_closed_error_bound_3d_tests tests/test_maxwell_closed_error_bound_3d.cpp)
+    target_link_libraries(toxal_maxwell_closed_error_bound_3d_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_maxwell_closed_error_bound_3d_tests)
+    toxal_assert_unique_target_sources(toxal_maxwell_closed_error_bound_3d_tests)
+    add_test(NAME toxal_maxwell_closed_error_bound_3d_tests COMMAND toxal_maxwell_closed_error_bound_3d_tests)
 
     add_executable(toxal_optical_fdtd_1d_tests tests/test_optical_fdtd_1d.cpp)
     target_link_libraries(toxal_optical_fdtd_1d_tests PRIVATE TOXAL::Core)
