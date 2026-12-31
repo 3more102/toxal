@@ -48,4 +48,45 @@ struct SemiconductorPoisson1DResult {
 [[nodiscard]] SemiconductorPoisson1DResult solve_semiconductor_poisson_1d(
     const SemiconductorPoisson1DProblem& problem,
     const SemiconductorPoisson1DOptions& options = {});
+// Adaptive mathematical homotopy to the full equilibrium problem. Doping
+// follows sinh(lambda*asinh(N/(2*n_i))) in normalized units, prescribed
+// electrostatic Dirichlet potentials are multiplied by lambda. Neutral
+// endpoint conventions are preserved per stage. Not physical time or bias.
+struct SemiconductorPoissonContinuation1DOptions {
+    SemiconductorPoisson1DOptions stage_newton{};
+    double initial_fraction_step{0.25};
+    double minimum_fraction_step{1e-4};
+    double step_growth{1.5};
+    std::size_t max_stage_attempts{128};
+    std::size_t max_total_newton_iterations{500};
+};
+struct SemiconductorPoissonContinuationStage1D {
+    double attempted_fraction{};
+    bool accepted{};
+    std::size_t newton_iterations{};
+    std::size_t line_search_backtracks{};
+    double normalized_residual{};
+};
+enum class SemiconductorContinuationStopReason1D {
+    TargetSatisfied, StageAttemptLimit, NewtonBudgetExhausted,
+    MinimumStepReached, FractionStagnation
+};
+struct SemiconductorPoissonContinuation1DResult {
+    // Only when converged=true and fraction=1 does this solve the requested
+    // target problem. Otherwise the field is the last accepted intermediate
+    // homotopy problem, NOT an approximate certified target solution.
+    SemiconductorPoisson1DResult last_accepted_solution;
+    double reached_fraction{};
+    bool converged{};
+    std::size_t total_newton_iterations{};
+    std::size_t total_line_search_backtracks{};
+    std::vector<SemiconductorPoissonContinuationStage1D> stages;
+    SemiconductorContinuationStopReason1D stop_reason{
+        SemiconductorContinuationStopReason1D::StageAttemptLimit};
+};
+[[nodiscard]] SemiconductorPoissonContinuation1DResult
+solve_semiconductor_poisson_continuation_1d(
+    const SemiconductorPoisson1DProblem& problem,
+    const SemiconductorPoissonContinuation1DOptions& options = {});
+
 } // namespace toxal::physics
