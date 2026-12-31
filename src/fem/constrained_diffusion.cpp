@@ -4,12 +4,13 @@
 
 #include <cmath>
 #include <stdexcept>
+#include <utility>
 
 namespace toxal::fem::detail {
 
-linalg::SolverResult solve_constrained_diffusion(
+ConstrainedDiffusionSystem prepare_constrained_diffusion(
     std::vector<linalg::Triplet> entries, std::vector<double> rhs,
-    const std::vector<std::optional<double>>& prescribed, const linalg::SolverOptions& options
+    const std::vector<std::optional<double>>& prescribed
 ) {
     // Compact the free/free block in the original storage as we eliminate
     // prescribed columns. This avoids a second element-sized triplet list.
@@ -38,8 +39,17 @@ linalg::SolverResult solve_constrained_diffusion(
             initial[i] = rhs[i] = *prescribed[i];
         }
     }
-    const auto matrix = linalg::CsrMatrix::from_triplets(rhs.size(), rhs.size(), entries);
-    return linalg::solve_conjugate_gradient(matrix, rhs, options, initial);
+    auto matrix = linalg::CsrMatrix::from_triplets(rhs.size(), rhs.size(), entries);
+    return {std::move(matrix), std::move(rhs), std::move(initial)};
+}
+
+linalg::SolverResult solve_constrained_diffusion(
+    std::vector<linalg::Triplet> entries, std::vector<double> rhs,
+    const std::vector<std::optional<double>>& prescribed, const linalg::SolverOptions& options
+) {
+    const auto system = prepare_constrained_diffusion(
+        std::move(entries), std::move(rhs), prescribed);
+    return linalg::solve_conjugate_gradient(system.matrix, system.rhs, options, system.initial);
 }
 
 } // namespace toxal::fem::detail

@@ -50,9 +50,20 @@ ScalarDiffusion3DResult solve_scalar_diffusion_3d(
     return solve_scalar_diffusion_3d_with_assembled_load(problem, {}, solver_options);
 }
 
-ScalarDiffusion3DResult solve_scalar_diffusion_3d_with_assembled_load(
+namespace {
+
+[[nodiscard]] double representable_sensitivity(long double value) {
+    if (!std::isfinite(value) ||
+        std::abs(value) > static_cast<long double>(std::numeric_limits<double>::max())) {
+        throw std::overflow_error("3D scalar diffusion sensitivity exceeds the finite range.");
+    }
+    return static_cast<double>(value);
+}
+
+ScalarDiffusionSensitivity3DResult solve_diffusion_direct_or_adjoint(
     const ScalarDiffusion3DProblem& problem, std::span<const double> assembled_source_W,
-    const linalg::SolverOptions& solver_options
+    const linalg::SolverOptions& solver_options,
+    const std::optional<std::span<const double>>& objective_weights
 ) {
     if (!assembled_source_W.empty() &&
         (assembled_source_W.size() != problem.mesh.nodes.size() ||
@@ -309,11 +320,106 @@ ScalarDiffusion3DResult solve_scalar_diffusion_3d_with_assembled_load(
         );
     }
 
-    nullspace.impose_gauges(rhs, prescribed, problem.require_anchored_components);
+    nullspace.impose_gauges(rhs, prescribed,
+        problem.require_anchored_components || objective_weights.has_value());
 
-    auto solver = detail::solve_constrained_diffusion(
-        std::move(entries), std::move(rhs), prescribed, solver_options);
-    return {nullspace.physical_values(solver.solution), std::move(solver)};
+    ScalarDiffusionSensitivity3DResult result;
+    if (!objective_weights) {
+        auto solver = detail::solve_constrained_diffusion(
+            std::move(entries), std::move(rhs), prescribed, solver_options);
+        result.forward = {nullspace.physical_values(solver.solution), std::move(solver)};
+        return result;
+    }
+
+    // One matrix: prescribed endpoint rows are identities. Adjoint boundary
+    // values must be zero, since boundary data are held fixed in dJ.
+    const auto system = detail::prepare_constrained_diffusion(
+        std::move(entries), std::move(rhs), prescribed);
+    std::vector<double> adjoint_rhs(objective_weights->begin(), objective_weights->end());
+    for (std::size_t i = 0; i < node_count; ++i) {
+        if (prescribed[i]) adjoint_rhs[i] = 0.0;
+    }
+
+    linalg::CachedConjugateGradient solver;
+    auto forward = solver.solve(system.matrix, system.rhs, solver_options, system.initial);
+    if (!forward.converged) {
+        throw std::runtime_error("3D sensitivity forward solve did not converge.");
+    }
+    result.adjoint = solver.solve(system.matrix, adjoint_rhs, solver_options);
+    if (!result.adjoint.converged) {
+        throw std::runtime_error("3D sensitivity adjoint solve did not converge.");
+    }
+    result.ic0_factor_builds = solver.factor_builds();
+    // The anchored system has no gauge transformation.
+    result.forward = {nullspace.physical_values(forward.solution), std::move(forward)};
+    long double objective = 0.0L;
+    for (std::size_t i = 0; i < node_count; ++i) {
+        objective += static_cast<long double>((*objective_weights)[i]) *
+                     result.forward.values[i];
+    }
+    result.objective = representable_sensitivity(objective);
+
+    const auto cells = problem.mesh.elements.size();
+    result.d_objective_d_cell_diffusivity.reserve(cells);
+    result.d_objective_d_cell_source.reserve(cells);
+    for (std::size_t element = 0; element < cells; ++element) {
+        const auto& cell = problem.mesh.elements[element];
+        const auto basis = evaluate_tetrahedron_p1_physical_gradients_3d(problem.mesh, element);
+        const long double volume =
+            std::abs(static_cast<long double>(basis.signed_jacobian_determinant)) / 6.0L;
+        std::array<long double,3> grad_u{}, grad_lambda{};
+        long double sum_lambda = 0.0L;
+        // Difference form keeps a constant field exactly constant. Include
+        // prescribed primal values: omitting them loses dK_fc*u_c.
+        for (std::size_t a = 0; a < 4; ++a) {
+            sum_lambda += result.adjoint.solution[cell[a]];
+            if (a == 0) continue;
+            const auto du = static_cast<long double>(result.forward.values[cell[a]]) -
+                            result.forward.values[cell[0]];
+            const auto dl = static_cast<long double>(result.adjoint.solution[cell[a]]) -
+                            result.adjoint.solution[cell[0]];
+            for (std::size_t j = 0; j < 3; ++j) {
+                grad_u[j] += du * basis.gradients[a][j];
+                grad_lambda[j] += dl * basis.gradients[a][j];
+            }
+        }
+        long double product = 0;
+        for (std::size_t j = 0; j < 3; ++j) product += grad_u[j] * grad_lambda[j];
+        result.d_objective_d_cell_diffusivity.push_back(
+            representable_sensitivity(-volume * product));
+        result.d_objective_d_cell_source.push_back(
+            representable_sensitivity(volume * sum_lambda / 4.0L));
+    }
+    return result;
+}
+
+} // namespace
+
+ScalarDiffusion3DResult solve_scalar_diffusion_3d_with_assembled_load(
+    const ScalarDiffusion3DProblem& problem, std::span<const double> assembled_source_W,
+    const linalg::SolverOptions& solver_options
+) {
+    auto result = solve_diffusion_direct_or_adjoint(problem, assembled_source_W, solver_options, {});
+    return std::move(result.forward);
+}
+
+ScalarDiffusionSensitivity3DResult solve_scalar_diffusion_sensitivity_3d(
+    const ScalarDiffusion3DProblem& problem,
+    std::span<const double> objective_weights,
+    const linalg::SolverOptions& solver_options
+) {
+    if (objective_weights.size() != problem.mesh.nodes.size() ||
+        !std::all_of(objective_weights.begin(), objective_weights.end(),
+                     [](double value) { return std::isfinite(value); })) {
+        throw std::invalid_argument("3D sensitivity requires one finite objective weight per node.");
+    }
+    if (problem.cell_diffusivity.empty() ||
+        problem.cell_diffusivity.size() != problem.mesh.elements.size() ||
+        problem.diffusivity || problem.diffusivity_tensor ||
+        !problem.cell_diffusivity_tensors.empty()) {
+        throw std::invalid_argument("3D sensitivity requires isotropic cellwise conductivity.");
+    }
+    return solve_diffusion_direct_or_adjoint(problem, {}, solver_options, objective_weights);
 }
 
 } // namespace toxal::fem

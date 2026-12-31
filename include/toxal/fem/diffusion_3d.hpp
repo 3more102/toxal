@@ -88,4 +88,32 @@ struct ScalarDiffusion3DResult {
     const ScalarDiffusion3DProblem& problem, std::span<const double> assembled_source_W,
     const linalg::SolverOptions& solver_options = {});
 
+// Discrete adjoint for a fixed linear nodal objective J = sum(w_i*u_i).
+// Exactly one positive isotropic cell_diffusivity per tetrahedron is needed;
+// scalar/tensor callbacks and cell tensors are not differentiable by this API.
+// Existing spatial/cell source and fixed Dirichlet/Neumann/Robin data are
+// supported. All connected components must be physically anchored; arbitrary
+// pure-Neumann gauge sensitivities are deliberately excluded.
+// The direct and adjoint solves share one assembled constrained matrix.
+// Derivatives refer to independent per-cell conductivity and additive
+// source-density parameters with objective weights and boundary data held fixed.
+// Throws on invalid inputs or a nonconverged forward/adjoint solve.
+struct ScalarDiffusionSensitivity3DResult {
+    ScalarDiffusion3DResult forward;
+    linalg::SolverResult adjoint;
+    double objective{};
+    // Actual factor builds for the reused strict IC(0) cache (zero for
+    // other preconditioners); both solves use the same assembled operator.
+    std::size_t ic0_factor_builds{};
+    std::vector<double> d_objective_d_cell_diffusivity;
+    std::vector<double> d_objective_d_cell_source;
+};
+
+[[nodiscard]] ScalarDiffusionSensitivity3DResult
+solve_scalar_diffusion_sensitivity_3d(
+    const ScalarDiffusion3DProblem& problem,
+    std::span<const double> objective_weights,
+    const linalg::SolverOptions& solver_options = {}
+);
+
 } // namespace toxal::fem

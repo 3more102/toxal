@@ -271,6 +271,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_maxwell_cavity_sparse_3d.cpp
         tests/test_waveguide_modes_2d.cpp
         tests/test_diffusion_3d.cpp
+        tests/test_diffusion_sensitivity_3d.cpp
         tests/test_cell_conduction_3d.cpp
         tests/test_p1_flux_3d.cpp
         tests/test_interior_flux_jumps_3d.cpp
