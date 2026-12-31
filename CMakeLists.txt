@@ -86,6 +86,7 @@ add_library(toxal_core
     src/physics/semiconductor_terminal_response_1d.cpp
     src/physics/electrothermal_3d.cpp
     src/physics/thermal_reduced_basis_3d.cpp
+    src/physics/electrothermal_reduced_basis_3d.cpp
     src/physics/thermoelastic_3d.cpp
     src/physics/electrical_terminal_power_3d.cpp
     src/physics/nonlinear_electrothermal_3d.cpp
@@ -333,6 +334,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_electrostatics_3d.cpp
         tests/test_electrostatic_si_defaults_3d.cpp
         tests/test_electrothermal_3d.cpp
+        tests/test_electrothermal_reduced_basis_3d.cpp
         tests/test_thermal_reduced_basis_3d.cpp
         tests/test_electrical_terminal_power_3d.cpp
         tests/test_nonlinear_electrothermal_3d.cpp
@@ -662,6 +664,13 @@ if(TOXAL_BUILD_TESTS)
         COMMAND toxal_fvm_steady_warm_start_3d 12 warm-first --profile)
     set_tests_properties(toxal_fvm_steady_warm_start_3d_profile PROPERTIES LABELS thermal_fvm TIMEOUT 120)
     set_tests_properties(toxal_fvm_steady_warm_start_3d PROPERTIES LABELS thermal_fvm TIMEOUT 120)
+
+    add_executable(toxal_electrothermal_reduced_basis_3d_reference
+        tests/test_main.cpp tests/test_electrothermal_reduced_basis_3d.cpp)
+    target_link_libraries(toxal_electrothermal_reduced_basis_3d_reference PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_electrothermal_reduced_basis_3d_reference)
+    add_test(NAME toxal_electrothermal_reduced_basis_3d_reference
+        COMMAND toxal_electrothermal_reduced_basis_3d_reference)
 
     add_executable(toxal_fvm_wall_heat_3d_reference
         verification/experiments/verify_fvm_wall_heat_3d.cpp)
