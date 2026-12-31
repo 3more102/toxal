@@ -112,6 +112,7 @@ add_library(toxal_core
     src/fem/poisson_1d.cpp
     src/fem/poisson_1d_p2.cpp
     src/fem/diffusion_2d.cpp
+    src/physics/scalar_diffusion_uq_2d.cpp
     src/fem/diffusion_h1_2d.cpp
     src/fem/transient_heat_2d.cpp
     src/fem/adaptive_heat_2d.cpp
@@ -909,6 +910,12 @@ if(TOXAL_BUILD_TESTS)
     toxal_enable_warnings(toxal_optical_inverse_design_tests)
     toxal_assert_unique_target_sources(toxal_optical_inverse_design_tests)
     add_test(NAME toxal_optical_inverse_design_tests COMMAND toxal_optical_inverse_design_tests)
+
+    add_executable(toxal_scalar_diffusion_uq_2d_tests tests/test_scalar_diffusion_uq_2d.cpp)
+    target_link_libraries(toxal_scalar_diffusion_uq_2d_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_scalar_diffusion_uq_2d_tests)
+    toxal_assert_unique_target_sources(toxal_scalar_diffusion_uq_2d_tests)
+    add_test(NAME toxal_scalar_diffusion_uq_2d_tests COMMAND toxal_scalar_diffusion_uq_2d_tests)
 
     add_executable(toxal_optical_fdtd_1d_tests tests/test_optical_fdtd_1d.cpp)
     target_link_libraries(toxal_optical_fdtd_1d_tests PRIVATE TOXAL::Core)
