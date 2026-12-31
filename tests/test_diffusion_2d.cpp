@@ -337,3 +337,26 @@ TOXAL_TEST(diffusion_2d_shows_second_order_nodal_convergence) {
     TOXAL_REQUIRE(coarse_error / medium_error > 3.5);
     TOXAL_REQUIRE(medium_error / fine_error > 3.5);
 }
+
+TOXAL_TEST(diffusion_2d_manufactured_common_scale_keeps_field) {
+    using namespace toxal::fem;
+    using namespace toxal::linalg;
+    std::vector<double> reference;
+    for (const double scale : {1.0,1e-200,1e200}) {
+        auto generated=make_rectangle_mesh_2d(0,1,0,1,8,8);
+        ScalarDiffusion2DProblem p;
+        p.mesh=std::move(generated.mesh);
+        p.diffusivity=[scale](double,double){return scale;};
+        p.source=[scale](double x,double y){return scale*manufactured_source(x,y);};
+        for (const auto node:generated.boundary_nodes) p.dirichlet_constraints.push_back({node,0.0});
+        SolverOptions options{2000,1e-12,0.0,PreconditionerType::None};
+        const auto result=solve_scalar_diffusion_2d(p,options);
+        TOXAL_REQUIRE(result.linear_solver.converged);
+        if(reference.empty()) reference=result.values;
+        else {
+            TOXAL_REQUIRE(result.values.size()==reference.size());
+            for(std::size_t i=0;i<reference.size();++i)
+                TOXAL_REQUIRE_NEAR(result.values[i],reference[i],1e-10);
+        }
+    }
+}

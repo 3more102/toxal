@@ -361,3 +361,67 @@ TOXAL_TEST(conjugate_gradient_reports_infinite_residual_for_a_nonfinite_iterate)
     TOXAL_REQUIRE(result.message.find("solution or residual") != std::string::npos);
     TOXAL_REQUIRE(std::isinf(result.residual_norm) && result.residual_norm > 0.0);
 }
+
+TOXAL_TEST(conjugate_gradient_unpreconditioned_common_scale_preserves_solution) {
+    using namespace toxal::linalg;
+    const std::array scales{1e-300,1e-200,1e200,1e300};
+    const std::array expected{1.0,2.0};
+    for (const double scale : scales) {
+        const auto matrix=CsrMatrix::from_triplets(2,2,{
+            {0,0,4*scale},{0,1,scale},{1,0,scale},{1,1,3*scale}});
+        const auto rhs=matrix.multiply(expected);
+        SolverOptions options{50,1e-12,0.0,PreconditionerType::None};
+        const auto result=solve_conjugate_gradient(matrix,rhs,options);
+        TOXAL_REQUIRE(result.converged && result.iterations>0);
+        TOXAL_REQUIRE_NEAR(result.solution[0],expected[0],1e-10);
+        TOXAL_REQUIRE_NEAR(result.solution[1],expected[1],1e-10);
+        const auto product=matrix.multiply(result.solution);
+        const double residual=std::hypot(rhs[0]-product[0],rhs[1]-product[1]);
+        TOXAL_REQUIRE(std::abs(result.residual_norm-residual)<=1e-14*residual);
+        TOXAL_REQUIRE(residual<=options.relative_tolerance*result.initial_residual_norm);
+    }
+}
+
+TOXAL_TEST(conjugate_gradient_scaled_unpreconditioned_subnormal_matrix) {
+    using namespace toxal::linalg;
+    const double diagonal=1e-310;
+    const auto matrix=CsrMatrix::from_triplets(1,1,{{0,0,diagonal}});
+    const std::array rhs{2.0*diagonal};
+    SolverOptions options{20,1e-10,0.0,PreconditionerType::None};
+    const auto result=solve_conjugate_gradient(matrix,rhs,options);
+    TOXAL_REQUIRE(result.converged);
+    TOXAL_REQUIRE_NEAR(result.solution[0],2.0,1e-9);
+    const double physical_residual=std::abs(rhs[0]-matrix.multiply(result.solution)[0]);
+    TOXAL_REQUIRE(result.residual_norm==physical_residual);
+    TOXAL_REQUIRE(physical_residual<=options.relative_tolerance*result.initial_residual_norm);
+}
+
+TOXAL_TEST(conjugate_gradient_scaled_warm_start_and_iteration_limit_audit) {
+    using namespace toxal::linalg;
+    const double scale=1e200;
+    const auto matrix=CsrMatrix::from_triplets(2,2,{
+        {0,0,4*scale},{0,1,scale},{1,0,scale},{1,1,3*scale}});
+    const std::array exact{1.0,2.0};
+    const std::array guess{0.25,1.25};
+    const auto rhs=matrix.multiply(exact);
+    SolverOptions options{1,1e-13,0.0,PreconditionerType::None};
+    const auto limited=solve_conjugate_gradient(matrix,rhs,options,guess);
+    TOXAL_REQUIRE(!limited.converged && limited.iterations==1);
+    const auto prod=matrix.multiply(limited.solution);
+    TOXAL_REQUIRE(limited.residual_norm==std::hypot(rhs[0]-prod[0],rhs[1]-prod[1]));
+    options.max_iterations=50;
+    const auto result=solve_conjugate_gradient(matrix,rhs,options,guess);
+    TOXAL_REQUIRE(result.converged);
+    TOXAL_REQUIRE_NEAR(result.solution[0],exact[0],1e-11);
+    TOXAL_REQUIRE_NEAR(result.solution[1],exact[1],1e-11);
+}
+
+TOXAL_TEST(conjugate_gradient_scaled_negative_curvature_still_fails) {
+    using namespace toxal::linalg;
+    const auto a=CsrMatrix::from_triplets(1,1,{{0,0,-1e200}});
+    const std::array rhs{1e200};
+    SolverOptions options{20,1e-12,0.0,PreconditionerType::None};
+    const auto result=solve_conjugate_gradient(a,rhs,options);
+    TOXAL_REQUIRE(!result.converged);
+    TOXAL_REQUIRE(result.message.find("curvature")!=std::string::npos);
+}
