@@ -243,6 +243,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_main.cpp
         tests/test_thermal_project.cpp
         tests/test_tabulated_thermal_material_3d.cpp
+        tests/test_tabulated_thermal_sensitivity_3d.cpp
         tests/test_oriented_thermal_material_3d.cpp
         tests/test_csr_matrix.cpp
         tests/test_conjugate_gradient.cpp
