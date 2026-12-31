@@ -69,6 +69,7 @@ add_library(toxal_core
     src/physics/optics.cpp
     src/physics/optical_helmholtz_1d.cpp
     src/physics/waveguide_modes_2d.cpp
+    src/physics/waveguide_mode_tracking_2d.cpp
     src/physics/electrostatics_3d.cpp
     src/physics/electrothermal_3d.cpp
     src/physics/electrical_terminal_power_3d.cpp
@@ -271,6 +272,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_maxwell_cavity_sparse_3d.cpp
         tests/test_waveguide_modes_2d.cpp
         tests/test_waveguide_lightline.cpp
+        tests/test_waveguide_mode_tracking_2d.cpp
         tests/test_diffusion_3d.cpp
         tests/test_cell_conduction_3d.cpp
         tests/test_p1_flux_3d.cpp
