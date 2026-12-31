@@ -255,4 +255,186 @@ KerrHelmholtz1DResult solve_kerr_helmholtz_1d(double wave,double ni,double nt,
     if(!std::isfinite(out.power_balance_residual))throw std::overflow_error("Kerr Helmholtz power balance nonfinite.");
     return out;
 }
+namespace {
+using DVec=std::vector<double>;
+double metric_dot(const DVec&a,const DVec&b){
+    const std::size_t n=(a.size()-1)/2;long double r=0.;
+    for(std::size_t i=0;i+1<a.size();++i)r+=static_cast<long double>(a[i])*b[i]/n;
+    r+=static_cast<long double>(a.back())*b.back();return static_cast<double>(r);
+}
+double metric_norm(const DVec&x){return std::sqrt(metric_dot(x,x));}
+DVec pack(const Field&e,double fraction){
+    DVec x(2*e.size()+1);for(std::size_t i=0;i<e.size();++i){x[2*i]=e[i].real();x[2*i+1]=e[i].imag();}
+    x.back()=fraction;return x;
+}
+Field unpack(const DVec&x){
+    Field e((x.size()-1)/2);for(std::size_t i=0;i<e.size();++i)e[i]={x[2*i],x[2*i+1]};return e;
+}
+DVec difference(const DVec&a,const DVec&b){DVec q=a;for(std::size_t i=0;i<q.size();++i)q[i]-=b[i];return q;}
+// Exact coefficient derivative of cubic Galerkin residual, integrated
+// separately rather than subtracting close residual evaluations.
+Field fraction_derivative(const Mesh&m,const Field& e){
+    Field r(e.size());constexpr double g=.38729833462074168852;
+    constexpr std::array<double,3> t{.5-g,.5,.5+g},w{5./18.,4./9.,5./18.};
+    for(std::size_t c=0;c<m.cells.size();++c)for(unsigned q=0;q<3;++q){
+        const double a=1-t[q],b=t[q];const auto z=a*e[c]+b*e[c+1];
+        const auto v=-(w[q]*m.h[c]*m.cells[c].effective_kerr*std::norm(z))*z;
+        r[c]+=a*v;r[c+1]+=b*v;
+    }return r;
+}
+// Bounded dense scaled partial pivot LU for the full bordered Jacobian.
+// Unlike J^-1 Schur methods it does not require the unbordered J invertible.
+class DenseLU {
+    std::size_t n_;
+    DVec a_;
+    std::vector<std::size_t> piv_;
+public:
+    double min_pivot{1.},norm_inf{};
+    DenseLU(std::size_t n,DVec a):n_(n),a_(std::move(a)),piv_(n){}
+    bool factor(){
+        DVec scales(n_);
+        for(std::size_t i=0;i<n_;++i){double sum=0.;for(std::size_t j=0;j<n_;++j){
+            const double v=std::abs(a_[i*n_+j]);if(!std::isfinite(v))return false;
+            scales[i]=std::max(scales[i],v);sum+=v;
+        }if(!(scales[i]>0.)||!std::isfinite(sum))return false;norm_inf=std::max(norm_inf,sum);}
+        for(std::size_t k=0;k<n_;++k){
+            std::size_t p=k;double best=0.;
+            for(std::size_t i=k;i<n_;++i){const double r=std::abs(a_[i*n_+k])/scales[i];if(r>best){best=r;p=i;}}
+            if(!(best>64*std::numeric_limits<double>::epsilon())||!std::isfinite(best))return false;
+            min_pivot=std::min(min_pivot,best);piv_[k]=p;
+            if(p!=k){for(std::size_t j=0;j<n_;++j)std::swap(a_[k*n_+j],a_[p*n_+j]);std::swap(scales[k],scales[p]);}
+            for(std::size_t i=k+1;i<n_;++i){
+                const double f=a_[i*n_+k]/a_[k*n_+k];a_[i*n_+k]=f;if(!std::isfinite(f))return false;
+                for(std::size_t j=k+1;j<n_;++j)a_[i*n_+j]-=f*a_[k*n_+j];
+            }
+        }return true;
+    }
+    bool solve(DVec&b)const{
+        for(std::size_t k=0;k<n_;++k)if(piv_[k]!=k)std::swap(b[k],b[piv_[k]]);
+        for(std::size_t i=0;i<n_;++i)for(std::size_t j=0;j<i;++j)b[i]-=a_[i*n_+j]*b[j];
+        for(std::size_t i=n_;i-->0;){for(std::size_t j=i+1;j<n_;++j)b[i]-=a_[i*n_+j]*b[j];b[i]/=a_[i*n_+i];if(!std::isfinite(b[i]))return false;}
+        return true;
+    }
+    double condition_inf()const{
+        DVec sums(n_);for(std::size_t j=0;j<n_;++j){DVec b(n_);b[j]=1.;if(!solve(b))return std::numeric_limits<double>::infinity();
+            for(std::size_t i=0;i<n_;++i)sums[i]+=std::abs(b[i]);}
+        return norm_inf*(*std::max_element(sums.begin(),sums.end()));
+    }
+};
+DVec augmented(const Mesh&m,const Field&e,double fraction,const DVec&normal){
+    const std::size_t N=e.size(),n=2*N+1;const double scale=std::sqrt(static_cast<double>(N));
+    Band J(2*N);(void)evaluate(m,e,fraction,&J);const auto f=fraction_derivative(m,e);
+    // Work in y=E/sqrt(N), lambda coordinates. Residual rows use
+    // existing nodal measure scaling; last row is arc metric normal.
+    DVec a(n*n);
+    for(std::size_t i=0;i+1<n;++i){
+        for(std::size_t j=(i>3?i-3:0);j<std::min(n-1,i+4);++j)a[i*n+j]=J.get(i,j)*scale/m.weight[i/2];
+        a[i*n+n-1]=(i%2?f[i/2].imag():f[i/2].real())/m.weight[i/2];
+    }
+    for(std::size_t j=0;j+1<n;++j)a[(n-1)*n+j]=normal[j]/scale;
+    a[n*n-1]=normal.back();return a;
+}
+bool tangent(const Mesh&m,const DVec&x,const DVec&normal,const KerrHelmholtzBranchOptions1D&o,
+             DVec&direction,KerrHelmholtzBranchPoint1D&point){
+    const auto e=unpack(x);const std::size_t n=x.size();const double scale=std::sqrt(static_cast<double>(e.size()));
+    const auto matrix=augmented(m,e,x.back(),normal);DenseLU lu(n,matrix);
+    if(!lu.factor())return false;
+    DVec t(n);t.back()=1.;if(!lu.solve(t))return false;
+    point.augmented_min_scaled_pivot=lu.min_pivot;
+    if(o.compute_condition_estimate){point.augmented_condition_inf_estimate=lu.condition_inf();if(!std::isfinite(point.augmented_condition_inf_estimate))return false;}
+    for(std::size_t i=0;i+1<n;++i)t[i]*=scale;
+    const double norm=metric_norm(t);if(!(norm>0.)||!std::isfinite(norm))return false;
+    for(auto&v:t)v/=norm;
+    if(metric_dot(normal,t)<0.)for(auto&v:t)v=-v;
+    double defect=0.;
+    for(std::size_t i=0;i+1<n;++i){long double a=0.,s=0.;
+        for(std::size_t j=0;j<n;++j){const long double v=static_cast<long double>(matrix[i*n+j])*t[j]/(j+1<n?scale:1.);a+=v;s+=std::abs(v);}
+        defect=std::max(defect,static_cast<double>(std::abs(a)/std::max(s,1e-300L)));
+    }
+    direction=t;point.arclength_field_tangent=unpack(t);point.arclength_parameter_tangent=t.back();point.tangent_defect=defect;
+    return std::isfinite(defect);
+}
+bool branch_admissible(const Mesh&m,const DVec&x,const KerrHelmholtzBranchOptions1D&o){
+    return std::isfinite(x.back())&&x.back()>=0.&&x.back()<=1.&&admissible(audit(m,unpack(x),x.back()),o.bounds);
+}
+KerrHelmholtzBranchPoint1D branch_point(const Mesh&m,const DVec&x){
+    KerrHelmholtzBranchPoint1D p;p.electric_field=unpack(x);p.fraction=x.back();const auto a=audit(m,p.electric_field,p.fraction);
+    p.maximum_field_amplitude=a.field;p.maximum_relative_constitutive_shift=a.shift;p.scaled_residual=evaluate(m,p.electric_field,p.fraction).norm;return p;
+}
+KerrHelmholtzBranchStepStatus1D correct(const Mesh&m,const DVec&pred,const DVec&normal,double ds,
+    const KerrHelmholtzBranchOptions1D&o,DVec&x,KerrHelmholtzBranchPoint1D&p){
+    x=pred;if(!branch_admissible(m,x,o))return KerrHelmholtzBranchStepStatus1D::Boundary;
+    const std::size_t n=x.size();const double scale=std::sqrt(static_cast<double>((n-1)/2));
+    const auto merit=[&](const DVec&q){return std::max(evaluate(m,unpack(q),q.back()).norm,std::abs(metric_dot(normal,difference(q,pred))));};
+    unsigned steps=0,lines=0;const double tol=o.bounds.scaled_residual_tolerance;
+    for(unsigned k=0;k<=o.bounds.max_newton_iterations;++k){
+        const auto e=unpack(x);const auto eval=evaluate(m,e,x.back());const auto a=audit(m,e,x.back());
+        const double arc=metric_dot(normal,difference(x,pred)),score=std::max(eval.norm,std::abs(arc));
+        if(converged(eval.norm,a,o.bounds)&&std::abs(arc)<=tol){
+            p=branch_point(m,x);p.arc_constraint_defect=std::abs(arc);p.predictor_correction_rms=metric_norm(difference(x,pred));
+            p.accepted_arclength=ds;p.newton_iterations=steps;p.line_search_evaluations=lines;
+            return KerrHelmholtzBranchStepStatus1D::Accepted;
+        }
+        if(k==o.bounds.max_newton_iterations)break;
+        DenseLU lu(n,augmented(m,e,x.back(),normal));DVec delta(n);delta.back()=-arc;
+        for(std::size_t i=0;i<e.size();++i){delta[2*i]=-eval.residual[i].real()/m.weight[i];delta[2*i+1]=-eval.residual[i].imag()/m.weight[i];}
+        if(!lu.factor()||!lu.solve(delta))return KerrHelmholtzBranchStepStatus1D::AugmentedJacobianFailure;
+        for(std::size_t i=0;i+1<n;++i)delta[i]*=scale;
+        bool accepted=false,local=false,within=false;double alpha=1.;
+        for(unsigned l=0;l<o.bounds.max_line_search_steps;++l,alpha*=.5){
+            ++lines;DVec t=x;for(std::size_t i=0;i<n;++i)t[i]+=alpha*delta[i];
+            if(metric_norm(difference(t,pred))>ds){continue;}local=true;
+            if(!branch_admissible(m,t,o))continue;
+            within=true;
+            const double trial=merit(t);
+            if(std::isfinite(trial)&&(trial<=(1.-1e-4*alpha)*score||trial<=tol)){
+                x=std::move(t);++steps;accepted=true;break;
+            }
+        }
+        if(!accepted)return !local?KerrHelmholtzBranchStepStatus1D::LocalityFailure:
+            (!within?KerrHelmholtzBranchStepStatus1D::Boundary:KerrHelmholtzBranchStepStatus1D::LineSearchFailure);
+    }
+    return KerrHelmholtzBranchStepStatus1D::CorrectorLimit;
+}
+}
+KerrHelmholtzBranchResult1D trace_kerr_helmholtz_branch_1d(double wave,double ni,double nt,
+    std::span<const double> nodes,std::span<const KerrHelmholtz1DCell> cells,const KerrHelmholtzBranchOptions1D&o){
+    if(nodes.size()>129||!(o.minimum_arclength>0.)||!std::isfinite(o.minimum_arclength)||
+       !(o.initial_arclength>=o.minimum_arclength)||!std::isfinite(o.initial_arclength)||
+       !(o.maximum_arclength>=o.initial_arclength)||o.maximum_arclength>.5||
+       o.maximum_points==0||o.maximum_points>300||o.maximum_attempts==0||o.maximum_attempts>2000)
+        throw std::invalid_argument("Invalid bounded Kerr branch options");
+    const auto m=prepare(wave,ni,nt,nodes,cells,o.bounds);
+    std::vector<Complex> eps;for(const auto&c:cells)eps.emplace_back(c.linear_relative_permittivity,0.);
+    auto linear=solve_helmholtz_1d(wave,ni,nt,nodes,eps);
+    auto x=pack(linear.electric_field,0.);KerrHelmholtzBranchResult1D out;
+    auto p=branch_point(m,x);
+    if(!branch_admissible(m,x,o)||!converged(p.scaled_residual,audit(m,p.electric_field,0.),o.bounds)){
+        out.status=KerrHelmholtzBranchStatus1D::InitialPointFailed;return out;}
+    DVec normal(x.size());normal.back()=1.;DVec t;
+    if(!tangent(m,x,normal,o,t,p)){out.status=KerrHelmholtzBranchStatus1D::TangentFailure;return out;}
+    out.points.push_back(std::move(p));double ds=o.initial_arclength;
+    out.status=KerrHelmholtzBranchStatus1D::AttemptLimit;
+    for(unsigned attempt=0;attempt<o.maximum_attempts;++attempt){
+        if(out.points.size()>=o.maximum_points){out.status=KerrHelmholtzBranchStatus1D::PointLimit;break;}
+        DVec pred=x;for(std::size_t i=0;i<pred.size();++i)pred[i]+=ds*t[i];
+        DVec trial;KerrHelmholtzBranchPoint1D q;
+        const auto status=correct(m,pred,t,ds,o,trial,q);out.attempts.push_back({ds,pred.back(),status});
+        if(status==KerrHelmholtzBranchStepStatus1D::Accepted){
+            DVec next_t;
+            if(!tangent(m,trial,t,o,next_t,q)){out.attempts.back().status=KerrHelmholtzBranchStepStatus1D::AugmentedJacobianFailure;out.status=KerrHelmholtzBranchStatus1D::TangentFailure;break;}
+            if(t.back()*next_t.back()<0.)++out.parameter_tangent_sign_changes;
+            out.points.push_back(std::move(q));x=std::move(trial);t=std::move(next_t);
+            const auto it=out.points.back().newton_iterations;
+            ds=std::min(o.maximum_arclength,ds*(it<=4?1.25:1.));
+        }else{
+            ds*=.5;if(ds<o.minimum_arclength){
+                out.status=status==KerrHelmholtzBranchStepStatus1D::Boundary?
+                    KerrHelmholtzBranchStatus1D::ParameterOrConstitutiveBoundary:KerrHelmholtzBranchStatus1D::StepUnderflow;
+                break;
+            }
+        }
+    }
+    return out;
+}
 } // namespace toxal::optics
