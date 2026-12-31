@@ -672,6 +672,15 @@ if(TOXAL_BUILD_TESTS)
     toxal_enable_warnings(toxal_electrothermal_reduced_basis_3d_reference)
     add_test(NAME toxal_electrothermal_reduced_basis_3d_reference
         COMMAND toxal_electrothermal_reduced_basis_3d_reference)
+    add_executable(toxal_nested_thermal_reduced_basis_3d_tests
+        tests/test_main.cpp tests/test_nested_thermal_reduced_basis_3d.cpp)
+    target_link_libraries(toxal_nested_thermal_reduced_basis_3d_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_nested_thermal_reduced_basis_3d_tests)
+    add_test(NAME toxal_nested_thermal_reduced_basis_3d_tests COMMAND toxal_nested_thermal_reduced_basis_3d_tests)
+    add_executable(toxal_nested_thermal_reduced_basis_3d_benchmark
+        verification/experiments/nested_thermal_reduced_basis_3d/driver.cpp)
+    target_link_libraries(toxal_nested_thermal_reduced_basis_3d_benchmark PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_nested_thermal_reduced_basis_3d_benchmark)
     add_executable(toxal_electrothermal_discrete_certificate_3d_reference
         tests/test_main.cpp tests/test_electrothermal_discrete_certificate_3d.cpp)
     target_link_libraries(toxal_electrothermal_discrete_certificate_3d_reference PRIVATE TOXAL::Core)
