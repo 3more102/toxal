@@ -1,0 +1,2 @@
+# Final Generation 3 benchmark receipts
+These are actual final integrated local research-gate output summaries/reference CSVs (only line endings normalized). Reproduce full raw input, field, reference and repeat-equality data using the CMake Release build and verification/ci/research_gate.sh. Timings are host-specific; no data are measured hardware or experimental claims. Hashes refer to the versioned files in this directory.

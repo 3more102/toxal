@@ -36,9 +36,23 @@ for item in cells.csv designs.csv exhaustive.csv fd.csv fd_oracle.csv gradient.c
   cmp "$out/scalar-cavity1/$item" "$out/scalar-cavity2/$item"
 done
 python "$src/verification/experiments/optical_electrothermal_3d/oracle.py" "$out/optical-electrothermal1" "$out/optical-electrothermal-reference" >"$out/optical-electrothermal.oracle.log"
+# Reproduce final-generation coupled ROM, UQ and certificate pipeline independently.
+for i in 1 2; do
+  "$build/toxal_scalar_diffusion_uq_2d_benchmark" >"$out/uq$i.csv"
+  python "$src/verification/scalar_diffusion_uq_2d/oracle.py" "$out/uq$i.csv" "$out/uq$i-oracle.csv" >"$out/uq$i.oracle.log"
+  "$build/toxal_electrothermal_reduced_basis_3d_benchmark" "$out/rom$i"
+  python "$src/verification/experiments/electrothermal_reduced_basis_3d/oracle.py" "$out/rom$i" "$out/rom$i-reference" >"$out/rom$i.oracle.log"
+  "$build/toxal_certified_planar_heat_3d_benchmark" "$out/certified-planar$i"
+  python "$src/verification/experiments/certified_planar_heat_3d/oracle.py" "$out/certified-planar$i" >"$out/certified-planar$i.oracle.log"
+done
+cmp "$out/uq1.csv" "$out/uq2.csv"
+cmp "$out/uq1-oracle.csv" "$out/uq2-oracle.csv"
+for item in summary.csv models.csv mesh_nodes.csv mesh_cells.csv fields.csv training_snapshots.csv training.csv; do cmp "$out/rom1/$item" "$out/rom2/$item"; done
+cmp "$out/rom1-reference/reference.csv" "$out/rom2-reference/reference.csv"
+for item in attempts.csv cells.csv nodes.csv optical.csv summary.csv oracle-optical.csv oracle-thermal.csv oracle-ledger.csv oracle-continuum.csv; do cmp "$out/certified-planar1/$item" "$out/certified-planar2/$item"; done
 # Verify installed, relocated dependency propagation and exact CSR results.
 CMAKE_BIN="$cmake_bin" CTEST_BIN="$ctest_bin" bash "$src/verification/experiments/installed_parallel_consumer/verify.sh" "$build" "$out/installed"
 (
  cd "$out"
- sha256sum run1/*.csv oracle.csv ctest.log installed/ctest.log installed/repeat.log optical-electrothermal1/*.csv optical-electrothermal1/*.vtk optical-electrothermal-reference/*.csv scalar-cavity1/*.csv > SHA256SUMS
+ sha256sum run1/*.csv oracle.csv ctest.log installed/ctest.log installed/repeat.log optical-electrothermal1/*.csv optical-electrothermal1/*.vtk optical-electrothermal-reference/*.csv scalar-cavity1/*.csv uq1.csv uq1-oracle.csv rom1/*.csv rom1-reference/*.csv certified-planar1/*.csv > SHA256SUMS
 )

@@ -93,6 +93,9 @@ add_library(toxal_core
     src/physics/optical_kerr_helmholtz_1d.cpp
     src/physics/optical_electrothermal_3d.cpp
     src/physics/adaptive_stationary_electrothermal_3d.cpp
+    src/physics/scalar_diffusion_uq_2d.cpp
+    src/physics/certified_planar_heat_3d.cpp
+    src/physics/electrothermal_reduced_basis_3d.cpp
     src/physics/scalar_cavity_layout_2d.cpp
     src/physics/semiconductor_drift_diffusion_1d.cpp
     src/physics/thermal_discrete_certificate_3d.cpp
@@ -305,6 +308,8 @@ if(TOXAL_BUILD_TESTS)
         tests/test_additive_schwarz.cpp
         tests/test_thermal_conductivity_inverse_3d.cpp
         tests/test_thermal_discrete_certificate_3d.cpp
+        tests/test_certified_planar_heat_3d.cpp
+        tests/test_electrothermal_reduced_basis_3d.cpp
         tests/test_shifted_ic0.cpp
         tests/test_shifted_ic0_checkpoint.cpp
         tests/test_bicgstab.cpp
@@ -979,6 +984,33 @@ if(TOXAL_BUILD_TESTS)
     toxal_enable_warnings(toxal_adaptive_stationary_electrothermal_3d_tests)
     toxal_assert_unique_target_sources(toxal_adaptive_stationary_electrothermal_3d_tests)
     add_test(NAME toxal_adaptive_stationary_electrothermal_3d_tests COMMAND toxal_adaptive_stationary_electrothermal_3d_tests)
+
+    add_executable(toxal_scalar_diffusion_uq_2d_tests tests/test_scalar_diffusion_uq_2d.cpp)
+    target_link_libraries(toxal_scalar_diffusion_uq_2d_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_scalar_diffusion_uq_2d_tests)
+    toxal_assert_unique_target_sources(toxal_scalar_diffusion_uq_2d_tests)
+    add_test(NAME toxal_scalar_diffusion_uq_2d_tests COMMAND toxal_scalar_diffusion_uq_2d_tests)
+
+    add_executable(toxal_electrothermal_reduced_basis_3d_reference tests/test_main.cpp tests/test_electrothermal_reduced_basis_3d.cpp)
+    target_link_libraries(toxal_electrothermal_reduced_basis_3d_reference PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_electrothermal_reduced_basis_3d_reference)
+    toxal_assert_unique_target_sources(toxal_electrothermal_reduced_basis_3d_reference)
+    add_test(NAME toxal_electrothermal_reduced_basis_3d_reference COMMAND toxal_electrothermal_reduced_basis_3d_reference)
+
+    add_executable(toxal_scalar_diffusion_uq_2d_benchmark verification/scalar_diffusion_uq_2d/driver.cpp)
+    target_link_libraries(toxal_scalar_diffusion_uq_2d_benchmark PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_scalar_diffusion_uq_2d_benchmark)
+    toxal_assert_unique_target_sources(toxal_scalar_diffusion_uq_2d_benchmark)
+
+    add_executable(toxal_electrothermal_reduced_basis_3d_benchmark verification/experiments/electrothermal_reduced_basis_3d/driver.cpp)
+    target_link_libraries(toxal_electrothermal_reduced_basis_3d_benchmark PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_electrothermal_reduced_basis_3d_benchmark)
+    toxal_assert_unique_target_sources(toxal_electrothermal_reduced_basis_3d_benchmark)
+
+    add_executable(toxal_certified_planar_heat_3d_benchmark verification/experiments/certified_planar_heat_3d/benchmark.cpp)
+    target_link_libraries(toxal_certified_planar_heat_3d_benchmark PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_certified_planar_heat_3d_benchmark)
+    toxal_assert_unique_target_sources(toxal_certified_planar_heat_3d_benchmark)
 
     add_executable(toxal_scalar_optical_cavity_2d_tests tests/test_scalar_optical_cavity_2d.cpp)
     target_link_libraries(toxal_scalar_optical_cavity_2d_tests PRIVATE TOXAL::Core)
