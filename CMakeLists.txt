@@ -72,6 +72,7 @@ add_library(toxal_core
     src/physics/electrostatics_3d.cpp
     src/physics/electrothermal_3d.cpp
     src/physics/thermal_reduced_basis_3d.cpp
+    src/physics/thermal_discrete_certificate_3d.cpp
     src/physics/electrical_terminal_power_3d.cpp
     src/physics/nonlinear_electrothermal_3d.cpp
     src/physics/transient_electrothermal_3d.cpp
@@ -284,6 +285,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_electrostatics_3d.cpp
         tests/test_electrothermal_3d.cpp
         tests/test_thermal_reduced_basis_3d.cpp
+        tests/test_thermal_discrete_certificate_3d.cpp
         tests/test_electrical_terminal_power_3d.cpp
         tests/test_nonlinear_electrothermal_3d.cpp
         tests/test_transient_electrothermal_3d.cpp
