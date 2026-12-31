@@ -679,6 +679,16 @@ if(TOXAL_BUILD_TESTS)
     add_test(NAME toxal_electrothermal_discrete_certificate_3d_reference
         COMMAND toxal_electrothermal_discrete_certificate_3d_reference)
 
+    add_executable(toxal_electrothermal_functional_certificate_3d_reference
+        tests/test_main.cpp tests/test_electrothermal_functional_certificate_3d.cpp)
+    target_link_libraries(toxal_electrothermal_functional_certificate_3d_reference PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_electrothermal_functional_certificate_3d_reference)
+    add_test(NAME toxal_electrothermal_functional_certificate_3d_reference
+        COMMAND toxal_electrothermal_functional_certificate_3d_reference)
+    add_executable(toxal_electrothermal_functional_certificate_3d_benchmark
+        verification/experiments/electrothermal_functional_certificate_3d/driver.cpp)
+    target_link_libraries(toxal_electrothermal_functional_certificate_3d_benchmark PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_electrothermal_functional_certificate_3d_benchmark)
     add_executable(toxal_fvm_wall_heat_3d_reference
         verification/experiments/verify_fvm_wall_heat_3d.cpp)
     target_link_libraries(toxal_fvm_wall_heat_3d_reference PRIVATE TOXAL::Core)

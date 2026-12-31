@@ -1,5 +1,7 @@
 #include "toxal/physics/electrothermal_discrete_certificate_3d.hpp"
+#include "toxal/fem/tetrahedron_h1.hpp"
 #include <algorithm>
+#include <numeric>
 #include <array>
 #include <cfenv>
 #include <cmath>
@@ -254,4 +256,129 @@ ElectrothermalDiscreteCertificate3D certify_electrothermal_trial_3d(
     }catch(const Uncertifiable&e){answer.diagnostic=e.what();}
     return answer;
 }
+ElectrothermalFunctionalDuals3D solve_electrothermal_functional_duals_3d(
+    const ElectrothermalReducedCoupon3D& coupon,const ElectrothermalReducedParameters3D& parameters,
+    std::span<const double> voltage,std::span<const double> weights,
+    const linalg::SolverOptions& electrical_options,const linalg::SolverOptions& thermal_options){
+    auto p=make_affine_electrothermal_problem_3d(coupon,parameters);
+    const auto& mesh=p.electrical.mesh;const auto n=mesh.nodes.size();
+    if(voltage.size()!=n||weights.size()!=n)throw std::invalid_argument("Functional dual input dimension mismatch.");
+    for(std::size_t i=0;i<n;++i)if(!std::isfinite(voltage[i])||!std::isfinite(weights[i]))
+        throw std::invalid_argument("Nonfinite functional dual input.");
+    for(auto c:p.electrical.dirichlet_constraints)if(voltage[c.node]!=c.value)
+        throw std::invalid_argument("Functional dual voltage violates exact rounded boundary.");
+    p.thermal.cell_source.clear();
+    p.thermal.require_anchored_components=true;
+    auto z=fem::solve_scalar_diffusion_3d_with_assembled_load(p.thermal,weights,thermal_options);
+    if(!z.linear_solver.converged)throw std::runtime_error("Thermal functional dual solve did not converge.");
+    std::vector<double> load(n);
+    for(std::size_t c=0;c<mesh.elements.size();++c){
+        const auto& t=mesh.elements[c];
+        const auto g=fem::evaluate_tetrahedron_p1_physical_gradients_3d(mesh,c);
+        std::array<long double,3> grad{};long double avg=0;
+        for(std::size_t i=0;i<4;++i){
+            avg+=static_cast<long double>(z.values[t[i]])/4;
+            if(i)for(std::size_t k=0;k<3;++k)
+                grad[k]+=(static_cast<long double>(voltage[t[i]])-voltage[t[0]])*g.gradients[i][k];
+        }
+        const long double ev=static_cast<long double>(p.electrical.cell_diffusivity[c])*std::abs(g.signed_jacobian_determinant)/6;
+        for(std::size_t i=0;i<4;++i){
+            long double q=0;for(std::size_t k=0;k<3;++k)q+=grad[k]*g.gradients[i][k];
+            const auto v=static_cast<long double>(load[t[i]])+2*avg*ev*q;
+            if(!std::isfinite(v)||std::abs(v)>std::numeric_limits<double>::max())throw std::overflow_error("Functional electrical dual load overflow.");
+            load[t[i]]=static_cast<double>(v);
+        }
+    }
+    for(auto& c:p.electrical.dirichlet_constraints)c.value=0.;
+    p.electrical.require_anchored_components=true;
+    auto y=fem::solve_scalar_diffusion_3d_with_assembled_load(p.electrical,load,electrical_options);
+    if(!y.linear_solver.converged)throw std::runtime_error("Electrical functional dual solve did not converge.");
+    return {std::move(z.values),std::move(y.values)};
+}
+
+ElectrothermalFunctionalCertificate3D certify_electrothermal_functional_trial_3d(
+    const ElectrothermalReducedCoupon3D& coupon,const ElectrothermalReducedParameters3D& parameters,
+    std::span<const double> voltage,std::span<const double> temperature,
+    std::span<const double> weights,const ElectrothermalFunctionalDuals3D& duals,double tolerance){
+    if(!std::isfinite(tolerance)||tolerance<=0)throw std::invalid_argument("Functional tolerance must be finite and positive.");
+    ElectrothermalFunctionalCertificate3D out;
+    auto state=certify_electrothermal_trial_3d(coupon,parameters,voltage,temperature,
+        std::numeric_limits<double>::max(),std::numeric_limits<double>::max());
+    if(!state.bounds){out.diagnostic=state.diagnostic;return out;}
+    try{
+        require_environment();
+        const auto p=make_affine_electrothermal_problem_3d(coupon,parameters);
+        const auto& mesh=p.electrical.mesh;const auto n=mesh.nodes.size();
+        const auto& z=duals.thermal_dual_K_per_W;const auto& y=duals.electrical_dual_K_per_A;
+        if(weights.size()!=n||z.size()!=n||y.size()!=n)throw std::invalid_argument("Functional weight/dual dimension mismatch.");
+        std::vector<bool> ef(n),tf(n);
+        for(const auto& c:p.electrical.dirichlet_constraints){ef[c.node]=true;if(y[c.node]!=0.)throw std::invalid_argument("Electrical functional dual boundary must be zero.");}
+        for(const auto& c:p.thermal.dirichlet_constraints){tf[c.node]=true;if(z[c.node]!=0.)throw std::invalid_argument("Thermal functional dual boundary must be zero.");}
+        std::vector<I> rE(n),rT(n),rY(n),rZ(n),weight_free(n);
+        I trial{},weighted_power{};double max_avg_z=0;
+        for(std::size_t i=0;i<n;++i){
+            if(!std::isfinite(weights[i])||!std::isfinite(z[i])||!std::isfinite(y[i]))throw std::invalid_argument("Nonfinite functional weight/dual.");
+            trial=add(trial,mul(point(weights[i]),point(temperature[i])));
+            rZ[i]=neg(point(weights[i]));weight_free[i]=point(weights[i]);
+        }
+        for(std::size_t c=0;c<mesh.elements.size();++c){
+            const auto& t=mesh.elements[c];const auto g=coupled_element(mesh,t);
+            const auto gv=coupled_gradient(g,t,voltage),gt=coupled_gradient(g,t,temperature);
+            const auto gz=coupled_gradient(g,t,z),gy=coupled_gradient(g,t,y);
+            const auto ev=mul(point(p.electrical.cell_diffusivity[c]),g.volume);
+            const auto tv=mul(point(p.thermal.cell_diffusivity[c]),g.volume);
+            I power{},avg{};
+            for(auto a:gv)power=add(power,square(a));
+            power=mul(ev,power);
+            for(auto node:t)avg=add(avg,div(point(z[node]),point(4.)));
+            max_avg_z=std::max(max_avg_z,abs_interval(avg).hi);
+            weighted_power=add(weighted_power,mul(square(avg),power));
+            const auto base=p.thermal.cell_source.empty()?0.:p.thermal.cell_source[c];
+            const auto source=div(add(mul(point(base),g.volume),power),point(4.));
+            for(std::size_t i=0;i<4;++i){
+                const auto v=t[i];
+                const auto electrical=mul(ev,dot(g.gradients[i],gv));
+                rE[v]=add(rE[v],electrical);
+                rT[v]=add(rT[v],sub(mul(tv,dot(g.gradients[i],gt)),source));
+                rZ[v]=add(rZ[v],mul(tv,dot(g.gradients[i],gz)));
+                rY[v]=add(rY[v],sub(mul(ev,dot(g.gradients[i],gy)),mul(mul(point(2.),avg),electrical)));
+            }
+        }
+        I corrT{},corrE{};
+        for(std::size_t i=0;i<n;++i){
+            if(!tf[i])corrT=sub(corrT,mul(point(z[i]),rT[i]));
+            if(!ef[i])corrE=sub(corrE,mul(point(y[i]),rE[i]));
+        }
+        ElectrothermalFunctionalBounds3D b;b.state_bounds=*state.bounds;
+        const auto& s=b.state_bounds;
+        b.thermal_dual_residual_upper=coupled_residual(rZ,tf);
+        b.electrical_dual_residual_upper=coupled_residual(rY,ef);
+        b.thermal_dual_remainder_upper_K=positive_mul_upper(b.thermal_dual_residual_upper,s.temperature_l2_error_upper_K);
+        b.linear_joule_remainder_upper_K=positive_mul_upper(b.electrical_dual_residual_upper,s.voltage_l2_error_upper_V);
+        b.quadratic_joule_remainder_upper_K=positive_mul_upper(max_avg_z,
+            positive_mul_upper(s.electrical_energy_error_upper_sqrt_W,s.electrical_energy_error_upper_sqrt_W));
+        const auto thermal_only_linear=positive_mul_upper(positive_mul_upper(2.,sqrt_upper(std::max(0.,weighted_power.hi))),
+                                                         s.electrical_energy_error_upper_sqrt_W);
+        const auto thermal_plus_quad=positive_add_upper(b.thermal_dual_remainder_upper_K,b.quadratic_joule_remainder_upper_K);
+        const auto naive_error=positive_mul_upper(coupled_residual(weight_free,tf),s.temperature_l2_error_upper_K);
+        const auto widen=[](I a,double d){return add(a,{-d,d});};
+        const auto naive=widen(trial,naive_error);
+        const auto one=widen(add(trial,corrT),positive_add_upper(thermal_plus_quad,thermal_only_linear));
+        const auto two=widen(add(add(trial,corrT),corrE),positive_add_upper(thermal_plus_quad,b.linear_joule_remainder_upper_K));
+        const I intersect{std::max({naive.lo,one.lo,two.lo}),std::min({naive.hi,one.hi,two.hi})};
+        if(intersect.lo>intersect.hi)throw Uncertifiable("Functional enclosure intersection is empty.");
+        auto interval=[](I a){return ElectrothermalFunctionalInterval3D{a.lo,a.hi};};
+        b.trial_functional=interval(trial);b.naive_state_interval=interval(naive);
+        b.thermal_dual_interval=interval(one);b.coupled_dual_interval=interval(two);b.intersection=interval(intersect);
+        b.corrected_value_K=std::midpoint(intersect.lo,intersect.hi);
+        b.corrected_error_upper_K=std::max(abs_interval(sub(point(b.corrected_value_K),point(intersect.lo))).hi,
+                                          abs_interval(sub(point(b.corrected_value_K),point(intersect.hi))).hi);
+        out.bounds=std::move(b);
+        out.status=out.bounds->corrected_error_upper_K<=tolerance?ElectrothermalFunctionalCertificateStatus3D::WithinTolerance:
+            ElectrothermalFunctionalCertificateStatus3D::AboveTolerance;
+        out.diagnostic="Exact-real discrete linear functional enclosure using primal and two independent dual residuals.";
+    }catch(const Uncertifiable& e){out.diagnostic=e.what();}
+    return out;
+}
+
 } // namespace toxal::physics
