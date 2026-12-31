@@ -911,6 +911,12 @@ if(TOXAL_BUILD_TESTS)
     toxal_assert_unique_target_sources(toxal_optical_inverse_design_tests)
     add_test(NAME toxal_optical_inverse_design_tests COMMAND toxal_optical_inverse_design_tests)
 
+    add_executable(toxal_optical_cpml_shell_monitor_3d_tests tests/test_optical_cpml_shell_monitor_3d.cpp)
+    target_link_libraries(toxal_optical_cpml_shell_monitor_3d_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_optical_cpml_shell_monitor_3d_tests)
+    toxal_assert_unique_target_sources(toxal_optical_cpml_shell_monitor_3d_tests)
+    add_test(NAME toxal_optical_cpml_shell_monitor_3d_tests COMMAND toxal_optical_cpml_shell_monitor_3d_tests)
+
     add_executable(toxal_optical_fdtd_1d_tests tests/test_optical_fdtd_1d.cpp)
     target_link_libraries(toxal_optical_fdtd_1d_tests PRIVATE TOXAL::Core)
     toxal_enable_warnings(toxal_optical_fdtd_1d_tests)
