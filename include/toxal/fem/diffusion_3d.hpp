@@ -88,6 +88,24 @@ struct ScalarDiffusion3DResult {
     const ScalarDiffusion3DProblem& problem, std::span<const double> assembled_source_W,
     const linalg::SolverOptions& solver_options = {});
 
+// Matrix-free stationary P1 scalar diffusion. Exactly one positive
+// isotropic cell_diffusivity per tetrahedron; spatial material callbacks
+// and cell tensors are excluded. The operator stores weighted gradients
+// (not element matrices or a global sparse matrix); Robin uses rank-one
+// quadrature factors. All existing source and boundary types, assembled
+// nodal loads, and compatible pure-Neumann gauges are retained. CG supports
+// None and Jacobi only. No IC(0) factor or global CSR is constructed.
+struct MatrixFreeDiffusion3DResult {
+    ScalarDiffusion3DResult forward;
+    std::size_t operator_applications{}; // all physical and CG actions
+    std::size_t stored_volume_factors{}; // one weighted gradient block per cell
+    std::size_t stored_robin_factors{};  // one nonzero-weight quadrature per face
+};
+[[nodiscard]] MatrixFreeDiffusion3DResult solve_scalar_diffusion_matrix_free_3d(
+    const ScalarDiffusion3DProblem& problem,
+    const linalg::SolverOptions& solver_options = {},
+    std::span<const double> assembled_source_W = {});
+
 // Discrete adjoint for a fixed linear nodal objective J = sum(w_i*u_i).
 // Exactly one positive isotropic cell_diffusivity per tetrahedron is needed;
 // scalar/tensor callbacks and cell tensors are not differentiable by this API.

@@ -1,4 +1,5 @@
 #include "toxal/linalg/bicgstab.hpp"
+#include "toxal/linalg/incomplete_lu.hpp"
 #include "csr_workspace_access.hpp"
 #include "krylov_dot.hpp"
 #include "krylov_norm.hpp"
@@ -6,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <optional>
 #include <stdexcept>
 #include <utility>
 
@@ -64,10 +66,17 @@ SolverResult solve_bicgstab(
         throw std::invalid_argument("BiCGSTAB input vectors must contain only finite values.");
     }
     if (options.preconditioner != PreconditionerType::None &&
-        options.preconditioner != PreconditionerType::Jacobi) {
+        options.preconditioner != PreconditionerType::Jacobi &&
+        options.preconditioner != PreconditionerType::IncompleteLu0 &&
+        options.preconditioner != PreconditionerType::SafeguardedIncompleteLu0) {
         throw std::invalid_argument("Unsupported BiCGSTAB preconditioner.");
     }
 
+    std::optional<IncompleteLu0> ilu;
+    if (options.preconditioner == PreconditionerType::IncompleteLu0 ||
+        options.preconditioner == PreconditionerType::SafeguardedIncompleteLu0) {
+        ilu.emplace(matrix, options.preconditioner == PreconditionerType::SafeguardedIncompleteLu0);
+    }
     std::vector<double> inverse_diagonal;
     if (options.preconditioner == PreconditionerType::Jacobi) {
         inverse_diagonal = matrix.diagonal();
@@ -90,6 +99,7 @@ SolverResult solve_bicgstab(
     const auto apply_preconditioner = [&](
         std::span<const double> input, std::span<double> work
     ) -> std::span<const double> {
+        if(ilu){ilu->solve_into(input,work);return work;}
         if (inverse_diagonal.empty()) return input;
         for (std::size_t index = 0; index < input.size(); ++index) {
             work[index] = inverse_diagonal[index] * input[index];
@@ -118,6 +128,13 @@ SolverResult solve_bicgstab(
     }
 
     SolverResult result;
+    if (ilu) {
+        const auto& d=ilu->diagnostics();
+        result.ilu0_modified_pivots=d.modified_pivots;
+        result.ilu0_stored_nonzeros=d.stored_nonzeros;
+        result.ilu0_minimum_relative_pivot=d.minimum_relative_pivot;
+        result.ilu0_maximum_multiplier=d.maximum_multiplier;
+    }
     result.initial_residual_norm = detail::euclidean_norm(residual);
     result.residual_norm = result.initial_residual_norm;
 
@@ -167,8 +184,8 @@ SolverResult solve_bicgstab(
     std::vector<double> product(residual.size());
     std::vector<double> intermediate_residual(residual.size());
     std::vector<double> second_product(residual.size());
-    std::vector<double> direction_work(inverse_diagonal.size());
-    std::vector<double> intermediate_work(inverse_diagonal.size());
+    std::vector<double> direction_work(ilu?matrix.rows():inverse_diagonal.size());
+    std::vector<double> intermediate_work(ilu?matrix.rows():inverse_diagonal.size());
 
     detail::ScaledDot previous_rho{};
     double alpha = 1.0;
@@ -263,7 +280,7 @@ SolverResult solve_bicgstab(
                 result.residual_norm <= convergence_threshold) {
                 result.solution = std::move(solution);
                 result.converged = true;
-                result.message = options.preconditioner == PreconditionerType::Jacobi
+                result.message = ilu ? "Converged with ILU(0)-preconditioned BiCGSTAB." : options.preconditioner == PreconditionerType::Jacobi
                     ? "Converged with Jacobi-preconditioned BiCGSTAB."
                     : "BiCGSTAB converged.";
                 return result;
@@ -339,7 +356,7 @@ SolverResult solve_bicgstab(
             if (result.residual_norm <= convergence_threshold) {
                 result.solution = std::move(solution);
                 result.converged = true;
-                result.message = options.preconditioner == PreconditionerType::Jacobi
+                result.message = ilu ? "Converged with ILU(0)-preconditioned BiCGSTAB." : options.preconditioner == PreconditionerType::Jacobi
                     ? "Converged with Jacobi-preconditioned BiCGSTAB."
                     : "BiCGSTAB converged.";
                 return result;

@@ -1,10 +1,12 @@
 #include "toxal/linalg/gmres.hpp"
+#include "toxal/linalg/incomplete_lu.hpp"
 #include "krylov_norm.hpp"
 #include "csr_workspace_access.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <optional>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -76,10 +78,17 @@ SolverResult solve_gmres(
         throw std::invalid_argument("GMRES input vectors must contain only finite values.");
     }
     if (solver_options.preconditioner != PreconditionerType::None &&
-        solver_options.preconditioner != PreconditionerType::Jacobi) {
+        solver_options.preconditioner != PreconditionerType::Jacobi &&
+        solver_options.preconditioner != PreconditionerType::IncompleteLu0 &&
+        solver_options.preconditioner != PreconditionerType::SafeguardedIncompleteLu0) {
         throw std::invalid_argument("Unsupported GMRES preconditioner.");
     }
 
+    std::optional<IncompleteLu0> ilu;
+    if (solver_options.preconditioner == PreconditionerType::IncompleteLu0 ||
+        solver_options.preconditioner == PreconditionerType::SafeguardedIncompleteLu0) {
+        ilu.emplace(matrix, solver_options.preconditioner == PreconditionerType::SafeguardedIncompleteLu0);
+    }
     std::vector<double> inverse_diagonal;
     if (solver_options.preconditioner == PreconditionerType::Jacobi) {
         const std::vector<double> diagonal = matrix.diagonal();
@@ -101,9 +110,10 @@ SolverResult solve_gmres(
         }
     }
 
-    std::vector<double> preconditioned(inverse_diagonal.size());
+    std::vector<double> preconditioned(ilu?matrix.rows():inverse_diagonal.size());
     const auto apply_preconditioner = [&](std::span<const double> input)
         -> std::span<const double> {
+        if(ilu){ilu->solve_into(input,preconditioned);return preconditioned;}
         if (inverse_diagonal.empty()) return input;
         for (std::size_t i = 0; i < input.size(); ++i)
             preconditioned[i] = inverse_diagonal[i] * input[i];
@@ -128,6 +138,13 @@ SolverResult solve_gmres(
     }
 
     SolverResult result;
+    if (ilu) {
+        const auto& d=ilu->diagnostics();
+        result.ilu0_modified_pivots=d.modified_pivots;
+        result.ilu0_stored_nonzeros=d.stored_nonzeros;
+        result.ilu0_minimum_relative_pivot=d.minimum_relative_pivot;
+        result.ilu0_maximum_multiplier=d.maximum_multiplier;
+    }
     result.initial_residual_norm = detail::euclidean_norm(residual);
     result.residual_norm = result.initial_residual_norm;
 
@@ -372,7 +389,7 @@ SolverResult solve_gmres(
         if (result.residual_norm <= convergence_threshold) {
             result.solution = std::move(solution);
             result.converged = true;
-            result.message = solver_options.preconditioner == PreconditionerType::Jacobi
+            result.message = ilu ? "Converged with ILU(0)-preconditioned GMRES." : solver_options.preconditioner == PreconditionerType::Jacobi
                 ? "GMRES converged with Jacobi preconditioning."
                 : "GMRES converged.";
             return result;

@@ -27,12 +27,15 @@ void positive(double x) {
         throw std::invalid_argument("expected finite positive optical input");
 }
 }
-BlochDispersion1D solve_optical_bloch_1d(double wavelength,
-        std::span<const BlochLayer1D> layers,double tolerance) {
+namespace {
+BlochDispersion1D solve_impl(double wavelength,
+        std::span<const BlochLayer1D> layers,double tolerance,
+        BlochSlope1D* slope) {
     positive(wavelength);
     if (!std::isfinite(tolerance)||tolerance<=0.0||tolerance>=0.1)
         throw std::invalid_argument("edge tolerance must be finite in (0,0.1)");
-    Mat p{1,0,0,1}, error{};
+    Mat p{1,0,0,1}, error{}, tangent{}, tangent_error{};
+    bool tangent_valid=slope!=nullptr;
     W log_scale=0,period=0;
     for (const auto& layer:layers) {
         positive(layer.refractive_index);
@@ -55,6 +58,16 @@ BlochDispersion1D solve_optical_bloch_1d(double wavelength,
         const W phase_err=32*eps*(1+std::abs(delta));
         Mat le{phase_err,phase_err/n,phase_err*n,phase_err};
         for (std::size_t k=0;k<4;++k) {l[k]/=ls;le[k]/=ls;}
+        Mat lp{},lpe{},qp{},qpe{};
+        if (tangent_valid) {
+            // d/d(log wavelength): d(delta)=-delta. The tangent is
+            // the physical product derivative divided by the SAME scale
+            // as p, not the derivative of the normalized p itself.
+            lp={delta*s,-delta*c/n,delta*n*c,delta*s};
+            const W pe=phase_err*(1+std::abs(delta));
+            lpe={pe,pe/n,pe*n,pe};
+            for(std::size_t k=0;k<4;++k){lp[k]/=ls;lpe[k]/=ls;}
+        }
         Mat q{},qe{};
         for (std::size_t i=0;i<2;++i) for (std::size_t j=0;j<2;++j) {
             const auto idx=2*i+j;
@@ -64,6 +77,15 @@ BlochDispersion1D solve_optical_bloch_1d(double wavelength,
                 q[idx]+=prod;
                 qe[idx]+=(std::abs(l[a])+le[a])*error[b]+le[a]*std::abs(p[b])
                            +8*eps*std::abs(prod);
+                if(tangent_valid) {
+                    const W u=lp[a]*p[b], v=l[a]*tangent[b];
+                    qp[idx]+=u+v;
+                    qpe[idx]+=(std::abs(lp[a])+lpe[a])*error[b]
+                         +lpe[a]*std::abs(p[b])
+                         +(std::abs(l[a])+le[a])*tangent_error[b]
+                         +le[a]*std::abs(tangent[b])
+                         +16*eps*(std::abs(u)+std::abs(v));
+                }
             }
         }
         const W qs=maximum(q);
@@ -73,6 +95,12 @@ BlochDispersion1D solve_optical_bloch_1d(double wavelength,
         for (std::size_t k=0;k<4;++k) {
             p[k]=q[k]/qs;
             error[k]=qe[k]/qs+4*eps*std::abs(p[k]);
+            if(tangent_valid) {
+                tangent[k]=qp[k]/qs;
+                tangent_error[k]=qpe[k]/qs+4*eps*std::abs(tangent[k]);
+                if(!std::isfinite(tangent[k])||!std::isfinite(tangent_error[k]))
+                    tangent_valid=false;
+            }
         }
     }
     if (!(period>0)||period>std::numeric_limits<double>::max())
@@ -111,6 +139,52 @@ BlochDispersion1D solve_optical_bloch_1d(double wavelength,
         result.phase_rad=sign<0?static_cast<double>(pi):0.0;
         result.attenuation_per_period=0.0;
     }
+    if(slope) {
+        slope->log_derivative_roundoff_estimate=std::numeric_limits<double>::infinity();
+        if(tangent_valid) {
+            const W dt=(tangent[0]+tangent[3])/2;
+            const W dm=std::abs(dt);
+            const W de=(tangent_error[0]+tangent_error[3])/2+4*eps*dm;
+            const W lde=log_scale+log_abs(de);
+            slope->log_derivative_roundoff_estimate=static_cast<double>(lde);
+            const W ldm=log_scale+log_abs(dm);
+            if(dm>0 && de<=1e-8L*dm &&
+               ldm<=std::log(static_cast<W>(std::numeric_limits<double>::max()))) {
+                const W d=(dt>0?1:-1)*std::exp(ldm);
+                const double d64=static_cast<double>(d);
+                if(std::isfinite(d64)&&d64!=0.0) {
+                    slope->d_half_trace_d_log_wavelength=d64;
+                    if(result.band==BlochBand1D::propagating) {
+                        const W abs_d=std::exp(logd);
+                        const W margin=-std::expm1(logd); // 1-|D|
+                        // The denominator is ill-conditioned near an edge.
+                        // Require strong trace margin versus diagnostic error.
+                        if(margin>0 && logerr<=std::log(margin)+std::log(1e-8L)) {
+                            const W phase_derivative=-d/std::sqrt(margin*(1+abs_d));
+                            const W ng=-static_cast<W>(wavelength)*phase_derivative/(2*pi*period);
+                            const double pd64=static_cast<double>(phase_derivative),ng64=static_cast<double>(ng);
+                            if(std::isfinite(pd64)&&pd64!=0 && std::isfinite(ng64)&&ng64!=0) {
+                                slope->d_folded_phase_d_log_wavelength=pd64;
+                                slope->folded_group_index=ng64;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        slope->dispersion=result;
+    }
+    return result;
+}
+}
+BlochDispersion1D solve_optical_bloch_1d(double wavelength,
+    std::span<const BlochLayer1D> layers,double tolerance) {
+    return solve_impl(wavelength,layers,tolerance,nullptr);
+}
+BlochSlope1D solve_optical_bloch_slope_1d(double wavelength,
+    std::span<const BlochLayer1D> layers,double tolerance) {
+    BlochSlope1D result{};
+    (void)solve_impl(wavelength,layers,tolerance,&result);
     return result;
 }
 }

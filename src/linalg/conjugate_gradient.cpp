@@ -89,22 +89,24 @@ private:
 };
 
 SolverResult solve_conjugate_gradient_impl(
-    const CsrMatrix& matrix,
+    const CsrMatrix* matrix,
     const std::span<const double> right_hand_side,
     const SolverOptions& options,
     const std::span<const double> initial_guess,
     const IncompleteCholesky0* reused_factor,
     const detail::CompactIc0Factor* compact_factor = nullptr,
     ConjugateGradientTimings* timings = nullptr,
-    const detail::CgInverseAction* inverse_action = nullptr
+    const detail::CgInverseAction* inverse_action = nullptr,
+    const detail::CgOperatorAction* operator_action = nullptr
 ) {
-    if (matrix.rows() == 0 || matrix.rows() != matrix.columns()) {
+    const auto n = matrix ? matrix->rows() : operator_action->dimension;
+    if (n == 0 || (matrix && matrix->rows() != matrix->columns())) {
         throw std::invalid_argument("Conjugate gradient requires a non-empty square matrix.");
     }
-    if (right_hand_side.size() != matrix.rows()) {
+    if (right_hand_side.size() != n) {
         throw std::invalid_argument("Conjugate-gradient right-hand-side dimension mismatch.");
     }
-    if (!initial_guess.empty() && initial_guess.size() != matrix.columns()) {
+    if (!initial_guess.empty() && initial_guess.size() != n) {
         throw std::invalid_argument("Conjugate-gradient initial-guess dimension mismatch.");
     }
     if (options.max_iterations == 0) {
@@ -136,7 +138,8 @@ SolverResult solve_conjugate_gradient_impl(
     {
         CgStage setup(timings ? &timings->setup_seconds : nullptr);
         if (options.preconditioner == PreconditionerType::Jacobi) {
-            jacobi_diagonal = matrix.diagonal();
+            if (matrix) jacobi_diagonal = matrix->diagonal();
+            else jacobi_diagonal.assign(operator_action->diagonal.begin(), operator_action->diagonal.end());
             for (const double diagonal : jacobi_diagonal) {
                 if (!std::isfinite(diagonal) || diagonal <= 0.0) {
                     throw std::invalid_argument(
@@ -153,7 +156,7 @@ SolverResult solve_conjugate_gradient_impl(
                 ++shift_attempts;
                 if (timings) ++timings->factor_builds;
                 try {
-                    incomplete_factor.emplace(matrix, shift);
+                    incomplete_factor.emplace(*matrix, shift);
                     used_shift = shift;
                     break;
                 } catch (const detail::Ic0PivotFailure&) {
@@ -162,16 +165,16 @@ SolverResult solve_conjugate_gradient_impl(
             }
         } else if (options.preconditioner == PreconditionerType::IncompleteCholesky0 &&
                    reused_factor == nullptr && compact_factor == nullptr) {
-            incomplete_factor.emplace(matrix);
+            incomplete_factor.emplace(*matrix);
             if (timings) ++timings->factor_builds;
         } else if ((reused_factor != nullptr || compact_factor != nullptr) &&
                    (options.preconditioner != PreconditionerType::IncompleteCholesky0 ||
-                    (reused_factor ? reused_factor->dimension() : compact_factor->dimension()) != matrix.rows())) {
+                    (reused_factor ? reused_factor->dimension() : compact_factor->dimension()) != n)) {
             throw std::invalid_argument("Cached IC(0) factor does not match the CG system.");
         }
     }
 
-    std::vector<double> solution(matrix.columns(), 0.0);
+    std::vector<double> solution(n, 0.0);
     if (!initial_guess.empty()) {
         std::copy(initial_guess.begin(), initial_guess.end(), solution.begin());
     }
@@ -183,12 +186,14 @@ SolverResult solve_conjugate_gradient_impl(
     };
     const auto multiply_into = [&](const auto& input, auto& output, auto member) {
         const auto stage=matvec_stage(member);
-        detail::CsrWorkspaceAccess::multiply(matrix, input, output);
+        if (matrix) detail::CsrWorkspaceAccess::multiply(*matrix, input, output);
+        else operator_action->apply(operator_action->context, input, output);
     };
     std::vector<double> residual;
     {
         const auto stage=matvec_stage(&ConjugateGradientTimings::initial_matvec);
-        residual = matrix.multiply(solution);
+        if (matrix) residual = matrix->multiply(solution);
+        else { residual.resize(n); operator_action->apply(operator_action->context, solution, residual); }
     }
     const auto subtract_product_from_rhs = [&] {
         for (std::size_t index = 0; index < residual.size(); ++index) {
@@ -433,7 +438,7 @@ SolverResult solve_conjugate_gradient(
     const std::span<const double> initial_guess
 ) {
     return solve_conjugate_gradient_impl(
-        matrix, right_hand_side, options, initial_guess, nullptr);
+        &matrix, right_hand_side, options, initial_guess, nullptr);
 }
 
 SolverResult detail::solve_cg_with_inverse_action(
@@ -444,8 +449,25 @@ SolverResult detail::solve_cg_with_inverse_action(
     if (timings) *timings = {};
     if (!action.apply || options.preconditioner != PreconditionerType::None)
         throw std::invalid_argument("A custom CG inverse action replaces the standard preconditioner.");
-    return solve_conjugate_gradient_impl(matrix, rhs, options, initial_guess,
+    return solve_conjugate_gradient_impl(&matrix, rhs, options, initial_guess,
                                          nullptr, nullptr, timings, &action);
+}
+
+SolverResult detail::solve_cg_with_operator_action(
+    CgOperatorAction action, std::span<const double> rhs,
+    const SolverOptions& options, std::span<const double> initial_guess,
+    ConjugateGradientTimings* timings
+) {
+    if (timings) *timings = {};
+    if (!action.apply ||
+        (options.preconditioner != PreconditionerType::None &&
+         options.preconditioner != PreconditionerType::Jacobi) ||
+        (options.preconditioner == PreconditionerType::Jacobi &&
+         action.diagonal.size() != action.dimension)) {
+        throw std::invalid_argument("Matrix-free CG supports only None or Jacobi with a matching diagonal.");
+    }
+    return solve_conjugate_gradient_impl(nullptr, rhs, options, initial_guess,
+                                         nullptr, nullptr, timings, nullptr, &action);
 }
 
 SolverResult detail::solve_cg_profiled(
@@ -454,7 +476,7 @@ SolverResult detail::solve_cg_profiled(
     ConjugateGradientTimings& timings
 ) {
     timings = {};
-    return solve_conjugate_gradient_impl(matrix, rhs, options, initial_guess,
+    return solve_conjugate_gradient_impl(&matrix, rhs, options, initial_guess,
                                          nullptr, nullptr, &timings);
 }
 
@@ -482,7 +504,7 @@ SolverResult CachedConjugateGradient::solve(
     }
 
     return solve_conjugate_gradient_impl(
-        matrix, right_hand_side, options, initial_guess, &*cached_factor_);
+        &matrix, right_hand_side, options, initial_guess, &*cached_factor_);
 }
 
 SolverResult detail::SharedMatrixCgCache::solve(
@@ -497,7 +519,7 @@ SolverResult detail::SharedMatrixCgCache::solve(
         throw std::invalid_argument("Shared CG requires an owned CSR matrix.");
     }
     if (options.preconditioner != PreconditionerType::IncompleteCholesky0) {
-        return solve_conjugate_gradient_impl(*matrix, rhs, options, initial_guess, nullptr, nullptr, timings);
+        return solve_conjugate_gradient_impl(matrix.get(), rhs, options, initial_guess, nullptr, nullptr, timings);
     }
 
     {
@@ -516,7 +538,7 @@ SolverResult detail::SharedMatrixCgCache::solve(
         key_ = matrix;
     }
 
-    return solve_conjugate_gradient_impl(*matrix, rhs, options, initial_guess, nullptr, &*factor_, timings);
+    return solve_conjugate_gradient_impl(matrix.get(), rhs, options, initial_guess, nullptr, &*factor_, timings);
 }
 
 } // namespace toxal::linalg
