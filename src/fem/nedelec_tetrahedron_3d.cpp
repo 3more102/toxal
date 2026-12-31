@@ -60,15 +60,42 @@ NedelecElementMatrices3D nedelec_element_matrices_3d(
     const auto integral = [&](std::size_t a,std::size_t b) {
         return element.volume*(a==b ? 0.1 : 0.05);
     };
-    const auto& g=element.gradients;
+    // In an affine dilation L, gradients scale as L^-1, curls as L^-2,
+    // and volume as L^3. A naked curl dot product may overflow/underflow
+    // even though its volume-weighted integral is representable.
+    // Keep the established arithmetic for ordinary geometry; distribute
+    // sqrt(volume) before the inner products when raw products are unsafe.
+    const auto risky = [](const auto& vectors) {
+        for (const auto& v : vectors)
+            for (double x : v)
+                if (x != 0.0 && (std::abs(x)>1e150 || std::abs(x)<1e-150))
+                    return true;
+        return false;
+    };
+    if (!(element.volume>0.0) || !std::isfinite(element.volume))
+        throw std::invalid_argument("Invalid Nedelec tetrahedron volume.");
+    const bool scaled = element.volume < 1e-250 || element.volume > 1e250 ||
+                        risky(element.gradients) || risky(element.curls);
+    auto weighted_gradients=element.gradients;
+    auto weighted_curls=element.curls;
+    if (scaled) {
+        const double root=std::sqrt(element.volume);
+        for (auto& v : weighted_gradients) for (double& x : v) x*=root;
+        for (auto& v : weighted_curls) for (double& x : v) x*=root;
+    }
+    const auto& g=scaled ? weighted_gradients : element.gradients;
+    const auto mass_weight = [&](std::size_t a,std::size_t b) {
+        return scaled ? (a==b ? 0.1 : 0.05) : integral(a,b);
+    };
     for (std::size_t e=0; e<6; ++e) {
         const auto [i,j]=tetrahedron_local_edges[e];
         for (std::size_t f=e; f<6; ++f) {
             const auto [k,l]=tetrahedron_local_edges[f];
             const double m=element.signs[e]*element.signs[f]*(
-                integral(i,k)*dot(g[j],g[l])-integral(i,l)*dot(g[j],g[k])
-               -integral(j,k)*dot(g[i],g[l])+integral(j,l)*dot(g[i],g[k]));
-            const double c=element.volume*dot(element.curls[e],element.curls[f]);
+                mass_weight(i,k)*dot(g[j],g[l])-mass_weight(i,l)*dot(g[j],g[k])
+               -mass_weight(j,k)*dot(g[i],g[l])+mass_weight(j,l)*dot(g[i],g[k]));
+            const double c=scaled ? dot(weighted_curls[e],weighted_curls[f])
+                                  : element.volume*dot(element.curls[e],element.curls[f]);
             if (!std::isfinite(m) || !std::isfinite(c))
                 throw std::overflow_error("Nedelec element matrix overflow.");
             out.mass[e][f]=out.mass[f][e]=m;
