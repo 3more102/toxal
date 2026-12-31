@@ -83,6 +83,7 @@ add_library(toxal_core
     src/physics/optical_fdtd_1d.cpp
     src/physics/optical_lorentz_fdtd_1d.cpp
     src/physics/lorentz_dielectric_fit.cpp
+    src/physics/passive_dispersion_fit.cpp
     src/physics/optical_fdtd_3d.cpp
     src/physics/optical_fdtd_pml_3d.cpp
     src/physics/optical_fdtd_cpml_3d.cpp
@@ -291,6 +292,7 @@ if(TOXAL_BUILD_TESTS)
     add_executable(toxal_tests
         tests/test_main.cpp
         tests/test_lorentz_dielectric_fit.cpp
+        tests/test_passive_dispersion_fit.cpp
         tests/test_thermal_project.cpp
         tests/test_tabulated_thermal_material_3d.cpp
         tests/test_tabulated_thermal_sensitivity_3d.cpp
@@ -921,6 +923,10 @@ if(TOXAL_BUILD_TESTS)
     toxal_enable_warnings(toxal_optics_oblique_critical_tests)
     toxal_assert_unique_target_sources(toxal_optics_oblique_critical_tests)
     add_test(NAME toxal_optics_oblique_critical_tests COMMAND toxal_optics_oblique_critical_tests)
+    add_executable(toxal_passive_dispersion_fit_reference tests/test_main.cpp tests/test_passive_dispersion_fit.cpp)
+    target_link_libraries(toxal_passive_dispersion_fit_reference PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_passive_dispersion_fit_reference)
+    add_test(NAME toxal_passive_dispersion_fit_reference COMMAND toxal_passive_dispersion_fit_reference)
     add_executable(toxal_optical_helmholtz_1d_tests tests/test_optical_helmholtz_1d.cpp)
     target_link_libraries(toxal_optical_helmholtz_1d_tests PRIVATE TOXAL::Core)
     toxal_enable_warnings(toxal_optical_helmholtz_1d_tests)
