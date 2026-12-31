@@ -2,6 +2,7 @@
 
 #include "toxal/physics/scalar_optical_cavity_2d.hpp"
 #include <span>
+#include <string>
 
 namespace toxal::optics {
 
@@ -105,6 +106,44 @@ struct RobustScalarCavityLayoutResult2D {
     const RobustScalarCavityLayoutOptions2D&,const linalg::SparseSymmetricEigenOptions& ={});
 [[nodiscard]] RobustScalarCavityLayoutResult2D optimize_robust_scalar_cavity_layout_2d(
     const fem::TriangleMesh2D&,const RobustScalarCavityLayoutOptions2D&,
+    const linalg::SparseSymmetricEigenOptions& ={});
+
+// Continuous Cartesian uncertainty box under the same affine-area bias law
+// used by finite robust layout scenarios. Every possible low epsilon must be
+// strictly below every possible high epsilon. This makes the exact discrete
+// ordered eigenvalues monotone in each of the three parameters.
+struct ScalarCavityUncertaintyBox2D {
+    ScalarCavityLayoutScenario2D minimum,maximum;
+    double acceptable_min_scaled_eigenvalue{},acceptable_max_scaled_eigenvalue{};
+    double numerical_relative_guard{1e-6}; // policy padding, NOT a rigorous error bound
+};
+enum class ScalarCavityBoxScreenStatus2D {
+    ScreenedInsideWindow, EndpointOutsideWindow, GuardBand, UnresolvedEndpoint
+};
+struct ScalarCavityBoxEndpoint2D {
+    ScalarCavityLayoutScenario2D scenario;
+    double scaled_eigenvalue{},relative_gap{},original_residual{};
+    double realized_area_fraction{};
+    std::size_t operator_applications{},linear_iterations{};
+    bool resolved{};
+    std::string diagnostic;
+};
+struct ScalarCavityBoxScreen2D {
+    static constexpr unsigned evidence_version=1;
+    ScalarCavityBoxScreenStatus2D status{ScalarCavityBoxScreenStatus2D::UnresolvedEndpoint};
+    ScalarCavityBoxEndpoint2D minimum_eigenvalue_corner,maximum_eigenvalue_corner;
+    // Absent if either numerical endpoint is unresolved or ordered backwards.
+    std::optional<double> padded_min_scaled_eigenvalue,padded_max_scaled_eigenvalue;
+    std::size_t endpoint_solve_attempts{};
+};
+// Exactly two corner solves, independent of parameter grid density. The
+// min-max theorem applies to the exact ordered discrete eigenvalue, including
+// interior crossings; the returned numerical Ritz screen is NOT a certified
+// spectral enclosure, physical uncertainty guarantee or mode identity proof.
+// Malformed inputs throw; numerical failure yields an unresolved status.
+[[nodiscard]] ScalarCavityBoxScreen2D screen_scalar_cavity_uncertainty_box_2d(
+    const fem::TriangleMesh2D&,std::span<const double> nominal_densities,
+    const ScalarCavityLayoutOptions2D&,const ScalarCavityUncertaintyBox2D&,
     const linalg::SparseSymmetricEigenOptions& ={});
 
 } // namespace toxal::optics
