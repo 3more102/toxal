@@ -9,6 +9,7 @@ project(TOXAL_Multiphysics
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
 include(cmake/ToxalSourceGuard.cmake)
+find_package(Threads REQUIRED)
 
 option(TOXAL_BUILD_TESTS "Build TOXAL automated tests" ON)
 option(TOXAL_BUILD_EXAMPLES "Build TOXAL examples" ON)
@@ -67,6 +68,7 @@ add_library(toxal_core
     src/fem/conservative_face_heat_3d.cpp
     src/physics/linear_elasticity_3d.cpp
     src/physics/optics.cpp
+    src/physics/optical_stack_batch.cpp
     src/physics/optical_helmholtz_1d.cpp
     src/physics/waveguide_modes_2d.cpp
     src/physics/electrostatics_3d.cpp
@@ -105,6 +107,7 @@ add_library(toxal_core
 )
 
 add_library(TOXAL::Core ALIAS toxal_core)
+target_link_libraries(toxal_core PRIVATE Threads::Threads)
 if(NOT TOXAL_ENABLE_X86_FMA_IC0)
     set_property(SOURCE src/linalg/ic0_apply_dispatch.cpp APPEND PROPERTY
         COMPILE_DEFINITIONS TOXAL_DISABLE_X86_FMA_IC0)
@@ -800,6 +803,11 @@ if(TOXAL_BUILD_TESTS)
     toxal_enable_warnings(toxal_optics_reference_tests)
     toxal_assert_unique_target_sources(toxal_optics_reference_tests)
     add_test(NAME toxal_optics_reference_tests COMMAND toxal_optics_reference_tests)
+    add_executable(toxal_optical_stack_batch_tests tests/test_optical_stack_batch.cpp)
+    target_link_libraries(toxal_optical_stack_batch_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_optical_stack_batch_tests)
+    toxal_assert_unique_target_sources(toxal_optical_stack_batch_tests)
+    add_test(NAME toxal_optical_stack_batch_tests COMMAND toxal_optical_stack_batch_tests)
     add_executable(toxal_optical_helmholtz_1d_tests tests/test_optical_helmholtz_1d.cpp)
     target_link_libraries(toxal_optical_helmholtz_1d_tests PRIVATE TOXAL::Core)
     toxal_enable_warnings(toxal_optical_helmholtz_1d_tests)
