@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 #include <utility>
 
@@ -37,7 +38,8 @@ void validate_options(const NonlinearElectrothermal3DProblem& problem,
         options.relative_tolerance < 0.0 ||
         (options.absolute_tolerance_kelvin == 0.0 &&
          options.relative_tolerance == 0.0) ||
-        (options.adaptive_relaxation &&
+        (options.adaptive_relaxation && options.aitken_relaxation) ||
+        ((options.adaptive_relaxation || options.aitken_relaxation) &&
          (!std::isfinite(options.minimum_relaxation) ||
           options.minimum_relaxation <= 0.0 ||
           options.minimum_relaxation > options.relaxation))) {
@@ -117,6 +119,35 @@ void update_scaled_cell_material(
     }
 }
 
+// Vector Aitken Δ² relaxation using the unrelaxed Picard residual.
+// Scaling avoids overflow/underflow in dot products; a nearly equal
+// residual pair is not trustworthy secant data and keeps the previous step.
+double aitken_factor(const std::vector<double>& previous,
+                      const std::vector<double>& current,
+                      double old_factor,double minimum,double maximum) {
+    double scale=0.0;
+    for (std::size_t i=0;i<current.size();++i) {
+        scale=std::max(scale,std::abs(previous[i]));
+        scale=std::max(scale,std::abs(current[i]));
+    }
+    if (!(scale>0.0)) return old_factor;
+    long double numerator=0.0L,denominator=0.0L,reference=0.0L;
+    for (std::size_t i=0;i<current.size();++i) {
+        const long double p=static_cast<long double>(previous[i])/scale;
+        const long double r=static_cast<long double>(current[i])/scale;
+        const long double difference=r-p;
+        numerator+=p*difference;
+        denominator+=difference*difference;
+        reference+=p*p+r*r;
+    }
+    if (!(denominator>64.0L*std::numeric_limits<long double>::epsilon()*reference))
+        return old_factor;
+    const long double proposed=-static_cast<long double>(old_factor)*numerator/denominator;
+    if (!std::isfinite(proposed)) return old_factor;
+    return static_cast<double>(std::clamp(proposed,static_cast<long double>(minimum),
+                                           static_cast<long double>(maximum)));
+}
+
 } // namespace
 
 NonlinearElectrothermal3DResult solve_nonlinear_electrothermal_3d(
@@ -134,6 +165,7 @@ NonlinearElectrothermal3DResult solve_nonlinear_electrothermal_3d(
     NonlinearElectrothermal3DResult result;
     result.history.reserve(options.max_iterations);
     double relaxation = options.relaxation;
+    std::vector<double> previous_residual;
     for (std::size_t iteration = 1; iteration <= options.max_iterations; ++iteration) {
         auto trial = problem.base;
         update_scaled_cell_material(
@@ -153,11 +185,15 @@ NonlinearElectrothermal3DResult solve_nonlinear_electrothermal_3d(
         result.iterations = iteration;
         result.max_fixed_point_residual_kelvin = 0.0;
         result.max_normalized_residual = 0.0;
+        std::vector<double> residual;
+        if (options.aitken_relaxation) residual.resize(n);
         for (std::size_t node = 0; node < n; ++node) {
             if (!std::isfinite(solved[node])) {
                 throw std::runtime_error("Electrothermal solved temperature is not finite.");
             }
-            const double diff = std::abs(solved[node] - temperature[node]);
+            const double signed_difference=solved[node]-temperature[node];
+            const double diff=std::abs(signed_difference);
+            if (options.aitken_relaxation) residual[node]=signed_difference;
             const double scale = std::max(std::abs(solved[node]), std::abs(temperature[node]));
             const double threshold = options.absolute_tolerance_kelvin +
                                      options.relative_tolerance * scale;
@@ -208,6 +244,13 @@ NonlinearElectrothermal3DResult solve_nonlinear_electrothermal_3d(
             } else if (current < 0.8L * previous) {
                 relaxation = std::min(options.relaxation, 1.2 * relaxation);
             }
+        }
+        if (options.aitken_relaxation) {
+            if (!previous_residual.empty()) {
+                relaxation=aitken_factor(previous_residual,residual,relaxation,
+                                          options.minimum_relaxation,options.relaxation);
+            }
+            previous_residual=std::move(residual);
         }
         diagnostic.relaxation_applied = relaxation;
         result.history.push_back(diagnostic);

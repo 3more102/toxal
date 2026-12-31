@@ -67,9 +67,13 @@ add_library(toxal_core
     src/fem/conservative_face_heat_3d.cpp
     src/physics/linear_elasticity_3d.cpp
     src/physics/optics.cpp
+    src/physics/laminate_effective_medium.cpp
     src/physics/optical_helmholtz_1d.cpp
+    src/physics/optical_fdtd_1d.cpp
+    src/physics/optical_bloch_1d.cpp
     src/physics/waveguide_modes_2d.cpp
     src/physics/electrostatics_3d.cpp
+    src/physics/semiconductor_poisson_1d.cpp
     src/physics/electrothermal_3d.cpp
     src/physics/electrical_terminal_power_3d.cpp
     src/physics/nonlinear_electrothermal_3d.cpp
@@ -261,6 +265,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_mesh_topology_3d.cpp
         tests/test_h1_space_3d.cpp
         tests/test_maxwell_3d.cpp
+        tests/test_maxwell_real_block_builder.cpp
         tests/test_photothermal_3d.cpp
         tests/test_planar_absorption_heat_3d.cpp
         tests/test_planar_photothermal_3d.cpp
@@ -269,8 +274,11 @@ if(TOXAL_BUILD_TESTS)
         tests/test_maxwell_power_audit_3d.cpp
         tests/test_maxwell_cavity_3d.cpp
         tests/test_maxwell_cavity_sparse_3d.cpp
+        tests/test_maxwell_cavity_physical_ritz_3d.cpp
         tests/test_waveguide_modes_2d.cpp
+        tests/test_waveguide_lightline.cpp
         tests/test_diffusion_3d.cpp
+        tests/test_diffusion_3d_reduced_constraints.cpp
         tests/test_cell_conduction_3d.cpp
         tests/test_p1_flux_3d.cpp
         tests/test_interior_flux_jumps_3d.cpp
@@ -281,9 +289,11 @@ if(TOXAL_BUILD_TESTS)
         tests/test_conservative_face_heat_3d.cpp
         tests/test_linear_elasticity_3d.cpp
         tests/test_electrostatics_3d.cpp
+        tests/test_electrostatic_si_defaults_3d.cpp
         tests/test_electrothermal_3d.cpp
         tests/test_electrical_terminal_power_3d.cpp
         tests/test_nonlinear_electrothermal_3d.cpp
+        tests/test_electrothermal_aitken.cpp
         tests/test_transient_electrothermal_3d.cpp
         tests/test_floating_electrodes_3d.cpp
         tests/test_floating_conductor_schur_3d.cpp
@@ -308,6 +318,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_mesh_topology_2d.cpp
         tests/test_mesh_refinement_2d.cpp
         tests/test_mesh_refinement_3d.cpp
+        tests/test_adaptive_refinement_storage_3d.cpp
         tests/test_adaptive_refinement_multicycle_3d.cpp
         tests/test_nonlinear_diffusion_1d.cpp
         tests/test_h1_space_2d.cpp
@@ -795,16 +806,55 @@ if(TOXAL_BUILD_TESTS)
             COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/verification/verify_thermal_project.py"
             two-film "$<TARGET_FILE:toxal-run>" "${CMAKE_CURRENT_SOURCE_DIR}/examples/projects/anisotropic_wall.toxal")
     endif()
+    add_executable(toxal_optics_small_index_tests tests/test_optical_small_index_transfer.cpp)
+    target_link_libraries(toxal_optics_small_index_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_optics_small_index_tests)
+    toxal_assert_unique_target_sources(toxal_optics_small_index_tests)
+    add_test(NAME toxal_optics_small_index_tests COMMAND toxal_optics_small_index_tests)
+
     add_executable(toxal_optics_reference_tests tests/test_optics_reference.cpp)
     target_link_libraries(toxal_optics_reference_tests PRIVATE TOXAL::Core)
     toxal_enable_warnings(toxal_optics_reference_tests)
     toxal_assert_unique_target_sources(toxal_optics_reference_tests)
     add_test(NAME toxal_optics_reference_tests COMMAND toxal_optics_reference_tests)
+    add_executable(toxal_semiconductor_poisson_1d_tests tests/test_semiconductor_poisson_1d.cpp)
+    target_link_libraries(toxal_semiconductor_poisson_1d_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_semiconductor_poisson_1d_tests)
+    toxal_assert_unique_target_sources(toxal_semiconductor_poisson_1d_tests)
+    add_test(NAME toxal_semiconductor_poisson_1d_tests COMMAND toxal_semiconductor_poisson_1d_tests)
+    add_executable(toxal_laminate_effective_medium_tests tests/test_laminate_effective_medium.cpp)
+    target_link_libraries(toxal_laminate_effective_medium_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_laminate_effective_medium_tests)
+    toxal_assert_unique_target_sources(toxal_laminate_effective_medium_tests)
+    add_test(NAME toxal_laminate_effective_medium_tests COMMAND toxal_laminate_effective_medium_tests)
+
+    add_executable(toxal_optical_plasmon_stability_tests tests/test_optical_plasmon_stability.cpp)
+    target_link_libraries(toxal_optical_plasmon_stability_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_optical_plasmon_stability_tests)
+    toxal_assert_unique_target_sources(toxal_optical_plasmon_stability_tests)
+    add_test(NAME toxal_optical_plasmon_stability_tests COMMAND toxal_optical_plasmon_stability_tests)
+    add_executable(toxal_optics_oblique_critical_tests tests/test_optics_oblique_critical.cpp)
+    target_link_libraries(toxal_optics_oblique_critical_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_optics_oblique_critical_tests)
+    toxal_assert_unique_target_sources(toxal_optics_oblique_critical_tests)
+    add_test(NAME toxal_optics_oblique_critical_tests COMMAND toxal_optics_oblique_critical_tests)
     add_executable(toxal_optical_helmholtz_1d_tests tests/test_optical_helmholtz_1d.cpp)
     target_link_libraries(toxal_optical_helmholtz_1d_tests PRIVATE TOXAL::Core)
     toxal_enable_warnings(toxal_optical_helmholtz_1d_tests)
     toxal_assert_unique_target_sources(toxal_optical_helmholtz_1d_tests)
     add_test(NAME toxal_optical_helmholtz_1d_tests COMMAND toxal_optical_helmholtz_1d_tests)
+
+    add_executable(toxal_optical_fdtd_1d_tests tests/test_optical_fdtd_1d.cpp)
+    target_link_libraries(toxal_optical_fdtd_1d_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_optical_fdtd_1d_tests)
+    toxal_assert_unique_target_sources(toxal_optical_fdtd_1d_tests)
+    add_test(NAME toxal_optical_fdtd_1d_tests COMMAND toxal_optical_fdtd_1d_tests)
+
+    add_executable(toxal_optical_bloch_1d_tests tests/test_optical_bloch_1d.cpp)
+    target_link_libraries(toxal_optical_bloch_1d_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_optical_bloch_1d_tests)
+    toxal_assert_unique_target_sources(toxal_optical_bloch_1d_tests)
+    add_test(NAME toxal_optical_bloch_1d_tests COMMAND toxal_optical_bloch_1d_tests)
 
     add_executable(toxal_optical_oblique_helmholtz_1d_tests tests/test_optical_oblique_helmholtz_1d.cpp)
     target_link_libraries(toxal_optical_oblique_helmholtz_1d_tests PRIVATE TOXAL::Core)

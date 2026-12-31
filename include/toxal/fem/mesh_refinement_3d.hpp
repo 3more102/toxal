@@ -52,7 +52,8 @@ struct RefinedTetrahedralMesh3D {
 // its six edges to a global split set; every incident tetrahedron is bisected
 // along those shared edges in deterministic order. This subdivides shared
 // faces identically and introduces no hanging faces. It is not a multilevel
-// grading or mesh-quality optimization algorithm.
+// grading or mesh-quality optimization algorithm. Output reservation follows
+// the actual conforming split closure, including identity/no-mark calls.
 [[nodiscard]] RefinedTetrahedralMesh3D refine_tetrahedra_adaptively_3d(
     const TetrahedralMesh3D& mesh,
     std::span<const std::size_t> marked_elements,

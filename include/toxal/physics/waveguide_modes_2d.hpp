@@ -39,7 +39,9 @@ struct WaveguideMode2D {
     double propagation_constant_squared_per_m2{};
     double core_confinement_factor{}; // weighted scalar energy in cells above the cladding index
     std::vector<double> scalar_field; // full mesh-vertex ordering; zero on constrained nodes
-    double relative_residual{};
+    double relative_residual{}; // dimensionless light-line-shifted Ritz pencil
+    double light_line_index_squared_gap{}; // n_eff^2 - n_cladding^2, directly solved
+    double light_line_gap_residual_bound{}; // discrete eigenvalue residual bound
 };
 
 struct WaveguideModesResult2D {
@@ -49,12 +51,14 @@ struct WaveguideModesResult2D {
     std::size_t subspace_dimension{};
     std::size_t mass_solve_iterations{};
     bool converged{};
+    std::size_t unresolved_light_line_candidates{}; // intervals overlap a strict bound
 };
 
 // P1 triangular FEM for lossless, isotropic, piecewise-constant materials.
-// Sparse generalized Krylov/Rayleigh-Ritz solves the full sparse pencil; only
+// Dimensionless light-line shifted sparse generalized Krylov/Rayleigh-Ritz; only
 // its projected subspace is dense and is limited to 512 dimensions. Light-line
-// candidates may include finite-window continuum modes. This is a scalar
+// candidates may include finite-window continuum modes. Bound-ambiguous Ritz
+// pairs are omitted and convergence is marked false. This is a scalar
 // reference solver, not full-vector Maxwell FEM.
 [[nodiscard]] WaveguideModesResult2D solve_waveguide_modes_2d(
     const WaveguideModeProblem2D& problem,

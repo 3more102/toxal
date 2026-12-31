@@ -14,4 +14,11 @@ namespace toxal::fem::detail {
     const std::vector<std::optional<double>>& prescribed, const linalg::SolverOptions& options
 );
 
+// Compact free-DOF variant. Returns the same full indexed solution and
+// residual semantics; prescribed rows are solved exactly by lifting.
+[[nodiscard]] linalg::SolverResult solve_constrained_diffusion_reduced(
+    std::vector<linalg::Triplet> entries, std::vector<double> rhs,
+    const std::vector<std::optional<double>>& prescribed,const linalg::SolverOptions& options
+);
+
 } // namespace toxal::fem::detail

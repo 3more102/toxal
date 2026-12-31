@@ -38,13 +38,26 @@ struct Electrostatics3DResult {
     linalg::SolverResult linear_solver;
 };
 
+// The reduced electrostatic residual is charge-valued (C). A generic
+// absolute floor such as 1e-14 C may exceed the entire free-node load
+// on a small dielectric mesh, yielding false initial convergence.
+// Use a relative-only criterion by default, with diagonal scaling to
+// avoid identity-versus-charge magnitude imbalance in constrained systems.
+// Explicit caller-supplied SolverOptions retain their exact semantics.
+[[nodiscard]] constexpr linalg::SolverOptions electrostatics_3d_solver_defaults() {
+    linalg::SolverOptions options{};
+    options.absolute_tolerance = 0.0;
+    options.preconditioner = linalg::PreconditionerType::Jacobi;
+    return options;
+}
+
 // Reuses the validated scalar/tensor P1 Poisson solver and flux quadrature;
 // electric displacement is the FEM element-averaged constitutive flux, not
 // an equilibrated numerical face flux. No nonlinear dielectric, electrodes
 // with floating unknown potentials or AC/time-dependent fields yet.
 [[nodiscard]] Electrostatics3DResult solve_electrostatics_3d(
     const Electrostatics3DProblem& problem,
-    const linalg::SolverOptions& options = {}
+    const linalg::SolverOptions& options = electrostatics_3d_solver_defaults()
 );
 
 } // namespace toxal::physics
