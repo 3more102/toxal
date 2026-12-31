@@ -76,6 +76,7 @@ add_library(toxal_core
     src/physics/optical_helmholtz_1d.cpp
     src/physics/optical_inverse_design.cpp
     src/physics/optical_fdtd_1d.cpp
+    src/physics/optical_lorentz_fdtd_1d.cpp
     src/physics/optical_fdtd_3d.cpp
     src/physics/optical_fdtd_pml_3d.cpp
     src/physics/optical_bloch_1d.cpp
@@ -915,6 +916,12 @@ if(TOXAL_BUILD_TESTS)
     toxal_enable_warnings(toxal_optical_fdtd_1d_tests)
     toxal_assert_unique_target_sources(toxal_optical_fdtd_1d_tests)
     add_test(NAME toxal_optical_fdtd_1d_tests COMMAND toxal_optical_fdtd_1d_tests)
+    add_executable(toxal_optical_lorentz_fdtd_1d_tests tests/test_optical_lorentz_fdtd_1d.cpp)
+    target_link_libraries(toxal_optical_lorentz_fdtd_1d_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_optical_lorentz_fdtd_1d_tests)
+    toxal_assert_unique_target_sources(toxal_optical_lorentz_fdtd_1d_tests)
+    add_test(NAME toxal_optical_lorentz_fdtd_1d_tests COMMAND toxal_optical_lorentz_fdtd_1d_tests)
+
 
     add_executable(toxal_optical_fdtd_open_1d_tests tests/test_optical_fdtd_open_1d.cpp)
     target_link_libraries(toxal_optical_fdtd_open_1d_tests PRIVATE TOXAL::Core)
