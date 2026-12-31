@@ -17,9 +17,13 @@ struct AdaptiveStationaryElectrothermalOptions3D {
     std::size_t maximum_refinements{8};
     std::size_t maximum_nodes{100000};
     std::size_t maximum_elements{500000};
+    // Opt-in partial marking if the full Dörfler union exceeds the exact
+    // closure budget. Bounded greedy probes, not an optimal subset search.
+    bool allow_budget_limited_marking{false};
+    std::size_t maximum_budget_probes{64};
 };
 enum class AdaptiveStationaryElectrothermalStop3D {
-    JointToleranceSatisfied, MaximumRefinements, MeshBudgetReached, NoMark
+    JointToleranceSatisfied, MaximumRefinements, MeshBudgetReached, NoMark, BudgetSearchLimit
 };
 struct AdaptiveElectrothermalCycle3D {
     std::size_t nodes{},elements{},electrical_marked{},thermal_marked{},union_marked{};
@@ -33,6 +37,11 @@ struct AdaptiveElectrothermalCycle3D {
     double electrical_cell_source_transfer_relative_defect{};
     double thermal_base_cell_source_transfer_relative_defect{};
     double coarse_joule_transfer_relative_defect{};
+    std::size_t requested_union_marked{},requested_nodes{},requested_elements{},budget_probes{};
+    bool budget_limited{},budget_search_exhausted{};
+    // Fractions of squared indicator mass covered by the actually accepted
+    // union. A partial union may be below theta and does not certify tolerance.
+    double accepted_electrical_bulk_fraction{},accepted_thermal_bulk_fraction{};
 };
 struct AdaptiveElectrothermalTransfer3D {
     // Last accepted transfer, for audit/replay; coarse nodal interpolation

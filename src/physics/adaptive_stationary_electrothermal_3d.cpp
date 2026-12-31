@@ -71,6 +71,7 @@ AdaptiveStationaryElectrothermalResult3D solve_adaptive_stationary_electrotherma
     validate_tolerance(options.thermal,problem.thermal);
     if(!std::isfinite(options.dorfler_theta)||options.dorfler_theta<=0||options.dorfler_theta>1||
        !options.maximum_nodes||!options.maximum_elements||options.maximum_refinements>1000||
+       (options.allow_budget_limited_marking&&(!options.maximum_budget_probes||options.maximum_budget_probes>4096))||
        problem.electrical.mesh.nodes.size()>options.maximum_nodes||
        problem.electrical.mesh.elements.size()>options.maximum_elements)
         throw std::invalid_argument("invalid dual-field refinement budget or marking angle");
@@ -122,10 +123,43 @@ AdaptiveStationaryElectrothermalResult3D solve_adaptive_stationary_electrotherma
         e.insert(e.end(),t.begin(),t.end());std::sort(e.begin(),e.end());e.erase(std::unique(e.begin(),e.end()),e.end());s.union_marked=e.size();
         if(e.empty()){out.stop_reason=AdaptiveStationaryElectrothermalStop3D::NoMark;out.cycles.push_back(s);return out;}
         auto counts=fem::measure_adaptive_refinement_3d(mesh,e);
+        s.requested_union_marked=e.size();s.requested_nodes=counts.nodes;s.requested_elements=counts.elements;
         s.proposed_nodes=counts.nodes;s.proposed_elements=counts.elements;
-        if(counts.nodes>options.maximum_nodes||counts.elements>options.maximum_elements){
-            out.stop_reason=AdaptiveStationaryElectrothermalStop3D::MeshBudgetReached;out.cycles.push_back(s);return out;
+        const auto fits=[&](auto c){return c.nodes<=options.maximum_nodes&&c.elements<=options.maximum_elements;};
+        if(!fits(counts)){
+            if(!options.allow_budget_limited_marking){
+                out.stop_reason=AdaptiveStationaryElectrothermalStop3D::MeshBudgetReached;out.cycles.push_back(s);return out;
+            }
+            s.budget_limited=true;
+            // Rank only the requested union, with dimensionless contributions
+            // of failing fields. Exact closure counts decide each inclusion;
+            // no assumption of monotone child count or local edge estimate.
+            auto normalized=[&](const auto& indicator,size_t id){
+                if(indicator.total_error==0)return W{0};
+                const W r=static_cast<W>(indicator.element_errors.at(id))/indicator.total_error;return r*r;
+            };
+            std::vector<std::pair<W,size_t>> rank;
+            for(auto id:e)rank.push_back({(fail_e?normalized(out.electrical_indicators,id):0)+
+                                           (fail_t?normalized(out.thermal_indicators,id):0),id});
+            std::sort(rank.begin(),rank.end(),[](auto a,auto b){return a.first!=b.first?a.first>b.first:a.second<b.second;});
+            std::vector<size_t> chosen;
+            for(auto [score,id]:rank){
+                (void)score;
+                if(s.budget_probes==options.maximum_budget_probes){s.budget_search_exhausted=true;break;}
+                chosen.push_back(id);
+                const auto measured=fem::measure_adaptive_refinement_3d(mesh,chosen);++s.budget_probes;
+                if(fits(measured))counts=measured;else chosen.pop_back();
+            }
+            if(chosen.empty()){
+                out.stop_reason=s.budget_search_exhausted?AdaptiveStationaryElectrothermalStop3D::BudgetSearchLimit
+                                                        :AdaptiveStationaryElectrothermalStop3D::MeshBudgetReached;
+                out.cycles.push_back(s);return out;
+            }
+            std::sort(chosen.begin(),chosen.end());e=std::move(chosen);
+            s.union_marked=e.size();s.proposed_nodes=counts.nodes;s.proposed_elements=counts.elements;
         }
+        s.accepted_electrical_bulk_fraction=bulk_fraction(out.electrical_indicators,e);
+        s.accepted_thermal_bulk_fraction=bulk_fraction(out.thermal_indicators,e);
         const auto exterior=fem::extract_boundary_faces_3d(mesh);
         auto refined=fem::refine_tetrahedra_adaptively_3d(mesh,e,exterior);
         if(refined.mesh.nodes.size()!=counts.nodes||refined.mesh.elements.size()!=counts.elements)
