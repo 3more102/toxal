@@ -28,6 +28,7 @@ endfunction()
 add_library(toxal_core
     src/linalg/csr_matrix.cpp
     src/linalg/csr_parallel_matvec.cpp
+    src/linalg/partitioned_csr.cpp
     src/linalg/conjugate_gradient.cpp
     src/linalg/incomplete_cholesky.cpp
     src/linalg/ic0_apply_dispatch.cpp
@@ -281,6 +282,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_oriented_thermal_material_3d.cpp
         tests/test_csr_matrix.cpp
         tests/test_csr_parallel_matvec.cpp
+        tests/test_partitioned_csr.cpp
         tests/test_conjugate_gradient.cpp
         tests/test_incomplete_cholesky.cpp
         tests/test_shifted_ic0.cpp
@@ -898,6 +900,11 @@ if(TOXAL_BUILD_TESTS)
     toxal_enable_warnings(toxal_optics_oblique_critical_tests)
     toxal_assert_unique_target_sources(toxal_optics_oblique_critical_tests)
     add_test(NAME toxal_optics_oblique_critical_tests COMMAND toxal_optics_oblique_critical_tests)
+    add_executable(toxal_partitioned_csr_reference tests/test_main.cpp tests/test_partitioned_csr.cpp)
+    target_link_libraries(toxal_partitioned_csr_reference PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_partitioned_csr_reference)
+    toxal_assert_unique_target_sources(toxal_partitioned_csr_reference)
+    add_test(NAME toxal_partitioned_csr_reference COMMAND toxal_partitioned_csr_reference)
     add_executable(toxal_optical_helmholtz_1d_tests tests/test_optical_helmholtz_1d.cpp)
     target_link_libraries(toxal_optical_helmholtz_1d_tests PRIVATE TOXAL::Core)
     toxal_enable_warnings(toxal_optical_helmholtz_1d_tests)
