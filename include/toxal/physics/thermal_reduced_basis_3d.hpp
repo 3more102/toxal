@@ -1,5 +1,7 @@
 #pragma once
 #include "toxal/fem/diffusion_3d.hpp"
+#include "toxal/fem/mesh_refinement_3d.hpp"
+#include <optional>
 #include <vector>
 
 namespace toxal::physics {
@@ -37,6 +39,21 @@ struct ThermalReducedPrediction3D {
     double generated_heat_W{},constraint_outward_heat_W{},signed_balance_defect_W{};
     double galerkin_energy_defect_W_K{};
 };
+struct NestedThermalReducedOptions3D {
+    ThermalReducedTrainingOptions3D coarse_training,fine_training;
+    ThermalReducedPredictionOptions3D training_residual;
+    std::size_t maximum_fine_solves{8};
+    std::size_t maximum_fine_nodes{200000},maximum_fine_elements{200000};
+};
+enum class NestedThermalReducedStop3D {TrainingResidualSatisfied,FineSolveBudget,RankBudget,UnresolvedTrainingSet};
+struct NestedThermalReducedRound3D {
+    std::size_t rank_before{},rank_after{};
+    std::vector<double> candidate_residuals_W,candidate_limits_W;
+    std::optional<std::size_t> selected_candidate;
+    bool appended{};
+    std::size_t fine_linear_iterations{};
+};
+struct NestedThermalReducedResult3D;
 class ThermalReducedBasis3D {
 public:
     [[nodiscard]] std::size_t rank() const noexcept{return basis_.size();}
@@ -50,6 +67,13 @@ private:
     friend ThermalReducedBasis3D train_thermal_reduced_basis_3d(
         const ThermalAffineCoupon3D&,const std::vector<ThermalAffineParameters3D>&,
         const ThermalReducedTrainingOptions3D&);
+    friend NestedThermalReducedResult3D train_nested_thermal_reduced_basis_3d(
+        const ThermalAffineCoupon3D&,const std::vector<fem::BoundaryFace3D>&,
+        const std::vector<ThermalAffineParameters3D>&,const std::vector<ThermalAffineParameters3D>&,
+        const NestedThermalReducedOptions3D&);
+    bool append_snapshot(std::vector<double>,const ThermalReducedTrainingOptions3D&);
+    void assemble_components(const ThermalAffineCoupon3D&);
+    void project_components();
     ThermalAffineParameters3D min_,max_;
     double reference_{};
     std::size_t training_samples_{};
@@ -74,4 +98,28 @@ private:
     const ThermalAffineCoupon3D& coupon,
     const std::vector<ThermalAffineParameters3D>& training,
     const ThermalReducedTrainingOptions3D& options={});
+struct NestedThermalReducedResult3D {
+    ThermalAffineCoupon3D fine_coupon;
+    fem::RefinedTetrahedralMesh3D refinement;
+    ThermalReducedBasis3D fine_basis;
+    std::size_t coarse_training_samples{},transferred_rank{},fine_full_solves{};
+    double maximum_parent_volume_relative_defect{};
+    NestedThermalReducedStop3D stop{NestedThermalReducedStop3D::UnresolvedTrainingSet};
+    std::vector<NestedThermalReducedRound3D> rounds;
+};
+// One exact native uniform tetrahedral refinement. Explicit outward-oriented
+// Dirichlet faces must cover exactly the coarse fixed-node set; child face
+// nodes become fixed (never infer a face from vertex coincidence alone).
+// Coarse basis vectors are P1-prolongated, reorthonormalized on fine nodes.
+// Assemble fine affine operators once, then select the worst residual/limit
+// ratio among unattempted declared training candidates, solve native fine FEM,
+// append independent snapshot, and rebuild only reduced projections.
+// Finite candidate set, rank/budget stop is explicit; no global/continuum or
+// physical error guarantee. A zero fine-solve budget returns transfer-only.
+[[nodiscard]] NestedThermalReducedResult3D train_nested_thermal_reduced_basis_3d(
+    const ThermalAffineCoupon3D&,const std::vector<fem::BoundaryFace3D>& coarse_dirichlet_faces,
+    const std::vector<ThermalAffineParameters3D>& coarse_seeds,
+    const std::vector<ThermalAffineParameters3D>& fine_training_candidates,
+    const NestedThermalReducedOptions3D& ={});
+
 } // namespace toxal::physics

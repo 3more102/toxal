@@ -83,7 +83,9 @@ add_library(toxal_core
     src/physics/optical_inverse_design.cpp
     src/physics/optical_fdtd_1d.cpp
     src/physics/optical_lorentz_fdtd_1d.cpp
+    src/physics/optical_lorentz_local_exact_1d.cpp
     src/physics/lorentz_dielectric_fit.cpp
+    src/physics/passive_dispersion_fit.cpp
     src/physics/maxwell_order2_shifted_solver_3d.cpp
     src/physics/optical_fdtd_3d.cpp
     src/physics/optical_fdtd_pml_3d.cpp
@@ -93,6 +95,8 @@ add_library(toxal_core
     src/physics/waveguide_modes_2d.cpp
     src/physics/adaptive_waveguide_2d.cpp
     src/physics/scalar_optical_cavity_2d.cpp
+    src/physics/scalar_cavity_sensitivity_2d.cpp
+    src/physics/scalar_cavity_spectral_order_2d.cpp
     src/physics/scalar_cavity_tracking_2d.cpp
     src/fem/equilibrated_flux_3d.cpp
     src/physics/maxwell_closed_response_3d.cpp
@@ -141,6 +145,7 @@ add_library(toxal_core
     src/fem/mesh_refinement_2d.cpp
     src/fem/mesh_refinement_3d.cpp
     src/fem/poisson_1d.cpp
+    src/fem/coupled_scalar_diffusion_1d.cpp
     src/fem/poisson_1d_p2.cpp
     src/fem/diffusion_2d.cpp
     src/fem/diffusion_h1_2d.cpp
@@ -322,6 +327,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_certified_planar_heat_3d.cpp
         tests/test_maxwell_cavity_audit_3d.cpp
         tests/test_lorentz_dielectric_fit.cpp
+        tests/test_passive_dispersion_fit.cpp
         tests/test_adaptive_waveguide_2d.cpp
         tests/test_scalar_cavity_tracking_2d.cpp
         tests/test_equilibrated_flux_3d.cpp
@@ -336,6 +342,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_sparse_symmetric_eigen.cpp
         tests/test_newton_solver.cpp
         tests/test_poisson_1d.cpp
+        tests/test_coupled_scalar_diffusion_1d.cpp
         tests/test_poisson_1d_p2.cpp
         tests/test_diffusion_2d.cpp
         tests/test_fvm_steady_heat_2d.cpp
@@ -412,6 +419,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_adaptive_refinement_storage_3d.cpp
         tests/test_adaptive_refinement_multicycle_3d.cpp
         tests/test_nonlinear_diffusion_1d.cpp
+        tests/test_scalar_cavity_spectral_order_2d.cpp
         tests/test_h1_space_2d.cpp
     )
     target_include_directories(toxal_tests PRIVATE tests)
@@ -946,6 +954,10 @@ if(TOXAL_BUILD_TESTS)
     toxal_enable_warnings(toxal_optics_oblique_critical_tests)
     toxal_assert_unique_target_sources(toxal_optics_oblique_critical_tests)
     add_test(NAME toxal_optics_oblique_critical_tests COMMAND toxal_optics_oblique_critical_tests)
+    add_executable(toxal_passive_dispersion_fit_reference tests/test_main.cpp tests/test_passive_dispersion_fit.cpp)
+    target_link_libraries(toxal_passive_dispersion_fit_reference PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_passive_dispersion_fit_reference)
+    add_test(NAME toxal_passive_dispersion_fit_reference COMMAND toxal_passive_dispersion_fit_reference)
     add_executable(toxal_optical_radial_helmholtz_tests tests/test_optical_radial_helmholtz.cpp)
     target_link_libraries(toxal_optical_radial_helmholtz_tests PRIVATE TOXAL::Core)
     toxal_enable_warnings(toxal_optical_radial_helmholtz_tests)
@@ -1102,6 +1114,16 @@ if(TOXAL_BUILD_TESTS)
     toxal_enable_warnings(toxal_electrothermal_discrete_certificate_3d_reference)
     toxal_assert_unique_target_sources(toxal_electrothermal_discrete_certificate_3d_reference)
     add_test(NAME toxal_electrothermal_discrete_certificate_3d_reference COMMAND toxal_electrothermal_discrete_certificate_3d_reference)
+    add_executable(toxal_electrothermal_functional_certificate_3d_reference
+        tests/test_main.cpp tests/test_electrothermal_functional_certificate_3d.cpp)
+    target_link_libraries(toxal_electrothermal_functional_certificate_3d_reference PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_electrothermal_functional_certificate_3d_reference)
+    add_test(NAME toxal_electrothermal_functional_certificate_3d_reference
+        COMMAND toxal_electrothermal_functional_certificate_3d_reference)
+    add_executable(toxal_electrothermal_functional_certificate_3d_benchmark
+        verification/experiments/electrothermal_functional_certificate_3d/driver.cpp)
+    target_link_libraries(toxal_electrothermal_functional_certificate_3d_benchmark PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_electrothermal_functional_certificate_3d_benchmark)
 
     add_executable(toxal_amg_strong_block_tests tests/test_amg_strong_block.cpp)
     target_link_libraries(toxal_amg_strong_block_tests PRIVATE TOXAL::Core)
@@ -1129,6 +1151,15 @@ if(TOXAL_BUILD_TESTS)
     toxal_enable_warnings(toxal_electrothermal_reduced_basis_3d_reference)
     toxal_assert_unique_target_sources(toxal_electrothermal_reduced_basis_3d_reference)
     add_test(NAME toxal_electrothermal_reduced_basis_3d_reference COMMAND toxal_electrothermal_reduced_basis_3d_reference)
+    add_executable(toxal_nested_thermal_reduced_basis_3d_tests
+        tests/test_main.cpp tests/test_nested_thermal_reduced_basis_3d.cpp)
+    target_link_libraries(toxal_nested_thermal_reduced_basis_3d_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_nested_thermal_reduced_basis_3d_tests)
+    add_test(NAME toxal_nested_thermal_reduced_basis_3d_tests COMMAND toxal_nested_thermal_reduced_basis_3d_tests)
+    add_executable(toxal_nested_thermal_reduced_basis_3d_benchmark
+        verification/experiments/nested_thermal_reduced_basis_3d/driver.cpp)
+    target_link_libraries(toxal_nested_thermal_reduced_basis_3d_benchmark PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_nested_thermal_reduced_basis_3d_benchmark)
 
     add_executable(toxal_scalar_diffusion_uq_2d_benchmark verification/scalar_diffusion_uq_2d/driver.cpp)
     target_link_libraries(toxal_scalar_diffusion_uq_2d_benchmark PRIVATE TOXAL::Core)
@@ -1150,6 +1181,11 @@ if(TOXAL_BUILD_TESTS)
     toxal_enable_warnings(toxal_scalar_optical_cavity_2d_tests)
     toxal_assert_unique_target_sources(toxal_scalar_optical_cavity_2d_tests)
     add_test(NAME toxal_scalar_optical_cavity_2d_tests COMMAND toxal_scalar_optical_cavity_2d_tests)
+    add_executable(toxal_scalar_cavity_sensitivity_2d_tests tests/test_scalar_cavity_sensitivity_2d.cpp)
+    target_link_libraries(toxal_scalar_cavity_sensitivity_2d_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_scalar_cavity_sensitivity_2d_tests)
+    toxal_assert_unique_target_sources(toxal_scalar_cavity_sensitivity_2d_tests)
+    add_test(NAME toxal_scalar_cavity_sensitivity_2d_tests COMMAND toxal_scalar_cavity_sensitivity_2d_tests)
 
     add_executable(toxal_optical_fdtd_1d_tests tests/test_optical_fdtd_1d.cpp)
     target_link_libraries(toxal_optical_fdtd_1d_tests PRIVATE TOXAL::Core)
@@ -1168,6 +1204,10 @@ if(TOXAL_BUILD_TESTS)
     toxal_enable_warnings(toxal_driven_lorentz_energy_1d_tests)
     toxal_assert_unique_target_sources(toxal_driven_lorentz_energy_1d_tests)
     add_test(NAME toxal_driven_lorentz_energy_1d_tests COMMAND toxal_driven_lorentz_energy_1d_tests)
+    add_executable(toxal_lorentz_local_exact_1d_tests tests/test_optical_lorentz_local_exact_1d.cpp)
+    target_link_libraries(toxal_lorentz_local_exact_1d_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_lorentz_local_exact_1d_tests)
+    add_test(NAME toxal_lorentz_local_exact_1d_tests COMMAND toxal_lorentz_local_exact_1d_tests)
 
     add_executable(toxal_g4_lorentz_fit_to_drive_benchmark verification/experiments/g4_lorentz_fit_to_drive/driver.cpp)
     target_link_libraries(toxal_g4_lorentz_fit_to_drive_benchmark PRIVATE TOXAL::Core)

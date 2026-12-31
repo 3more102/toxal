@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <set>
 #include <stdexcept>
 
 namespace toxal::physics {
@@ -110,34 +111,41 @@ ThermalReducedBasis3D train_thermal_reduced_basis_3d(
     for(const auto& par:training){
         const auto solved=fem::solve_scalar_diffusion_3d(make_problem(p,par),o.full_solver);
         if(!solved.linear_solver.converged)throw std::runtime_error("Full-order thermal snapshot did not converge.");
-        ++r.training_samples_;Vec v=solved.values;const double original=norm(v);
-        if(original==0||r.basis_.size()==o.maximum_rank)continue;
-        for(int pass=0;pass<2;++pass)for(const auto& q:r.basis_){
-            const long double coefficient=dot(v,q);
-            for(std::size_t i=0;i<N;++i)v[i]=checked(static_cast<long double>(v[i])-coefficient*q[i]);
-        }
-        const double length=norm(v);
-        if(length>o.snapshot_relative_drop*original){
-            for(double& x:v)x/=length;
-            r.basis_.push_back(std::move(v));
-        }
+        ++r.training_samples_;
+        r.append_snapshot(solved.values,o);
     }
     if(r.basis_.empty())throw std::invalid_argument("Thermal snapshots contain no independent nonzero field.");
-    const auto R=r.basis_.size();
-    r.load_.assign(F,Vec(N));
-    // Assemble exact constant-cell P1 mass-source and conductivity components
-    // using the same native physical gradient routine as the full solve.
+    r.assemble_components(p);r.project_components();
+    return r;
+}
+bool ThermalReducedBasis3D::append_snapshot(Vec v,const ThermalReducedTrainingOptions3D& o){
+    const auto N=fixed_.size();
+    if(v.size()!=N)throw std::invalid_argument("Reduced thermal snapshot dimension mismatch.");
+    for(std::size_t i=0;i<N;++i)if(!std::isfinite(v[i])||(fixed_[i]&&v[i]!=0.))
+        throw std::invalid_argument("Invalid anchored thermal snapshot.");
+    const double original=norm(v);
+    if(original==0||basis_.size()==o.maximum_rank)return false;
+    for(int pass=0;pass<2;++pass)for(const auto& q:basis_){
+        const long double coefficient=dot(v,q);
+        for(std::size_t i=0;i<N;++i)v[i]=checked(static_cast<long double>(v[i])-coefficient*q[i]);
+    }
+    const double length=norm(v);
+    if(length<=o.snapshot_relative_drop*original)return false;
+    for(double& x:v)x/=length;
+    basis_.push_back(std::move(v));return true;
+}
+void ThermalReducedBasis3D::assemble_components(const ThermalAffineCoupon3D& p){
+    const auto N=p.mesh.nodes.size(),K=p.conductivity_modes_W_m_K.size(),F=p.source_modes_W_m3.size();
+    load_.assign(F,Vec(N));stiffness_.clear();stiffness_.reserve(K);
     struct ElementData { fem::TetrahedronP1PhysicalGradients3D g; double volume{}; };
     std::vector<ElementData> data;data.reserve(p.mesh.elements.size());
     for(std::size_t e=0;e<p.mesh.elements.size();++e){
         auto g=fem::evaluate_tetrahedron_p1_physical_gradients_3d(p.mesh,e);
         const double volume=std::abs(g.signed_jacobian_determinant)/6.;
         for(std::size_t j=0;j<F;++j)for(auto n:p.mesh.elements[e])
-            r.load_[j][n]=checked(static_cast<long double>(r.load_[j][n])+volume*p.source_modes_W_m3[j][e]/4.);
+            load_[j][n]=checked(static_cast<long double>(load_[j][n])+volume*p.source_modes_W_m3[j][e]/4.);
         data.push_back({g,volume});
     }
-    r.reduced_load_.assign(F,Vec(R));r.reduced_stiffness_.assign(K,Vec(R*R));
-    for(std::size_t j=0;j<F;++j)for(std::size_t l=0;l<R;++l)r.reduced_load_[j][l]=checked(dot(r.basis_[l],r.load_[j]));
     for(std::size_t j=0;j<K;++j){
         std::vector<linalg::Triplet> entries;entries.reserve(16*data.size());
         for(std::size_t e=0;e<data.size();++e){
@@ -149,17 +157,21 @@ ThermalReducedBasis3D train_thermal_reduced_basis_3d(
                 entries.push_back({tet[v],tet[w],checked(scale*product)});
             }
         }
-        r.stiffness_.push_back(linalg::CsrMatrix::from_triplets(N,N,entries));
-        // Offline A_j V only; retained matrix is used for online rounded-field
-        // residual, not an optimistic subtraction of residual Gram terms.
+        stiffness_.push_back(linalg::CsrMatrix::from_triplets(N,N,entries));
+    }
+}
+void ThermalReducedBasis3D::project_components(){
+    const auto R=basis_.size(),K=stiffness_.size(),F=load_.size();
+    reduced_load_.assign(F,Vec(R));reduced_stiffness_.assign(K,Vec(R*R));
+    for(std::size_t j=0;j<F;++j)for(std::size_t l=0;l<R;++l)reduced_load_[j][l]=checked(dot(basis_[l],load_[j]));
+    for(std::size_t j=0;j<K;++j){
         std::vector<Vec> action;action.reserve(R);
-        for(const auto& v:r.basis_)action.push_back(r.stiffness_.back().multiply(v));
+        for(const auto& v:basis_)action.push_back(stiffness_[j].multiply(v));
         for(std::size_t l=0;l<R;++l)for(std::size_t k=0;k<=l;++k){
-            const double v=checked((dot(r.basis_[l],action[k])+dot(r.basis_[k],action[l]))*.5L);
-            r.reduced_stiffness_[j][l*R+k]=r.reduced_stiffness_[j][k*R+l]=v;
+            const double v=checked((dot(basis_[l],action[k])+dot(basis_[k],action[l]))*.5L);
+            reduced_stiffness_[j][l*R+k]=reduced_stiffness_[j][k*R+l]=v;
         }
     }
-    return r;
 }
 std::size_t ThermalReducedBasis3D::stored_double_count()const noexcept{
     const auto R=basis_.size(),N=fixed_.size(),K=stiffness_.size(),F=load_.size();
@@ -204,5 +216,94 @@ ThermalReducedPrediction3D ThermalReducedBasis3D::predict(const ThermalAffinePar
     r.galerkin_energy_defect_W_K=checked(energy);
     r.status=r.residual_norm_W<=r.residual_limit_W?ThermalReducedStatus3D::Accepted:ThermalReducedStatus3D::ResidualTooLarge;
     return r;
+}
+NestedThermalReducedResult3D train_nested_thermal_reduced_basis_3d(
+    const ThermalAffineCoupon3D& coarse,const std::vector<fem::BoundaryFace3D>& faces,
+    const std::vector<ThermalAffineParameters3D>& seeds,const std::vector<ThermalAffineParameters3D>& candidates,
+    const NestedThermalReducedOptions3D& o){
+    const auto fixed=validate_coupon(coarse);
+    if(faces.empty()||candidates.empty()||candidates.size()>128||o.maximum_fine_solves>128||
+       !o.maximum_fine_nodes||!o.maximum_fine_elements||o.maximum_fine_nodes>200000||o.maximum_fine_elements>200000||
+       !o.fine_training.maximum_rank||o.fine_training.maximum_rank>32||
+       o.coarse_training.maximum_rank>o.fine_training.maximum_rank||
+       !std::isfinite(o.fine_training.snapshot_relative_drop)||o.fine_training.snapshot_relative_drop<=0||o.fine_training.snapshot_relative_drop>=1)
+        throw std::invalid_argument("Invalid nested thermal training budget or faces.");
+    if(!std::isfinite(o.training_residual.relative_residual_tolerance)||!std::isfinite(o.training_residual.absolute_residual_tolerance_W)||
+       o.training_residual.relative_residual_tolerance<0||o.training_residual.relative_residual_tolerance>=1||
+       o.training_residual.absolute_residual_tolerance_W<0||
+       (o.training_residual.relative_residual_tolerance==0&&o.training_residual.absolute_residual_tolerance_W==0))
+        throw std::invalid_argument("Invalid nested thermal training residual tolerance.");
+    std::vector<bool> face_fixed(fixed.size());
+    for(auto f:faces)for(auto n:f){if(n>=fixed.size())throw std::invalid_argument("Invalid coarse Dirichlet face node.");face_fixed[n]=true;}
+    if(face_fixed!=fixed)throw std::invalid_argument("Explicit coarse Dirichlet faces must exactly cover coarse anchors.");
+    for(const auto& par:candidates)if(!in_box(par,coarse.min_parameters,coarse.max_parameters))
+        throw std::invalid_argument("Nested thermal training candidate outside declared box.");
+    std::set<std::pair<std::size_t,std::size_t>> edges;
+    for(auto t:coarse.mesh.elements)for(std::size_t i=0;i<4;++i)for(std::size_t j=i+1;j<4;++j)
+        edges.insert(std::minmax(t[i],t[j]));
+    const auto fine_N=coarse.mesh.nodes.size()+edges.size(),fine_C=8*coarse.mesh.elements.size();
+    if(fine_N>o.maximum_fine_nodes||fine_C>o.maximum_fine_elements||
+       fine_N*(o.fine_training.maximum_rank+coarse.source_modes_W_m3.size())+
+       16*fine_C*coarse.conductivity_modes_W_m_K.size()>50000000U)
+        throw std::invalid_argument("Nested thermal fine mesh exceeds declared budget.");
+    NestedThermalReducedResult3D out;
+    out.refinement=fem::refine_tetrahedra_uniformly_3d(coarse.mesh,faces);
+    if(out.refinement.mesh.nodes.size()!=fine_N||out.refinement.mesh.elements.size()!=fine_C)
+        throw std::logic_error("Nested uniform mesh count mismatch.");
+    auto& p=out.fine_coupon;p.mesh=out.refinement.mesh;p.reference_temperature_K=coarse.reference_temperature_K;
+    p.min_parameters=coarse.min_parameters;p.max_parameters=coarse.max_parameters;
+    std::set<std::size_t> anchors;
+    for(auto f:out.refinement.boundary_faces)for(auto v:f)anchors.insert(v);
+    p.fixed_nodes.assign(anchors.begin(),anchors.end());
+    for(const auto& k:coarse.conductivity_modes_W_m_K)p.conductivity_modes_W_m_K.push_back(fem::prolongate_cellwise_constant_refined_3d(out.refinement,k));
+    for(const auto& f:coarse.source_modes_W_m3)p.source_modes_W_m3.push_back(fem::prolongate_cellwise_constant_refined_3d(out.refinement,f));
+    std::vector<long double> volumes(coarse.mesh.elements.size());
+    for(std::size_t c=0;c<fine_C;++c){
+        auto g=fem::evaluate_tetrahedron_p1_physical_gradients_3d(p.mesh,c);
+        volumes[out.refinement.parent_elements[c]]+=std::abs(static_cast<long double>(g.signed_jacobian_determinant))/6.;
+    }
+    for(std::size_t c=0;c<volumes.size();++c){
+        auto g=fem::evaluate_tetrahedron_p1_physical_gradients_3d(coarse.mesh,c);
+        const auto v=std::abs(static_cast<long double>(g.signed_jacobian_determinant))/6.;
+        out.maximum_parent_volume_relative_defect=std::max(out.maximum_parent_volume_relative_defect,
+            checked(std::abs(volumes[c]-v)/v));
+    }
+    if(out.maximum_parent_volume_relative_defect>1e-9)throw std::runtime_error("Nested source/material parent-volume transfer audit failed.");
+    auto initial=train_thermal_reduced_basis_3d(coarse,seeds,o.coarse_training);
+    auto& r=out.fine_basis;r.fixed_=validate_coupon(p);r.min_=p.min_parameters;r.max_=p.max_parameters;r.reference_=p.reference_temperature_K;
+    out.coarse_training_samples=initial.training_samples_;r.training_samples_=initial.training_samples_;
+    for(const auto& v:initial.basis_)r.append_snapshot(fem::prolongate_p1_refined_3d(out.refinement,v),o.fine_training);
+    out.transferred_rank=r.rank();
+    if(!r.rank())throw std::runtime_error("No independent thermal basis after P1 transfer.");
+    r.assemble_components(p);r.project_components();
+    std::vector<bool> attempted(candidates.size());
+    for(;;){
+        NestedThermalReducedRound3D round;round.rank_before=round.rank_after=r.rank();
+        double largest=1.;bool any_fail=false;
+        for(std::size_t j=0;j<candidates.size();++j){
+            auto a=r.predict(candidates[j],o.training_residual);
+            round.candidate_residuals_W.push_back(a.residual_norm_W);round.candidate_limits_W.push_back(a.residual_limit_W);
+            if(a.status==ThermalReducedStatus3D::ResidualTooLarge){
+                any_fail=true;const auto ratio=a.residual_limit_W==0?std::numeric_limits<double>::infinity():a.residual_norm_W/a.residual_limit_W;
+                if(!attempted[j]&&(!round.selected_candidate||ratio>largest)){round.selected_candidate=j;largest=ratio;}
+            }
+        }
+        if(!any_fail)out.stop=NestedThermalReducedStop3D::TrainingResidualSatisfied;
+        else if(r.rank()>=o.fine_training.maximum_rank)out.stop=NestedThermalReducedStop3D::RankBudget;
+        else if(out.fine_full_solves>=o.maximum_fine_solves)out.stop=NestedThermalReducedStop3D::FineSolveBudget;
+        else if(!round.selected_candidate)out.stop=NestedThermalReducedStop3D::UnresolvedTrainingSet;
+        else{
+            const auto j=*round.selected_candidate;attempted[j]=true;
+            auto solved=fem::solve_scalar_diffusion_3d(make_problem(p,candidates[j]),o.fine_training.full_solver);
+            if(!solved.linear_solver.converged)throw std::runtime_error("Nested fine thermal snapshot did not converge.");
+            ++out.fine_full_solves;++r.training_samples_;
+            round.fine_linear_iterations=solved.linear_solver.iterations;
+            round.appended=r.append_snapshot(std::move(solved.values),o.fine_training);
+            if(round.appended)r.project_components();
+            round.rank_after=r.rank();out.rounds.push_back(std::move(round));continue;
+        }
+        // A terminal row is a decision with no selected/attempted solve.
+        round.selected_candidate.reset();out.rounds.push_back(std::move(round));return out;
+    }
 }
 } // namespace toxal::physics
