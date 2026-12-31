@@ -87,6 +87,7 @@ add_library(toxal_core
     src/physics/electrothermal_3d.cpp
     src/physics/thermal_reduced_basis_3d.cpp
     src/physics/electrothermal_reduced_basis_3d.cpp
+    src/physics/electrothermal_discrete_certificate_3d.cpp
     src/physics/thermoelastic_3d.cpp
     src/physics/electrical_terminal_power_3d.cpp
     src/physics/nonlinear_electrothermal_3d.cpp
@@ -671,6 +672,12 @@ if(TOXAL_BUILD_TESTS)
     toxal_enable_warnings(toxal_electrothermal_reduced_basis_3d_reference)
     add_test(NAME toxal_electrothermal_reduced_basis_3d_reference
         COMMAND toxal_electrothermal_reduced_basis_3d_reference)
+    add_executable(toxal_electrothermal_discrete_certificate_3d_reference
+        tests/test_main.cpp tests/test_electrothermal_discrete_certificate_3d.cpp)
+    target_link_libraries(toxal_electrothermal_discrete_certificate_3d_reference PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_electrothermal_discrete_certificate_3d_reference)
+    add_test(NAME toxal_electrothermal_discrete_certificate_3d_reference
+        COMMAND toxal_electrothermal_discrete_certificate_3d_reference)
 
     add_executable(toxal_fvm_wall_heat_3d_reference
         verification/experiments/verify_fvm_wall_heat_3d.cpp)
