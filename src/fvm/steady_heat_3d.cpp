@@ -667,6 +667,98 @@ TransientHeat3DResult solve_transient_heat_3d(const TransientHeat3DProblem& p,
                           p.dt_s,p.steps,theta,p.energy_limit_J,options,nullptr,p.source_schedule,1.,wall_load,wall_schedules);
 }
 
+TransientHeat3DResult solve_transient_heat_sdirk2_3d(const TransientHeat3DProblem& p,
+                                                 const linalg::SolverOptions& options) {
+    if (p.scheme!=HeatTimeScheme::BackwardEuler || !positive(p.dt_s) || p.steps==0 ||
+        p.steps==index_max || !std::isfinite(static_cast<double>(p.steps)*p.dt_s))
+        throw std::invalid_argument("Invalid SDIRK2 3D time control or nondefault legacy scheme.");
+    validate_transient_solver(p.spatial,options,p.energy_limit_J);
+    const double dt=p.dt_s, horizon=static_cast<double>(p.steps)*dt;
+    validate_load_schedule(p.source_schedule,horizon);
+    const auto schedules=validated_wall_schedules(p,horizon);
+    auto g=prepare(p.spatial,false);
+    validate_transient_fields(g.cells,p.volumetric_capacity_J_m3_K,p.initial_temperature_K);
+    const auto wall_load=separate_wall_load(g,schedules);
+    const auto cells=prepare_transient_cells(p.spatial,g,p.volumetric_capacity_J_m3_K);
+    // Alexander's stiffly accurate two-stage second-order SDIRK:
+    // c=(gamma,1), A=((gamma,0),(1-gamma,gamma)), b=(1-gamma,gamma).
+    const double gamma=1.-1./std::sqrt(2.);
+    const double beta=1.-gamma;
+    const auto n=g.cells;
+    std::vector<double> rhs(n);
+    for (std::size_t c=0;c<n;++c) rhs[c]=checked(static_cast<long double>(cells.capacity_J_K[c])/dt);
+    TimeOperator3D op;
+    op.matrix=std::make_shared<const linalg::CsrMatrix>(assemble(p.spatial,g,gamma,rhs,{}));
+    TransientHeat3DResult out;
+    if (p.spatial.geometric_multigrid) {op.hierarchy.emplace(*op.matrix,g.shape);out.multigrid_hierarchy_builds=1;}
+    out.temperature_K=p.initial_temperature_K;
+    std::array<std::vector<double>,3> scratch;
+    for (unsigned d=0;d<3;++d) scratch[d].resize(g.face[d].rate.size());
+    const FaceRates rates{scratch[0],scratch[1],scratch[2]};
+    std::vector<double> stage(n),base(n);
+    std::vector<long double> generation(n),prescribed(n),stage1_rate(n);
+    const auto solve=[&]() {
+        return op.hierarchy
+            ? linalg::detail::solve_cg_with_inverse_action(*op.matrix,rhs,options,op.hierarchy->action())
+            : op.cg.solve(op.matrix,rhs,options);
+    };
+    const auto prepare_rhs=[&](std::span<const double> temperature) {
+        (void)write_heat_rates(g,temperature,rates);
+        each(g.shape,[&](Index q){const auto c=linear(q,g.shape);
+            rhs[c]=checked(generation[c]-prescribed[c]-cell_outward(g,rates,q));});
+    };
+    for (std::size_t s=0;s<p.steps;++s) {
+        const double begin=static_cast<double>(s)*dt,end=static_cast<double>(s+1)*dt;
+        const auto scale=p.source_schedule.empty()?1.L:mean_load_scale(p.source_schedule,begin,end);
+        WallScales wall_scales{};
+        for (unsigned j=0;j<schedules.size();++j)
+            if(!schedules[j].empty())wall_scales[j]=mean_load_scale(schedules[j],begin,end);
+        long double prescribed_total=0.;
+        for(unsigned j=0;j<schedules.size();++j)prescribed_total+=wall_scales[j]*wall_load.total_W[j];
+        std::fill(prescribed.begin(),prescribed.end(),0.L);
+        for(auto& w:wall_load.entries)prescribed[w.cell]+=wall_scales[w.group]*w.power_W;
+        for(std::size_t c=0;c<n;++c)generation[c]=scale*(cells.generation_W.empty()?0.:cells.generation_W[c]);
+        // r_i = dt*k_i; both implicit equations use M/dt + gamma*K.
+        prepare_rhs(out.temperature_K);
+        auto r1=solve();
+        if(!r1.converged){out.state=HeatRunState::LinearNonconvergence;break;}
+        for(std::size_t c=0;c<n;++c){
+            stage[c]=checked(static_cast<long double>(out.temperature_K[c])+gamma*static_cast<long double>(r1.solution[c]));
+            base[c]=checked(static_cast<long double>(out.temperature_K[c])+beta*static_cast<long double>(r1.solution[c]));
+        }
+        const auto outward1=write_heat_rates(g,stage,rates);
+        each(g.shape,[&](Index q){stage1_rate[linear(q,g.shape)]=cell_outward(g,rates,q);});
+        prepare_rhs(base);
+        auto r2=solve();
+        if(!r2.converged){out.state=HeatRunState::LinearNonconvergence;break;}
+        auto& trial=r2.solution;
+        for(std::size_t c=0;c<n;++c)
+            trial[c]=checked(static_cast<long double>(base[c])+gamma*static_cast<long double>(trial[c]));
+        const auto outward2=write_heat_rates(g,trial,rates);
+        long double stored=0.,max_defect=0.;
+        each(g.shape,[&](Index q){
+            const auto c=linear(q,g.shape);
+            const auto local=cells.capacity_J_K[c]*(static_cast<long double>(trial[c])-out.temperature_K[c]);
+            stored+=local;
+            const auto rate=beta*stage1_rate[c]+gamma*cell_outward(g,rates,q)+prescribed[c];
+            max_defect=std::max(max_defect,std::abs(dt*(generation[c]-rate)-local));
+        });
+        const auto source_J=dt*scale*cells.total_generation_W;
+        const auto outward_J=dt*(beta*outward1+gamma*outward2+prescribed_total);
+        const auto defect=source_J-outward_J-stored;
+        if(r1.iterations>index_max-r2.iterations)throw std::overflow_error("SDIRK2 iteration count overflow.");
+        HeatStepEnergy3D row{end,checked(source_J),checked(outward_J),checked(stored),
+            checked(defect),checked(max_defect),r1.iterations+r2.iterations};
+        if(p.energy_limit_J && std::max(std::abs(defect),max_defect)>*p.energy_limit_J) {
+            out.state=HeatRunState::EnergyLimit;out.rejected_energy=row;break;
+        }
+        out.accepted.push_back(row);
+        out.temperature_K.swap(trial);
+    }
+    out.factor_builds=op.cg.factor_builds();
+    return out;
+}
+
 AdaptiveTransientHeat3DResult solve_adaptive_transient_heat_3d(
     const AdaptiveTransientHeat3DProblem& p,const linalg::SolverOptions& options) {
     constexpr std::size_t max_operator_slots=5;

@@ -65,6 +65,18 @@ struct TransientHeat3DResult {
 [[nodiscard]] TransientHeat3DResult solve_transient_heat_3d(
     const TransientHeat3DProblem& problem, const linalg::SolverOptions& options = {});
 
+// Fixed-step, two-stage L-stable SDIRK(2) on the same stationary FVM
+// spatial operator and positive fixed capacity. Both stages share one
+// matrix/factor. Energy ledger uses positive SDIRK stage weights, and only
+// the complete accepted macro step is published. The legacy scheme member
+// must retain its default BackwardEuler value; this explicit API selects SDIRK2.
+// Interval-mean scheduled loads preserve their integrated input; second-order
+// accuracy applies to smooth/constant loads and exactly step-aligned switches,
+// not arbitrary within-step discontinuities. L-stable does not mean a
+// positivity-preserving step or rigorous continuum error bound.
+[[nodiscard]] TransientHeat3DResult solve_transient_heat_sdirk2_3d(
+    const TransientHeat3DProblem& problem, const linalg::SolverOptions& options = {});
+
 struct AdaptiveTransientHeat3DProblem {
     SteadyHeat3DProblem spatial;
     std::vector<double> volumetric_capacity_J_m3_K;

@@ -317,6 +317,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_fvm_conservative_transfer_3d.cpp
         tests/test_fvm_transient_heat_2d.cpp
         tests/test_fvm_transient_heat_3d.cpp
+        tests/test_fvm_sdirk2_heat_3d.cpp
         tests/test_mesh_topology_3d.cpp
         tests/test_h1_space_3d.cpp
         tests/test_maxwell_3d.cpp
@@ -1264,3 +1265,9 @@ install(FILES
     "${CMAKE_CURRENT_BINARY_DIR}/TOXALConfigVersion.cmake"
     DESTINATION "${TOXAL_INSTALL_CMAKE_DIR}"
 )
+
+if(TOXAL_BUILD_TESTS)
+    add_executable(toxal_fvm_sdirk2_heat_3d_reference tests/test_main.cpp tests/test_fvm_sdirk2_heat_3d.cpp tests/test_fvm_transient_heat_3d.cpp)
+    target_link_libraries(toxal_fvm_sdirk2_heat_3d_reference PRIVATE toxal_core)
+    add_test(NAME toxal_fvm_sdirk2_heat_3d_reference COMMAND toxal_fvm_sdirk2_heat_3d_reference)
+endif()
