@@ -3,6 +3,7 @@
 #include "p1_integration_3d.hpp"
 #include "diffusion_nullspace.hpp"
 #include "constrained_diffusion.hpp"
+#include "../linalg/cg_preconditioner.hpp"
 
 #include <algorithm>
 #include <array>
@@ -60,10 +61,100 @@ namespace {
     return static_cast<double>(value);
 }
 
+// Element-by-element factorized operator: G has three columns for the
+// differences u_i-u_0, i=1..3. Local action is G^T G in difference form
+// and scatter, preserving the exact constant null mode. No 4x4 matrix.
+class MatrixFreeP1Operator {
+public:
+    using GradientBlock = std::array<std::array<double,3>,3>;
+    struct RobinFactor { BoundaryFace3D face; std::array<double,3> factor; };
+    explicit MatrixFreeP1Operator(const TetrahedralMesh3D& mesh) : mesh_(mesh) {}
+
+    void add_cell(const TetrahedronP1PhysicalGradients3D& basis, double k) {
+        const double scale = std::sqrt(k) *
+            (std::sqrt(std::abs(basis.signed_jacobian_determinant)) / std::sqrt(6.0));
+        if (!(scale>0) || !std::isfinite(scale))
+            throw std::overflow_error("Matrix-free weighted gradient scale is not representable.");
+        GradientBlock g{};
+        for (std::size_t a=0;a<3;++a) for (std::size_t j=0;j<3;++j) {
+            g[a][j] = scale*basis.gradients[a+1][j];
+            if (!std::isfinite(g[a][j]) ||
+                (basis.gradients[a+1][j]!=0 && g[a][j]==0))
+                throw std::overflow_error("Matrix-free weighted gradient is not representable.");
+        }
+        volume.push_back(g);
+    }
+    void add_robin(BoundaryFace3D face,const std::array<double,3>& shape,
+                   double transfer,double weight) {
+        if (transfer==0) return;
+        const auto scale=std::sqrt(transfer)*std::sqrt(weight);
+        if (!(scale>0) || !std::isfinite(scale))
+            throw std::overflow_error("Matrix-free Robin factor is not representable.");
+        RobinFactor r{face,{}};
+        for (std::size_t a=0;a<3;++a)r.factor[a]=scale*shape[a];
+        robin.push_back(r);
+    }
+
+    std::vector<GradientBlock> volume;
+    std::vector<RobinFactor> robin;
+    mutable std::size_t applications{};
+
+    void apply(std::span<const double> input,std::span<double> output,
+               const std::vector<std::optional<double>>* prescribed) const {
+        ++applications;
+        std::fill(output.begin(),output.end(),0.);
+        const auto read=[&](std::size_t i){return prescribed&&(*prescribed)[i]?0.:input[i];};
+        for(std::size_t e=0;e<volume.size();++e) {
+            const auto& t=mesh_.elements[e];const auto& g=volume[e];
+            const auto u0=read(t[0]);
+            std::array<double,3> flux{};
+            for(std::size_t a=0;a<3;++a) {
+                const auto d=read(t[a+1])-u0;
+                for(std::size_t j=0;j<3;++j)flux[j]+=g[a][j]*d;
+            }
+            double sum=0.;
+            for(std::size_t a=0;a<3;++a) {
+                const auto y=g[a][0]*flux[0]+g[a][1]*flux[1]+g[a][2]*flux[2];
+                output[t[a+1]]+=y;sum+=y;
+            }
+            output[t[0]]-=sum;
+        }
+        for(const auto& r:robin) {
+            double value=0.;for(std::size_t a=0;a<3;++a)value+=r.factor[a]*read(r.face[a]);
+            for(std::size_t a=0;a<3;++a)output[r.face[a]]+=r.factor[a]*value;
+        }
+        if(prescribed)for(std::size_t i=0;i<input.size();++i)
+            if((*prescribed)[i])output[i]=input[i]; // identity rows
+    }
+
+    std::vector<double> diagonal(const std::vector<std::optional<double>>& fixed) const {
+        std::vector<double> d(mesh_.nodes.size());
+        for(std::size_t e=0;e<volume.size();++e) {
+            const auto& t=mesh_.elements[e];const auto& g=volume[e];std::array<double,3> sum{};
+            for(std::size_t a=0;a<3;++a) {
+                for(std::size_t j=0;j<3;++j)sum[j]+=g[a][j];
+                d[t[a+1]]+=g[a][0]*g[a][0]+g[a][1]*g[a][1]+g[a][2]*g[a][2];
+            }
+            d[t[0]]+=sum[0]*sum[0]+sum[1]*sum[1]+sum[2]*sum[2];
+        }
+        for(const auto& r:robin)for(std::size_t a=0;a<3;++a)
+            d[r.face[a]]+=r.factor[a]*r.factor[a];
+        for(std::size_t i=0;i<d.size();++i) {
+            if(fixed[i])d[i]=1.;
+            if(!std::isfinite(d[i])||!(d[i]>0))
+                throw std::overflow_error("Matrix-free diagonal is not finite and positive.");
+        }
+        return d;
+    }
+private:
+    const TetrahedralMesh3D& mesh_;
+};
+
 ScalarDiffusionSensitivity3DResult solve_diffusion_direct_or_adjoint(
     const ScalarDiffusion3DProblem& problem, std::span<const double> assembled_source_W,
     const linalg::SolverOptions& solver_options,
-    const std::optional<std::span<const double>>& objective_weights
+    const std::optional<std::span<const double>>& objective_weights,
+    MatrixFreeDiffusion3DResult* matrix_free_result = nullptr
 ) {
     if (!assembled_source_W.empty() &&
         (assembled_source_W.size() != problem.mesh.nodes.size() ||
@@ -77,6 +168,14 @@ ScalarDiffusionSensitivity3DResult solve_diffusion_direct_or_adjoint(
         [&](std::size_t e) -> std::span<const std::size_t> { return problem.mesh.elements[e]; });
 
     const detail::DiffusionMaterials3D materials(problem);
+    if(matrix_free_result &&
+       (problem.cell_diffusivity.size()!=problem.mesh.elements.size() ||
+        (solver_options.preconditioner!=linalg::PreconditionerType::None &&
+         solver_options.preconditioner!=linalg::PreconditionerType::Jacobi))) {
+        throw std::invalid_argument("Matrix-free diffusion requires cellwise scalar conductivity and None or Jacobi CG.");
+    }
+    MatrixFreeP1Operator matrix_free(problem.mesh);
+    if(matrix_free_result)matrix_free.volume.reserve(problem.mesh.elements.size());
     if (!problem.cell_source.empty()) {
         if (problem.cell_source.size() != problem.mesh.elements.size()) {
             throw std::invalid_argument("Cell source requires one value per tetrahedron.");
@@ -154,10 +253,10 @@ ScalarDiffusionSensitivity3DResult solve_diffusion_direct_or_adjoint(
         }
         total+=more;
     };
-    for (const auto& cell:problem.mesh.elements)
+    if(!matrix_free_result)for (const auto& cell:problem.mesh.elements)
         for (const auto node:cell)
             if (!prescribed[node]) add_count(volume_entry_count,local_dof_count);
-    for (const auto& condition:problem.robin_faces)
+    if(!matrix_free_result)for (const auto& condition:problem.robin_faces)
         for (const auto node:condition.face)
             if (!prescribed[node]) add_count(robin_entry_count,3U*3U);
     if (robin_entry_count > capacity-volume_entry_count) {
@@ -186,9 +285,7 @@ ScalarDiffusionSensitivity3DResult solve_diffusion_direct_or_adjoint(
 
         std::array<double, 4> local_rhs{};
         const double cell_source = problem.cell_source.empty() ? 0.0 : problem.cell_source[element];
-        const auto local_matrix = detail::integrate_p1_volume_3d(
-            problem.mesh, cell, physical, materials.on_cell(element),
-            [&](const Point3D& point, const auto& shape, double weight) {
+        const auto source_term = [&](const Point3D& point, const auto& shape, double weight) {
                 const double spatial_source = problem.source
                     ? problem.source(point.x, point.y, point.z) : 0.0;
                 if (!std::isfinite(spatial_source)) {
@@ -203,7 +300,17 @@ ScalarDiffusionSensitivity3DResult solve_diffusion_direct_or_adjoint(
                     local_rhs[i] += load;
                     nullspace.record_load(cell[i], load);
                 }
-            });
+            };
+        detail::P1Matrix3D local_matrix{};
+        if(matrix_free_result) {
+            matrix_free.add_cell(physical,problem.cell_diffusivity[element]);
+            for(const auto& q:tetrahedron_degree_two_quadrature)
+                source_term(detail::simplex_point(problem.mesh,cell,q.shape),
+                            q.shape,absolute_determinant*q.weight);
+        } else {
+            local_matrix=detail::integrate_p1_volume_3d(
+                problem.mesh,cell,physical,materials.on_cell(element),source_term);
+        }
 
         for (std::size_t i = 0; i < local_dof_count; ++i) {
             const std::size_t global_i = cell[i];
@@ -214,7 +321,7 @@ ScalarDiffusionSensitivity3DResult solve_diffusion_direct_or_adjoint(
                 );
             }
             // Local stiffness has already been checked by integration.
-            if (prescribed[global_i]) continue;
+            if (matrix_free_result || prescribed[global_i]) continue;
             for (std::size_t j = 0; j < local_dof_count; ++j) {
                 entries.push_back({
                     global_i, cell[j], local_matrix[i][j]
@@ -287,6 +394,7 @@ ScalarDiffusionSensitivity3DResult solve_diffusion_direct_or_adjoint(
             }
 
             const double weight = area_scale * quadrature.weight;
+            if(matrix_free_result)matrix_free.add_robin(face,quadrature.shape,transfer,weight);
             for (std::size_t i = 0; i < 3U; ++i) {
                 const std::size_t global_i = face[i];
                 const double boundary_load =
@@ -298,6 +406,7 @@ ScalarDiffusionSensitivity3DResult solve_diffusion_direct_or_adjoint(
                         "3D Robin load-vector accumulation overflowed."
                     );
                 }
+                if(matrix_free_result)continue;
                 for (std::size_t j = 0; j < 3U; ++j) {
                     const double value =
                         transfer * quadrature.shape[i] *
@@ -332,6 +441,27 @@ ScalarDiffusionSensitivity3DResult solve_diffusion_direct_or_adjoint(
         problem.require_anchored_components || objective_weights.has_value());
 
     ScalarDiffusionSensitivity3DResult result;
+    if(matrix_free_result) {
+        // Lift all fixed values before the free-space solve, using the same
+        // factorized operator. Prescribed rows of the correction are zero.
+        std::vector<double> lift(node_count,0.), product(node_count);
+        for(std::size_t i=0;i<node_count;++i)if(prescribed[i])lift[i]=*prescribed[i];
+        matrix_free.apply(lift,product,nullptr);
+        for(std::size_t i=0;i<node_count;++i)rhs[i]=prescribed[i]?0.:rhs[i]-product[i];
+        const auto diagonal=matrix_free.diagonal(prescribed);
+        struct Context { const MatrixFreeP1Operator& op; const std::vector<std::optional<double>>& fixed; };
+        const Context context{matrix_free,prescribed};
+        auto solver=linalg::detail::solve_cg_with_operator_action({
+            node_count,&context,[](const void* c,std::span<const double> x,std::span<double> y) {
+                const auto& data=*static_cast<const Context*>(c);data.op.apply(x,y,&data.fixed);
+            },diagonal},rhs,solver_options);
+        for(std::size_t i=0;i<node_count;++i)if(prescribed[i])solver.solution[i]=*prescribed[i];
+        matrix_free_result->operator_applications=matrix_free.applications;
+        matrix_free_result->stored_volume_factors=matrix_free.volume.size();
+        matrix_free_result->stored_robin_factors=matrix_free.robin.size();
+        result.forward={nullspace.physical_values(solver.solution),std::move(solver)};
+        return result;
+    }
     if (!objective_weights) {
         auto solver = detail::solve_constrained_diffusion_reduced(
             std::move(entries), std::move(rhs), prescribed, solver_options);
@@ -409,6 +539,15 @@ ScalarDiffusion3DResult solve_scalar_diffusion_3d_with_assembled_load(
 ) {
     auto result = solve_diffusion_direct_or_adjoint(problem, assembled_source_W, solver_options, {});
     return std::move(result.forward);
+}
+
+MatrixFreeDiffusion3DResult solve_scalar_diffusion_matrix_free_3d(
+    const ScalarDiffusion3DProblem& problem,const linalg::SolverOptions& solver_options,
+    std::span<const double> assembled_source_W) {
+    MatrixFreeDiffusion3DResult result;
+    result.forward=solve_diffusion_direct_or_adjoint(problem,assembled_source_W,
+                                                   solver_options,{},&result).forward;
+    return result;
 }
 
 ScalarDiffusionSensitivity3DResult solve_scalar_diffusion_sensitivity_3d(
