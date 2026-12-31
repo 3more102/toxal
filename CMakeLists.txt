@@ -81,6 +81,7 @@ add_library(toxal_core
     src/physics/optical_bloch_1d.cpp
     src/physics/waveguide_modes_2d.cpp
     src/physics/scalar_optical_cavity_2d.cpp
+    src/physics/scalar_cavity_layout_2d.cpp
     src/physics/waveguide_mode_tracking_2d.cpp
     src/physics/electrostatics_3d.cpp
     src/physics/semiconductor_poisson_1d.cpp
@@ -916,6 +917,12 @@ if(TOXAL_BUILD_TESTS)
     toxal_enable_warnings(toxal_scalar_optical_cavity_2d_tests)
     toxal_assert_unique_target_sources(toxal_scalar_optical_cavity_2d_tests)
     add_test(NAME toxal_scalar_optical_cavity_2d_tests COMMAND toxal_scalar_optical_cavity_2d_tests)
+    add_executable(toxal_scalar_cavity_layout_2d_tests tests/test_main.cpp tests/test_scalar_cavity_layout_2d.cpp)
+    target_link_libraries(toxal_scalar_cavity_layout_2d_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_scalar_cavity_layout_2d_tests)
+    toxal_assert_unique_target_sources(toxal_scalar_cavity_layout_2d_tests)
+    add_test(NAME toxal_scalar_cavity_layout_2d_tests COMMAND toxal_scalar_cavity_layout_2d_tests)
+
 
     add_executable(toxal_optical_fdtd_1d_tests tests/test_optical_fdtd_1d.cpp)
     target_link_libraries(toxal_optical_fdtd_1d_tests PRIVATE TOXAL::Core)
