@@ -28,6 +28,7 @@ endfunction()
 add_library(toxal_core
     src/linalg/csr_matrix.cpp
     src/linalg/csr_parallel_matvec.cpp
+    src/linalg/additive_schwarz.cpp
     src/linalg/conjugate_gradient.cpp
     src/linalg/incomplete_cholesky.cpp
     src/linalg/ic0_apply_dispatch.cpp
@@ -281,6 +282,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_oriented_thermal_material_3d.cpp
         tests/test_csr_matrix.cpp
         tests/test_csr_parallel_matvec.cpp
+        tests/test_additive_schwarz.cpp
         tests/test_conjugate_gradient.cpp
         tests/test_incomplete_cholesky.cpp
         tests/test_shifted_ic0.cpp
