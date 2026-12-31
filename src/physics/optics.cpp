@@ -1,4 +1,5 @@
 #include "toxal/physics/optics.hpp"
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <numbers>
@@ -32,6 +33,74 @@ Complex interface_r(Complex a, Complex b) {
     return (a - b) / (a + b);
 }
 }
+
+// Backward transfer state for near-zero-index slabs: E and dE/d(k0*x).
+// The removable sin(delta)/n singularity is evaluated as a scaled sinc,
+// without subtracting interface reflection coefficients that round to +/-1.
+// Factoring exp(i*delta) out of each backward matrix keeps both exponential
+// terms bounded for passive media. Renormalization tracks transmitted scale
+// in logarithmic magnitude; a thick absorbing layer need not overflow.
+namespace {
+using Wide = std::complex<long double>;
+constexpr Wide wide_i{0.0L, 1.0L};
+
+Wide expm1_over_z(Wide z) {
+    if (std::abs(z) < 1e-3L) {
+        Wide sum{1.0L}, term{1.0L};
+        for (int j=1; j<=12; ++j) {
+            term *= z / static_cast<long double>(j+1);
+            sum += term;
+        }
+        return sum;
+    }
+    return (std::exp(z)-1.0L)/z;
+}
+
+StackResult small_index_stack(double k, double incident, double exit,
+                              std::span<const Layer> layers) {
+    Wide electric{1.0L}, derivative{0.0L, static_cast<long double>(exit)};
+    long double log_scale=0.0L, phase=0.0L;
+    constexpr long double period=2.0L*std::numbers::pi_v<long double>;
+    for (std::size_t j=layers.size(); j>0; --j) {
+        const auto& layer=layers[j-1];
+        if (layer.thickness_m==0.0) continue;
+        const Wide index{layer.index.real(),layer.index.imag()};
+        const long double width=static_cast<long double>(k)*layer.thickness_m;
+        const Wide delta=index*width, z=2.0L*wide_i*delta;
+        const Wide ratio=expm1_over_z(z);
+        // e^(i*delta)cos(delta) and e^(i*delta)sin(delta)/index.
+        const Wide scaled_cos=std::abs(z)<1e-3L ? 1.0L+z*ratio/2.0L
+                                                      : (1.0L+std::exp(z))/2.0L;
+        const Wide upper=width*ratio;
+        const Wide lower=index*index*width*ratio;
+        const Wide left_e=scaled_cos*electric-upper*derivative;
+        const Wide left_d=lower*electric+scaled_cos*derivative;
+        const long double scale=std::max(std::abs(left_e),std::abs(left_d));
+        if (!(scale>0.0L) || !std::isfinite(scale))
+            throw std::overflow_error("nonfinite scaled small-index transfer");
+        electric=left_e/scale;
+        derivative=left_d/scale;
+        log_scale-=delta.imag()+std::log(scale);
+        phase=std::remainder(phase+std::remainder(delta.real(),period),period);
+    }
+    const Wide weighted=derivative/(wide_i*static_cast<long double>(incident));
+    const Wide den=electric+weighted;
+    if (den==Wide{}) throw std::domain_error("singular scaled entrance");
+    const Wide r=(electric-weighted)/den;
+    const Wide factor=2.0L/den;
+    const Wide t=std::polar(std::exp(log_scale+std::log(std::abs(factor))),
+                            phase+std::arg(factor));
+    const Complex rd{static_cast<double>(r.real()),static_cast<double>(r.imag())};
+    const Complex td{static_cast<double>(t.real()),static_cast<double>(t.imag())};
+    check(rd);check(td);
+    const double R=std::norm(rd), T=(exit/incident)*std::norm(td);
+    if (!std::isfinite(R)||!std::isfinite(T))
+        throw std::overflow_error("nonfinite optical power");
+    const double A=1.0-R-T;
+    if (A < -1e-9) throw std::runtime_error("passive stack power balance failed");
+    return {rd,td,R,T,A};
+}
+}
 Complex passive_index(Complex eps) {
     passive(eps);
     // Normalize signed zero for the passive branch on the negative real axis.
@@ -48,11 +117,20 @@ StackResult normal_incidence_stack(double wavelength, double incident, double ex
                                   std::span<const Layer> layers) {
     const double k = wavenumber(wavelength);
     positive(incident); positive(exit);
+    bool needs_small_index_state=false;
     for (const auto& l : layers) {
         if (!finite(l.index) || l.index.real() < 0.0 || l.index.imag() < 0.0 ||
             l.index == Complex{}) throw std::invalid_argument("invalid passive layer index");
         nonnegative(l.thickness_m);
+        if (l.thickness_m>0.0 && l.index.real()<1e-4 && l.index.imag()<1e-4 &&
+            std::norm(l.index)<1e-8)
+            needs_small_index_state=true;
     }
+    // Ordinary-index inputs retain the efficient decaying scattering cascade.
+    // The scaled state is needed when reflection-coefficient cancellation
+    // at a near-zero-index layer would lose its finite thin-layer limit.
+    if (needs_small_index_state)
+        return small_index_stack(k,incident,exit,layers);
     Complex right = exit;
     Complex r = 0.0, t = 1.0;
     // Cascade from the exit backwards. Only decaying propagation factors are used.

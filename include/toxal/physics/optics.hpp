@@ -17,6 +17,8 @@ struct StackResult {
     double absorptance;
 };
 // Normal incidence, nonmagnetic isotropic layers, real positive exterior indices.
+// Positive-thickness nonzero near-zero indices use a scaled transfer state
+// to avoid interface coefficient cancellation; exact zero remains invalid.
 [[nodiscard]] StackResult normal_incidence_stack(double wavelength_m,
     double incident_index, double exit_index, std::span<const Layer> layers);
 // Passive Drude relative permittivity; frequencies in rad/s.
