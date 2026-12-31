@@ -41,6 +41,7 @@ add_library(toxal_core
     src/physics/planar_absorption_heat_3d.cpp
     src/physics/planar_photothermal_3d.cpp
     src/physics/cartesian_optical_heat_3d.cpp
+    src/physics/cartesian_tetra_heat_3d.cpp
     src/physics/thermo_optic_3d.cpp
     src/physics/maxwell_cavity_3d.cpp
     src/physics/maxwell_cavity_sparse_3d.cpp
@@ -316,6 +317,13 @@ if(TOXAL_BUILD_TESTS)
     target_link_libraries(toxal_tests PRIVATE TOXAL::Core)
     toxal_enable_warnings(toxal_tests)
     add_test(NAME toxal_unit_tests COMMAND toxal_tests)
+    add_executable(toxal_cartesian_tetra_heat_3d_tests
+        tests/test_main.cpp tests/test_cartesian_tetra_heat_3d.cpp)
+    target_include_directories(toxal_cartesian_tetra_heat_3d_tests PRIVATE tests)
+    target_link_libraries(toxal_cartesian_tetra_heat_3d_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_cartesian_tetra_heat_3d_tests)
+    toxal_assert_unique_target_sources(toxal_cartesian_tetra_heat_3d_tests)
+    add_test(NAME toxal_cartesian_tetra_heat_3d_tests COMMAND toxal_cartesian_tetra_heat_3d_tests)
 
     add_executable(toxal_bicgstab_advection_diffusion
         verification/experiments/verify_bicgstab_advection_diffusion.cpp)
