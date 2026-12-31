@@ -130,26 +130,29 @@ ScalarDiffusion3DResult solve_scalar_diffusion_3d_with_assembled_load(
     }
 
     constexpr std::size_t local_dof_count = 4U;
-    constexpr std::size_t volume_entries_per_element =
-        local_dof_count * local_dof_count;
-    constexpr std::size_t robin_matrix_entries_per_face = 3U * 3U * 3U;
-
+    // Essential Dirichlet rows are replaced by identity constraints and
+    // never contribute to a free equation. Count only rows that can survive
+    // constraint elimination; the element/source callbacks still run for all
+    // cells, and any gauge pins selected later remain eligible here.
     std::vector<linalg::Triplet> entries;
-    const std::size_t capacity = entries.max_size();
-    if (problem.mesh.elements.size() >
-        capacity / volume_entries_per_element) {
-        throw std::length_error("3D finite-element volume matrix is too large.");
-    }
-    const std::size_t volume_entry_count =
-        problem.mesh.elements.size() * volume_entries_per_element;
-    if (problem.robin_faces.size() >
-        (capacity - volume_entry_count) / robin_matrix_entries_per_face) {
+    const auto capacity=entries.max_size();
+    std::size_t volume_entry_count=0,robin_entry_count=0;
+    const auto add_count=[capacity](std::size_t& total,std::size_t more) {
+        if (more > capacity-total) {
+            throw std::length_error("3D finite-element matrix is too large.");
+        }
+        total+=more;
+    };
+    for (const auto& cell:problem.mesh.elements)
+        for (const auto node:cell)
+            if (!prescribed[node]) add_count(volume_entry_count,local_dof_count);
+    for (const auto& condition:problem.robin_faces)
+        for (const auto node:condition.face)
+            if (!prescribed[node]) add_count(robin_entry_count,3U*3U);
+    if (robin_entry_count > capacity-volume_entry_count) {
         throw std::length_error("3D Robin boundary matrix is too large.");
     }
-    entries.reserve(
-        volume_entry_count +
-        problem.robin_faces.size() * robin_matrix_entries_per_face
-    );
+    entries.reserve(volume_entry_count+robin_entry_count);
 
     std::vector<double> rhs(node_count, 0.0);
     if (!assembled_source_W.empty())
@@ -199,6 +202,8 @@ ScalarDiffusion3DResult solve_scalar_diffusion_3d_with_assembled_load(
                     "3D element load-vector accumulation overflowed."
                 );
             }
+            // Local stiffness has already been checked by integration.
+            if (prescribed[global_i]) continue;
             for (std::size_t j = 0; j < local_dof_count; ++j) {
                 entries.push_back({
                     global_i, cell[j], local_matrix[i][j]
@@ -291,7 +296,10 @@ ScalarDiffusion3DResult solve_scalar_diffusion_3d_with_assembled_load(
                             "3D Robin matrix entry is non-finite."
                         );
                     }
-                    entries.push_back({global_i, face[j], value});
+                    // Still evaluate every Robin coefficient, including
+                    // those on prescribed rows, before omitting storage.
+                    if (!prescribed[global_i])
+                        entries.push_back({global_i, face[j], value});
                 }
             }
         }
@@ -311,7 +319,7 @@ ScalarDiffusion3DResult solve_scalar_diffusion_3d_with_assembled_load(
 
     nullspace.impose_gauges(rhs, prescribed, problem.require_anchored_components);
 
-    auto solver = detail::solve_constrained_diffusion(
+    auto solver = detail::solve_constrained_diffusion_reduced(
         std::move(entries), std::move(rhs), prescribed, solver_options);
     return {nullspace.physical_values(solver.solution), std::move(solver)};
 }
