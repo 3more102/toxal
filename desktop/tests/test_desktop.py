@@ -200,6 +200,62 @@ class DesktopWorkflow(unittest.TestCase):
             timer.stop()
             signal.disconnect(done)
 
+    def test_oversized_process_outputs_fail_closed_and_preserve_previous_field(self):
+        import time
+        from toxal_desktop.process_capture import SOLVE_STDOUT_LIMIT, DIAGNOSTIC_LIMIT
+
+        # Use the actual installed native solver first, then deliberately
+        # noisy Python children through the same real QProcess event loop.
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+        prior = self.win.vtk
+        field = self.win.view.canvas.field
+        native_runner = self.win.runner
+        try:
+            self.win.runner = sys.executable
+            for fd, stream, limit in ((1, "stdout", SOLVE_STDOUT_LIMIT),
+                                      (2, "stderr", DIAGNOSTIC_LIMIT)):
+                with self.subTest(stream=stream):
+                    script = ("import os,time; "
+                              f"os.write({fd},b'x'*{limit}); os.write({fd},b'y'); "
+                              "time.sleep(30)")
+                    started = time.monotonic()
+                    self.assertFalse(self.wait_for_study(
+                        lambda: self.win._start_job(["-c", script], "Test process")))
+                    self.assertLess(time.monotonic() - started, 10)
+                    self.assertIn(f"Solver {stream} exceeded the {limit}-byte output limit.",
+                                  self.win.console.toPlainText())
+                    self.assertIsNone(self.win.job)
+                    self.assertIsNone(self.win.job_capture)
+                    self.assertEqual(self.win.vtk, prior)
+                    self.assertIs(self.win.view.canvas.field, field)
+                    self.assertTrue(prior.is_file())
+                    self.assertTrue(self.win.run_action.isEnabled())
+            # A later valid study must be independent of the failed capture.
+        finally:
+            self.win.runner = native_runner
+        self.assertTrue(self.wait_for_study(self.win.start_solve))
+
+    def test_oversized_mesh_output_rejected_without_accepting_prefix(self):
+        import time
+        import toxal_desktop.process_capture as capture
+
+        self.win.runner = sys.executable
+        self.win.mesh_path = self.directory / "synthetic.msh"
+        # Exercise a small limit using the exact same real streaming path;
+        # full production mesh boundary is independently tested without Qt.
+        with patch.object(capture, "MESH_STDOUT_LIMIT", 128):
+            started = time.monotonic()
+            self.assertFalse(self.wait_for_study(
+                lambda: self.win._start_job(
+                    ["-c", "import os,time; os.write(1,b'TOXAL_MESH 1\\n'+b'x'*250);time.sleep(30)"],
+                    "Test inspection"), inspection=True))
+            self.assertLess(time.monotonic() - started, 10)
+        self.assertIn("Solver stdout exceeded the 128-byte output limit.",
+                      self.win.console.toPlainText())
+        self.assertIsNone(self.win.job)
+        self.assertIsNone(self.win.mesh_path)
+        self.assertFalse(self.win.mesh_details.isVisible())
+
     def test_field_validation_keeps_qt_loop_live(self):
         """A main-thread timer must fire even while the validated field is read."""
         from threading import Event, current_thread
