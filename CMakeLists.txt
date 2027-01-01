@@ -80,6 +80,7 @@ add_library(toxal_core
     src/physics/linear_elasticity_3d.cpp
     src/physics/optics.cpp
     src/physics/optical_log_stack.cpp
+    src/physics/optical_oblique_log_stack.cpp
     src/physics/optical_stack_batch.cpp
     src/physics/laminate_effective_medium.cpp
     src/physics/optical_helmholtz_1d.cpp
@@ -882,6 +883,12 @@ if(TOXAL_BUILD_TESTS)
     toxal_enable_warnings(toxal_optics_small_index_tests)
     toxal_assert_unique_target_sources(toxal_optics_small_index_tests)
     add_test(NAME toxal_optics_small_index_tests COMMAND toxal_optics_small_index_tests)
+
+    add_executable(toxal_optical_oblique_log_stack_tests tests/test_optical_oblique_log_stack.cpp)
+    target_link_libraries(toxal_optical_oblique_log_stack_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_optical_oblique_log_stack_tests)
+    toxal_assert_unique_target_sources(toxal_optical_oblique_log_stack_tests)
+    add_test(NAME toxal_optical_oblique_log_stack_tests COMMAND toxal_optical_oblique_log_stack_tests)
 
     add_executable(toxal_optical_log_stack_tests tests/test_optical_log_stack.cpp)
     target_link_libraries(toxal_optical_log_stack_tests PRIVATE TOXAL::Core)
