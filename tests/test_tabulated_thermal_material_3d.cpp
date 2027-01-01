@@ -225,3 +225,54 @@ TOXAL_TEST(certified_affine_heat_preserves_exact_uniform_enthalpy_in_thin_mesh) 
         }
     }
 }
+
+TOXAL_TEST(tabulated_capacity_retains_small_weight_with_large_capacity) {
+    const auto law=read(std::string(header)+
+        "1 1152921504606846976 1 1 1 0 0 0\n"
+        "2 1152921504606846976 1 1 1 0 0 0\n"
+        "3 1 1 1 1 0 0 0\n"
+        "1152921504606846976 1 1 1 1 0 0 0\n");
+    // Exact normalized enthalpy integral:
+    // [2^60 +(2^60+1)/2 +(2^60-3)]/(2^60-1).
+    TOXAL_REQUIRE_NEAR(law.enthalpy_secant(1.,0x1p60),2.5,1e-14);
+    TOXAL_REQUIRE(law.enthalpy_secant(1.,0x1p60)==law.enthalpy_secant(0x1p60,1.));
+}
+
+TOXAL_TEST(tabulated_capacity_preserves_endpoint_interpolation_and_sensitivity) {
+    std::istringstream stream(std::string(header)+
+        "1 1152921504606846976 1 1 1 0 0 0\n"
+        "1152921504606846976 1 1 1 1 0 0 0\n");
+    const auto model=toxal::model::read_tabulated_thermal_material_3d_with_sensitivity(stream);
+    const double t=std::nextafter(0x1p60,1.);
+    TOXAL_REQUIRE_NEAR(model.material.enthalpy_secant(t,t),129.,1e-12);
+    TOXAL_REQUIRE(model.sensitivity(t).capacity==model.material.enthalpy_secant(t,t));
+}
+
+TOXAL_TEST(tabulated_capacity_retains_weighted_product_after_ratio_underflow) {
+    std::ostringstream text;
+    text.precision(std::numeric_limits<double>::max_digits10);
+    text<<header<<0x1p-1000<<' '<<0x1p-1000<<" 1 1 1 0 0 0\n"
+        <<0x1p1000<<' '<<0x1p1000<<" 1 1 1 0 0 0\n";
+    const auto law=read(text.str());
+    TOXAL_REQUIRE(law.enthalpy_secant(0x1p-999,0x1p-999)==0x1p-999);
+    std::ostringstream rows;
+    rows.precision(std::numeric_limits<double>::max_digits10);
+    rows<<header<<0x1p-1000<<' '<<0x1p1000<<" 1 1 1 0 0 0\n"
+        <<0x1p-999<<' '<<0x1p1000<<" 1 1 1 0 0 0\n"
+        <<0x1p-998<<' '<<0x1p-1000<<" 1 1 1 0 0 0\n"
+        <<0x1p1000<<' '<<0x1p-1000<<" 1 1 1 0 0 0\n";
+    const auto integral=read(rows.str());
+    TOXAL_REQUIRE_NEAR(integral.enthalpy_secant(0x1p-1000,0x1p1000)/0x1p-1000,3.,1e-14);
+}
+
+TOXAL_TEST(tabulated_grouped_capacity_retains_short_hot_capacity_plateau) {
+    std::ostringstream text;
+    text.precision(17);text<<header;
+    for(int i=1;i<=32;++i) text<<i<<' '<<(i<=16?0x1p60:1.)<<" 1 1 1 0 0 0\n";
+    text<<0x1p60<<" 1 1 1 1 0 0 0\n";
+    std::istringstream stream(text.str());
+    const auto grouped=toxal::model::read_tabulated_thermal_material_3d_grouped(stream);
+    const auto ordinary=read(text.str());
+    TOXAL_REQUIRE_NEAR(grouped.enthalpy_secant(1,0x1p60),16.5,1e-13);
+    TOXAL_REQUIRE_NEAR(ordinary.enthalpy_secant(1,0x1p60),16.5,1e-13);
+}
