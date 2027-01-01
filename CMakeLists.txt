@@ -86,6 +86,7 @@ add_library(toxal_core
     src/physics/optical_oblique_layer_absorption_log.cpp
     src/physics/optical_oblique_log_sensitivity.cpp
     src/physics/optical_circular_polarization_log.cpp
+    src/physics/optical_rotated_birefringent_log.cpp
     src/physics/optical_stack_batch.cpp
     src/physics/laminate_effective_medium.cpp
     src/physics/optical_helmholtz_1d.cpp
@@ -888,6 +889,12 @@ if(TOXAL_BUILD_TESTS)
     toxal_enable_warnings(toxal_optics_small_index_tests)
     toxal_assert_unique_target_sources(toxal_optics_small_index_tests)
     add_test(NAME toxal_optics_small_index_tests COMMAND toxal_optics_small_index_tests)
+
+    add_executable(toxal_optical_rotated_birefringent_log_tests tests/test_optical_rotated_birefringent_log.cpp)
+    target_link_libraries(toxal_optical_rotated_birefringent_log_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_optical_rotated_birefringent_log_tests)
+    toxal_assert_unique_target_sources(toxal_optical_rotated_birefringent_log_tests)
+    add_test(NAME toxal_optical_rotated_birefringent_log_tests COMMAND toxal_optical_rotated_birefringent_log_tests)
 
     add_executable(toxal_optical_circular_polarization_log_tests tests/test_optical_circular_polarization_log.cpp)
     target_link_libraries(toxal_optical_circular_polarization_log_tests PRIVATE TOXAL::Core)
