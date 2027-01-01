@@ -300,3 +300,38 @@ TOXAL_TEST(mesh_quality_summary_preserves_first_worst_cell_and_topology_validati
     }
     TOXAL_REQUIRE(rejected);
 }
+
+TOXAL_TEST(tetrahedron_quality_preserves_small_positive_dihedral_angles) {
+    // Four vertices of a unit-square projection, one lifted by h. Its
+    // minimum internal angle is atan(h / sqrt(1 + h^2)).
+    // The old acos(unit-normal dot) rounded to zero at h = 1e-9.
+    for (const auto size : {1.0, 1.0e-90, 1.0e80}) {
+        for (const auto h : {1.0, 1e-3, 1e-6, 1e-9, 1e-12, 1e-13}) {
+            toxal::fem::TetrahedralMesh3D mesh{
+                {{0,0,0},{size,0,0},{0,size,0},{size,size,size*h}},
+                {{0,1,2,3}}};
+            const double reference = std::atan(h / std::hypot(1.0,h));
+            do {
+                const auto detail = toxal::fem::evaluate_mesh_quality_3d(mesh);
+                const auto summary = toxal::fem::summarize_mesh_quality_3d(mesh);
+                TOXAL_REQUIRE(detail.minimum_dihedral_angle > 0.0);
+                TOXAL_REQUIRE(std::abs(detail.minimum_dihedral_angle/reference-1.0) < 1e-12);
+                TOXAL_REQUIRE(detail.minimum_dihedral_angle == summary.minimum_dihedral_angle);
+                TOXAL_REQUIRE(detail.minimum_dihedral_angle == detail.elements[0].minimum_dihedral_angle);
+                TOXAL_REQUIRE(detail.minimum_mean_ratio == summary.minimum_mean_ratio);
+                TOXAL_REQUIRE(detail.total_volume == summary.total_volume);
+            } while (std::next_permutation(mesh.elements[0].begin(), mesh.elements[0].end()));
+        }
+    }
+}
+
+TOXAL_TEST(tetrahedron_quality_retains_near_degeneracy_rejection) {
+    for (const auto h : {0.0, 1e-16, 1e-15}) {
+        const toxal::fem::TetrahedralMesh3D mesh{
+            {{0,0,0},{1,0,0},{0,1,0},{1,1,h}},{{0,1,2,3}}};
+        bool rejected=false;
+        try { static_cast<void>(toxal::fem::summarize_mesh_quality_3d(mesh)); }
+        catch (const std::invalid_argument&) { rejected=true; }
+        TOXAL_REQUIRE(rejected);
+    }
+}
