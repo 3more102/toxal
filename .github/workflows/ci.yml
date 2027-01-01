@@ -63,6 +63,11 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
         run: python desktop/tests/test_desktop.py "${{ runner.temp }}/toxal-sdk/bin"
+      - name: Exercise imported-mesh solver output limits and invocation ownership
+        if: runner.os == 'Linux'
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python desktop/tests/test_imported_process_capture.py "${{ runner.temp }}/toxal-sdk/bin"
       - name: Exercise desktop anisotropic imported-mesh study and exact replay
         env:
           QT_QPA_PLATFORM: offscreen

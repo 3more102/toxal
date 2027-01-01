@@ -4,6 +4,7 @@ from array import array
 from dataclasses import dataclass
 
 from .mesh_inspection import _reals, _uint
+from .process_capture import SOLVE_STDOUT_LIMIT
 
 
 _KEYS = ("nodes", "tetrahedra", "iterations", "residual", "min_K", "max_K",
@@ -23,7 +24,7 @@ class MeshSummary:
 
     @classmethod
     def read(cls, payload):
-        if len(payload) > 4096:
+        if len(payload) > SOLVE_STDOUT_LIMIT:
             raise ValueError("Oversized imported-mesh solver summary.")
         records = payload.decode("ascii").splitlines()
         if len(records) != 9 or records[0] != "TOXAL_MESH_RESULT 1":
