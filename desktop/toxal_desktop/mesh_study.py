@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
 
 from .mesh_bundle import MAX_TEMPERATURE_SURFACES, TENSOR_COMPONENTS, MeshSettings, field_digest, write_mesh_bundle
 from .mesh_result import MeshField, MeshSummary
+from .process_capture import ProcessCapture
 
 
 class _SurfaceSelector(QComboBox):
@@ -45,6 +46,7 @@ class MeshStudyDialog(QDialog):
         self.input = Path(self.workspace.name) / "input.msh"
         self.vtk = Path(self.workspace.name) / "solution.vtk"
         self.job = None
+        self.job_capture = None
         self.field = None
         self.summary = None
         self.cancelled = False
@@ -247,10 +249,16 @@ class MeshStudyDialog(QDialog):
             return
         self.cancelled = False
         job = self.job = QProcess(self)
+        self.job_capture = ProcessCapture()
         job.setProgram(self.runner)
         job.setArguments(self.settings.arguments(self.input, self.vtk))
-        job.finished.connect(self.complete)
-        job.errorOccurred.connect(self.process_error)
+        # Read both pipes while the solver runs, using the same limits as
+        # the structured project window. Delayed signals must never affect
+        # a subsequent imported-mesh solve.
+        job.readyReadStandardOutput.connect(lambda: self.capture_output(job, "stdout"))
+        job.readyReadStandardError.connect(lambda: self.capture_output(job, "stderr"))
+        job.finished.connect(lambda code, status: self.complete(code, status, job))
+        job.errorOccurred.connect(lambda error: self.process_error(error, job))
         self.controls()
         self.status.setText("Solving steady heat on the mesh snapshot…")
         job.start()
@@ -261,23 +269,40 @@ class MeshStudyDialog(QDialog):
             self.controls()
             self.job.kill()
 
-    def process_error(self, error):
-        if error == QProcess.ProcessError.FailedToStart and self.job is not None:
-            self.status.setText(self.job.errorString())
+    def capture_output(self, job, stream):
+        capture = self.job_capture
+        if job is not self.job or capture is None:
+            return
+        chunk = (job.readAllStandardOutput() if stream == "stdout"
+                 else job.readAllStandardError())
+        if self.cancelled:
+            return
+        if not capture.append(stream, chunk) and job.state() != QProcess.ProcessState.NotRunning:
+            job.kill()
+
+    def process_error(self, error, job):
+        if error == QProcess.ProcessError.FailedToStart and job is self.job:
+            self.status.setText(job.errorString())
             self.release(False)
 
-    def complete(self, code, exit_status):
-        if self.job is None:
+    def complete(self, code, exit_status, job):
+        if job is not self.job:
             return
+        # Short-lived children may exit before Qt emits readyRead.
+        self.capture_output(job, "stdout")
+        self.capture_output(job, "stderr")
+        capture = self.job_capture
         ok = False
         try:
             if self.cancelled:
                 self.status.setText("Imported-mesh solve cancelled.")
+            elif capture.failure is not None:
+                raise ValueError(capture.failure)
             elif code or exit_status != QProcess.ExitStatus.NormalExit:
-                message = bytes(self.job.readAllStandardError())[:2048].decode("utf-8", "replace").strip()
+                message = capture.payload("stderr")[:2048].decode("utf-8", "replace").strip()
                 raise ValueError(message or f"Solver exited with code {code}.")
             else:
-                output = bytes(self.job.readAllStandardOutput())
+                output = capture.payload("stdout")
                 info = MeshSummary.read(output)
                 field = MeshField.read(self.vtk, info)
                 self.accepted_vtk = field_digest(self.vtk)
@@ -298,8 +323,9 @@ class MeshStudyDialog(QDialog):
         self.release(ok)
 
     def release(self, ok):
-        self.job.deleteLater()
-        self.job = None
+        job, self.job = self.job, None
+        self.job_capture = None
+        job.deleteLater()
         self.controls()
         self.finished_study.emit(ok)
 
