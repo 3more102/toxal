@@ -37,7 +37,8 @@ constexpr const char* usage =
     "       [--heat-source volume-tag-or-name Q] ... [--vtk result.vtk]\n"
     "       [--flux-report] [--balance-report] [--jump-report] [--quality-report]\n"
     "       [--min-mean-ratio q] [--phase-timings]\n"
-    "   or: toxal_gmsh_diffusion_3d mesh.msh --check-mesh [--min-mean-ratio q]";
+    "   or: toxal_gmsh_diffusion_3d mesh.msh --check-mesh [--min-mean-ratio q]\n"
+    "       [--include-interior-interfaces must appear immediately after mesh.msh]";
 
 template<class T>
 T number(std::string_view token) {
@@ -92,12 +93,12 @@ struct Settings {
     std::optional<double> minimum_mean_ratio;
 };
 
-Settings read_settings(int argc, char** argv,
+Settings read_settings(int argc, char** argv, int first,
                        const toxal::io::GmshTetrahedralMesh3D& mesh) {
-    if (argc < 3) throw std::invalid_argument(usage);
+    if (first >= argc) throw std::invalid_argument(usage);
     Settings settings;
-    if (argc == 3 && !std::string_view(argv[2]).starts_with("--")) {
-        const int tag = physical_tag(argv[2], 2, mesh);
+    if (argc == first + 1 && !std::string_view(argv[first]).starts_with("--")) {
+        const int tag = physical_tag(argv[first], 2, mesh);
         if (tag == 0) throw std::invalid_argument("The example needs a positive Dirichlet tag.");
         settings.unit_example = true;
         settings.source = 1.0;
@@ -105,7 +106,7 @@ Settings read_settings(int argc, char** argv,
         return settings;
     }
 
-    int index = 2;
+    int index = first;
     auto next = [&]() -> std::string_view {
         if (index == argc) throw std::invalid_argument(usage);
         return argv[index++];
@@ -306,6 +307,21 @@ void export_result(const fs::path& target, const ScalarDiffusion3DProblem& probl
     fs::rename(frame, target);
 }
 
+void report_interfaces(const std::vector<toxal::io::GmshInteriorInterface3D>& interfaces,
+                       const std::vector<int>& volume_tags) {
+    std::map<std::array<int, 3>, std::size_t> counts;
+    for (const auto& entry : interfaces) {
+        const auto a = volume_tags.at(entry.cells[0]);
+        const auto b = volume_tags.at(entry.cells[1]);
+        ++counts[{entry.physical_tag, std::min(a,b), std::max(a,b)}];
+    }
+    std::cout << "Explicit interior triangles (metadata only): " << interfaces.size() << '\n';
+    for (const auto& [key, n] : counts) {
+        std::cout << "  interface tag " << key[0] << ": volume_tags=" << key[1] << ','
+                  << key[2] << " faces=" << n << '\n';
+    }
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -315,9 +331,22 @@ int main(int argc, char** argv) {
         const auto phase_start = Clock::now();
         std::ifstream input(argv[1]);
         if (!input) throw std::runtime_error("Cannot open Gmsh input: " + std::string(argv[1]));
-        auto imported = toxal::io::read_gmsh_tetrahedra(input);
+        const bool include_interfaces =
+            std::string_view(argv[2]) == "--include-interior-interfaces";
+        std::vector<toxal::io::GmshInteriorInterface3D> interfaces;
+        auto imported = include_interfaces
+            ? toxal::io::read_gmsh_tetrahedra(input, interfaces)
+            : toxal::io::read_gmsh_tetrahedra(input);
         const auto mesh_ready = Clock::now();
-        const auto settings = read_settings(argc, argv, imported);
+        const auto settings = read_settings(argc, argv, include_interfaces ? 3 : 2, imported);
+        // Never silently interpret a shared interior/exterior group as an
+        // exterior-only prescription. Internal interface data is metadata.
+        for (const auto& entry : interfaces) {
+            if (settings.surfaces.contains(entry.physical_tag)) {
+                throw std::invalid_argument(
+                    "Temperature, flux or convection tag also contains an interior triangle; use an exterior-only group.");
+            }
+        }
         if (settings.vtk && fs::exists(*settings.vtk) && fs::equivalent(*settings.vtk, argv[1])) {
             throw std::invalid_argument("VTK output would overwrite the input mesh.");
         }
@@ -342,7 +371,10 @@ int main(int argc, char** argv) {
                     ", observed " + std::to_string(quality.minimum_mean_ratio) + ".");
             }
         }
-        if (settings.check_mesh_only) return 0;
+        if (settings.check_mesh_only) {
+            if (include_interfaces) report_interfaces(interfaces, imported.volume_physical_tags);
+            return 0;
+        }
         auto problem = bind_problem(imported, settings);
 
         toxal::linalg::SolverOptions options;
@@ -411,6 +443,7 @@ int main(int argc, char** argv) {
                   << "CG iterations: " << result.linear_solver.iterations << '\n'
                   << "True residual: " << result.linear_solver.residual_norm << '\n'
                   << "Scalar range: " << *lo << " to " << *hi << '\n';
+        if (include_interfaces) report_interfaces(interfaces, imported.volume_physical_tags);
         if (settings.phase_timings) {
             const auto elapsed = [](auto first, auto last) {
                 return std::chrono::duration<double>(last - first).count();

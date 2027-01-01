@@ -40,6 +40,7 @@ add_library(toxal_core
     src/linalg/passive_graph_box_partition.cpp
     src/linalg/csr_condition_bounds.cpp
     src/linalg/reliable_cg_refinement.cpp
+    src/linalg/verified_gmres.cpp
     src/linalg/csr_goal_certificate.cpp
     src/linalg/csr_goal_adaptive.cpp
     src/linalg/csr_block_response.cpp
@@ -239,7 +240,7 @@ set_target_properties(toxal_core PROPERTIES
 )
 toxal_enable_warnings(toxal_core)
 
-add_executable(toxal-run apps/toxal-run/main.cpp)
+add_executable(toxal-run apps/toxal-run/main.cpp apps/toxal-run/laminate_sensitivity_cli.cpp)
 set_target_properties(toxal-run PROPERTIES EXPORT_NAME Runner)
 target_compile_definitions(toxal-run PRIVATE TOXAL_RUN_VERSION="${PROJECT_VERSION}")
 if(BUILD_SHARED_LIBS)
@@ -393,6 +394,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_passive_graph_box_partition.cpp
         tests/test_csr_condition_bounds.cpp
         tests/test_reliable_cg_refinement.cpp
+        tests/test_verified_gmres.cpp
         tests/test_csr_goal_certificate.cpp
         tests/test_csr_goal_adaptive.cpp
         tests/test_csr_block_response.cpp
@@ -937,6 +939,9 @@ if(TOXAL_BUILD_TESTS)
             COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/verification/experiments/check_adaptive_nonlinear_restart_3d.py"
                 "$<TARGET_FILE:toxal_adaptive_nonlinear_restart_3d>")
+        add_test(NAME toxal_laminate_sensitivity_cli
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/verification/verify_laminate_sensitivity_cli.py"
+            "$<TARGET_FILE:toxal-run>" "${CMAKE_CURRENT_SOURCE_DIR}/examples/laminate/two_phase.thermal-laminate")
         add_test(NAME toxal_mesh_inspection
             COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/verification/verify_mesh_inspection.py"
             "$<TARGET_FILE:toxal-run>" "${CMAKE_CURRENT_SOURCE_DIR}/tests/data")
@@ -1656,6 +1661,9 @@ if(TOXAL_BUILD_TESTS)
                 "${CMAKE_CURRENT_SOURCE_DIR}/verification/verify_tagged_conduction_3d.py"
                 "$<TARGET_FILE:toxal_gmsh_diffusion_3d>"
                 "${CMAKE_CURRENT_SOURCE_DIR}/examples/gmsh_diffusion_3d/two_layer_wall.msh")
+            add_test(NAME toxal_gmsh_interior_interface_verification COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/verification/verify_gmsh_interior_interfaces.py"
+                "$<TARGET_FILE:toxal_gmsh_diffusion_3d>")
             add_test(NAME toxal_irregular_composite_wall COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/verification/verify_irregular_composite_wall.py"
                 "$<TARGET_FILE:toxal_gmsh_diffusion_3d>")
@@ -1757,6 +1765,13 @@ endif()
 install(FILES examples/projects/convecting_wall.toxal examples/projects/internally_heated_cube.toxal
     examples/projects/anisotropic_wall.toxal
     DESTINATION "${CMAKE_INSTALL_DATADIR}/toxal/projects")
+install(FILES examples/laminate/two_phase.thermal-laminate
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/toxal/projects")
+install(FILES schemas/laminate_sensitivity_v1.json
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/toxal/schemas")
+install(FILES docs/CLI_LAMINATE_SENSITIVITY.md
+    docs/anisotropic_laminate_static.md docs/anisotropic_laminate_energy_sensitivity.md
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/toxal/docs")
 
 install(TARGETS toxal_core EXPORT TOXALTargets
     ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"

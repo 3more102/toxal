@@ -105,3 +105,8 @@ The degree-two default and transient/Neumann rules are preserved.
 For analytic phase-tensor and thickness-path derivatives of the static periodic
 laminate energy, see [anisotropic laminate energy sensitivity](docs/anisotropic_laminate_energy_sensitivity.md).
 This is a fixed-mean-gradient mathematical cell model, not a device metric.
+
+Run the fixed-mean-gradient static thermal laminate sensitivity model using
+`toxal-run laminate-sensitivity PROJECT`; see the
+[versioned CLI project format and JSON response](docs/CLI_LAMINATE_SENSITIVITY.md)
+and [two-phase example](examples/laminate/two_phase.thermal-laminate).

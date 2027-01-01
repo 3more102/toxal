@@ -162,3 +162,56 @@ $EndElements
     TOXAL_REQUIRE(mesh.mesh.elements.size() == 1);
     TOXAL_REQUIRE(mesh.volume_physical_tags[0] == 11);
 }
+
+TOXAL_TEST(gmsh41_opt_in_interface_has_two_incident_cells_and_never_boundary_tag) {
+    const std::string file = R"msh($MeshFormat
+4.1 0 8
+$EndMeshFormat
+$PhysicalNames
+3
+2 77 "interface"
+3 11 "lower"
+3 22 "upper"
+$EndPhysicalNames
+$Entities
+0 0 1 2
+7 0 0 0 1 1 0 1 77 0
+9 0 0 -1 1 1 0 1 11 0
+10 0 0 0 1 1 1 1 22 0
+$EndEntities
+$Nodes
+3 5 10 90
+2 7 0 3
+10 30 50
+0 0 0 1 0 0 0 1 0
+3 9 0 1
+70
+0 0 -1
+3 10 0 1
+90
+0 0 1
+$EndNodes
+$Elements
+3 3 100 300
+3 9 4 1
+100 10 50 30 70
+2 7 2 1
+200 50 30 10
+3 10 4 1
+300 10 30 50 90
+$EndElements
+)msh";
+    reject(file);
+    std::vector<toxal::io::GmshInteriorInterface3D> interfaces;
+    std::istringstream input(file);
+    const auto imported = toxal::io::read_gmsh_tetrahedra(input, interfaces);
+    TOXAL_REQUIRE(interfaces.size() == 1U);
+    TOXAL_REQUIRE(interfaces[0].vertices == (toxal::fem::BoundaryFace3D{0,1,2}));
+    TOXAL_REQUIRE(interfaces[0].cells == (std::array<std::size_t,2>{0,1}));
+    TOXAL_REQUIRE(interfaces[0].physical_tag == 77);
+    TOXAL_REQUIRE(imported.volume_physical_tags == std::vector<int>({11,22}));
+    TOXAL_REQUIRE(imported.exterior_faces.size() == 6U);
+    TOXAL_REQUIRE(std::count(imported.exterior_physical_tags.begin(),
+                            imported.exterior_physical_tags.end(), 77) == 0);
+    TOXAL_REQUIRE(imported.physical_names.at({2,77}) == "interface");
+}

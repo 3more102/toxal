@@ -254,3 +254,10 @@ The nonlinear FEM benchmark is a verification example; it is not yet a general n
 ## Reproducibility
 
 Every benchmark must record the TOXAL revision, compiler, build configuration, mesh, element order, material coefficients, units, boundary conditions, solver type, preconditioner, tolerances, GMRES restart length, nonlinear line-search parameters, norm definitions, and reference solution.
+
+## Exact residual gate for general sparse systems
+
+The opt-in [verified GMRES](VERIFIED_GMRES.md) uses the exact
+binary64-input infinity norm and a RHS-relative target for acceptance.
+Its defect-correction solver remains distinct from ordinary restarted
+GMRES and does not imply a forward-error or physical-model certificate.

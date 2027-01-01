@@ -273,3 +273,72 @@ TOXAL_TEST(gmsh22_fast_rows_reject_partial_or_nonfinite_coordinate_tokens) {
     reject(replaced(sample_mesh(), "90 0 0 1", "90 0 0 1 extra"));
     reject(replaced(sample_mesh(), "200 4 2 42 1", "200 4 9999999999999999 42 1"));
 }
+
+namespace {
+const std::string interface_fixture = R"msh($MeshFormat
+2.2 0 8
+$EndMeshFormat
+$Nodes
+5
+10 0 0 0
+20 1 0 0
+30 0 1 0
+40 0 0 1
+50 0 0 -1
+$EndNodes
+$Elements
+4
+1 4 1 11 10 20 30 40
+2 4 1 22 10 30 20 50
+3 2 1 77 30 10 20
+4 2 1 101 10 20 40
+$EndElements
+)msh";
+}
+
+TOXAL_TEST(gmsh22_opt_in_preserves_interface_without_exposing_boundary_condition) {
+    reject(interface_fixture);
+    std::vector<toxal::io::GmshInteriorInterface3D> interfaces;
+    std::istringstream in(interface_fixture);
+    auto imported = toxal::io::read_gmsh22_tetrahedra(in, interfaces);
+    TOXAL_REQUIRE(interfaces.size() == 1U);
+    TOXAL_REQUIRE(interfaces[0].vertices == (toxal::fem::BoundaryFace3D{0,1,2}));
+    TOXAL_REQUIRE(interfaces[0].cells == (std::array<std::size_t, 2>{0,1}));
+    TOXAL_REQUIRE(interfaces[0].physical_tag == 77);
+    TOXAL_REQUIRE(imported.volume_physical_tags == std::vector<int>({11,22}));
+    TOXAL_REQUIRE(imported.exterior_faces.size() == 6U);
+    TOXAL_REQUIRE(std::count(imported.exterior_physical_tags.begin(),
+                            imported.exterior_physical_tags.end(), 77) == 0);
+    TOXAL_REQUIRE(std::count(imported.exterior_physical_tags.begin(),
+                            imported.exterior_physical_tags.end(), 101) == 1);
+    auto reordered = replaced(interface_fixture, "30 10 20", "20 10 30");
+    std::istringstream repeat(reordered);
+    imported = toxal::io::read_gmsh_tetrahedra(repeat, interfaces);
+    TOXAL_REQUIRE(interfaces.size() == 1U);
+    TOXAL_REQUIRE(interfaces[0].vertices == (toxal::fem::BoundaryFace3D{0,1,2}));
+    std::istringstream clear(sample_mesh());
+    imported = toxal::io::read_gmsh_tetrahedra(clear, interfaces);
+    TOXAL_REQUIRE(interfaces.empty());
+}
+
+TOXAL_TEST(gmsh_opt_in_rejects_orphan_duplicate_folded_negative_and_preserves_prior_metadata) {
+    std::vector<toxal::io::GmshInteriorInterface3D> interfaces{{{7,8,9},{10,11},12}};
+    const auto reject_opt = [&](const std::string& data) {
+        bool rejected = false;
+        try {
+            std::istringstream in(data);
+            static_cast<void>(toxal::io::read_gmsh_tetrahedra(in, interfaces));
+        } catch (const std::invalid_argument&) { rejected = true; }
+        TOXAL_REQUIRE(rejected);
+        TOXAL_REQUIRE(interfaces.size() == 1U);
+        TOXAL_REQUIRE(interfaces[0].vertices == (toxal::fem::BoundaryFace3D{7,8,9}));
+        TOXAL_REQUIRE(interfaces[0].cells == (std::array<std::size_t,2>{10,11}));
+        TOXAL_REQUIRE(interfaces[0].physical_tag == 12);
+    };
+    reject_opt(replaced(interface_fixture, "77 30 10 20", "77 10 40 50")); // orphan
+    reject_opt(replaced(interface_fixture, "101 10 20 40", "101 10 20 30")); // duplicate
+    reject_opt(replaced(interface_fixture, "50 0 0 -1", "50 0 0 2")); // folded
+    reject_opt(replaced(interface_fixture, "77 30 10 20", "-77 30 10 20"));
+    reject(replaced(sample_mesh(), "101 2 2 7", "101 2 2 -7"));
+    reject(replaced(sample_mesh(), "200 4 2 42", "200 4 2 -42"));
+}
