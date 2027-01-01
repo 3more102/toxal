@@ -30,6 +30,7 @@ add_library(toxal_core
     src/linalg/csr_parallel_matvec.cpp
     src/linalg/algebraic_multigrid.cpp
     src/linalg/conjugate_gradient.cpp
+    src/linalg/csr_condition_bounds.cpp
     src/linalg/reliable_cg_refinement.cpp
     src/linalg/incomplete_cholesky.cpp
     src/linalg/incomplete_lu.cpp
@@ -62,6 +63,7 @@ add_library(toxal_core
     src/fem/diffusion_3d.cpp
     src/fem/thermal_layout_optimization_3d.cpp
     src/fvm/steady_heat_2d.cpp
+    src/fvm/radiative_continuation_2d.cpp
     src/fvm/steady_heat_3d.cpp
     src/fvm/conservative_cell_transfer_3d.cpp
     src/fem/p1_flux_3d.cpp
@@ -321,12 +323,14 @@ if(TOXAL_BUILD_TESTS)
         tests/test_csr_parallel_matvec.cpp
         tests/test_algebraic_multigrid.cpp
         tests/test_conjugate_gradient.cpp
+        tests/test_csr_condition_bounds.cpp
         tests/test_reliable_cg_refinement.cpp
         tests/test_incomplete_cholesky.cpp
         tests/test_incomplete_lu.cpp
         tests/test_additive_schwarz.cpp
         tests/test_thermal_conductivity_inverse_3d.cpp
         tests/test_thermal_discrete_certificate_3d.cpp
+        tests/test_thermal_conductivity_box_3d.cpp
         tests/test_certified_planar_heat_3d.cpp
         tests/test_maxwell_cavity_audit_3d.cpp
         tests/test_lorentz_dielectric_fit.cpp
@@ -351,10 +355,12 @@ if(TOXAL_BUILD_TESTS)
         tests/test_diffusion_2d.cpp
         tests/test_fvm_steady_heat_2d.cpp
         tests/test_radiative_steady_heat_2d.cpp
+        tests/test_radiative_continuation_2d.cpp
         tests/test_fvm_steady_heat_3d.cpp
         tests/test_fvm_conservative_transfer_3d.cpp
         tests/test_fvm_transient_heat_2d.cpp
         tests/test_fvm_transient_heat_3d.cpp
+        tests/test_fvm_sdirk2_heat_3d.cpp
         tests/test_mesh_topology_3d.cpp
         tests/test_h1_space_3d.cpp
         tests/test_maxwell_3d.cpp
@@ -1164,6 +1170,13 @@ if(TOXAL_BUILD_TESTS)
     add_executable(toxal_radiative_steady_heat_2d_benchmark verification/experiments/radiative_steady_heat_2d/driver.cpp)
     target_link_libraries(toxal_radiative_steady_heat_2d_benchmark PRIVATE TOXAL::Core)
     toxal_enable_warnings(toxal_radiative_steady_heat_2d_benchmark)
+    add_executable(toxal_radiative_continuation_2d_tests tests/test_main.cpp tests/test_radiative_continuation_2d.cpp)
+    target_link_libraries(toxal_radiative_continuation_2d_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_radiative_continuation_2d_tests)
+    add_test(NAME toxal_radiative_continuation_2d_tests COMMAND toxal_radiative_continuation_2d_tests)
+    add_executable(toxal_radiative_continuation_2d_benchmark verification/experiments/radiative_continuation_2d/driver.cpp)
+    target_link_libraries(toxal_radiative_continuation_2d_benchmark PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_radiative_continuation_2d_benchmark)
     add_executable(toxal_nested_thermal_reduced_basis_3d_tests
         tests/test_main.cpp tests/test_nested_thermal_reduced_basis_3d.cpp)
     target_link_libraries(toxal_nested_thermal_reduced_basis_3d_tests PRIVATE TOXAL::Core)
@@ -1560,4 +1573,10 @@ if(TOXAL_BUILD_TESTS)
     add_executable(toxal_rt1_flux_3d_reference tests/test_main.cpp tests/test_rt1_flux_3d.cpp tests/test_equilibrated_flux_3d.cpp)
     target_link_libraries(toxal_rt1_flux_3d_reference PRIVATE toxal_core)
     add_test(NAME toxal_rt1_flux_3d_reference COMMAND toxal_rt1_flux_3d_reference)
+endif()
+
+if(TOXAL_BUILD_TESTS)
+    add_executable(toxal_fvm_sdirk2_heat_3d_reference tests/test_main.cpp tests/test_fvm_sdirk2_heat_3d.cpp tests/test_fvm_transient_heat_3d.cpp)
+    target_link_libraries(toxal_fvm_sdirk2_heat_3d_reference PRIVATE toxal_core)
+    add_test(NAME toxal_fvm_sdirk2_heat_3d_reference COMMAND toxal_fvm_sdirk2_heat_3d_reference)
 endif()

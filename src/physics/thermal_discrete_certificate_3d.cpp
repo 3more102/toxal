@@ -5,6 +5,8 @@
 #include <cmath>
 #include <limits>
 #include <map>
+#include <numeric>
+#include <set>
 #include <queue>
 #include <stdexcept>
 #include <utility>
@@ -149,20 +151,17 @@ double lower_coercivity(const EdgeWeights& weights,const std::vector<bool>& fixe
     if(!(lambda>0))throw Uncertifiable("Positive coercivity bound not representable.");
     return lambda;
 }
-} // namespace
-ThermalDiscreteCertificate3D certify_thermal_trial_3d(
-    const ThermalAffineCoupon3D& coupon,const ThermalAffineParameters3D& parameters,
-    const std::span<const double> trial,double maximum_l2_error_K){
-    if(!std::isfinite(maximum_l2_error_K)||maximum_l2_error_K<=0)
-        throw std::invalid_argument("Certificate tolerance must be finite and positive.");
+ThermalDiscreteCertificate3D certify_problem_trial(
+    const fem::ScalarDiffusion3DProblem& problem,std::span<const std::size_t> anchors,
+    std::span<const double> trial,std::span<const double> extra_load,double tolerance){
     ThermalDiscreteCertificate3D result;
     try{
         require_environment();
-        const auto problem=make_affine_thermal_rise_problem_3d(coupon,parameters);
         const auto& mesh=problem.mesh;
         if(trial.size()!=mesh.nodes.size())throw std::invalid_argument("Thermal trial dimension mismatch.");
         std::vector<bool> fixed(mesh.nodes.size(),false);
-        for(auto i:coupon.fixed_nodes)fixed[i]=true;
+        for(auto i:anchors)fixed[i]=true;
+        if(!extra_load.empty()&&extra_load.size()!=trial.size())throw std::invalid_argument("Additional discrete thermal load dimension mismatch.");
         for(std::size_t i=0;i<trial.size();++i)
             if(!std::isfinite(trial[i])||(fixed[i]&&trial[i]!=0))
                 throw std::invalid_argument("Thermal trial must be finite with exact zero rise at anchors.");
@@ -188,7 +187,7 @@ ThermalDiscreteCertificate3D certify_thermal_trial_3d(
             for(std::size_t v=1;v<4;++v)for(std::size_t k=0;k<3;++k)
                 grad[k]=add(grad[k],mul(sub(point(trial[t[v]]),point(trial[t[0]])),g[v][k]));
             const I kv=mul(point(problem.cell_diffusivity[e]),volume);
-            const I source=div(mul(point(problem.cell_source[e]),volume),point(4.));
+            const I source=div(mul(point(problem.cell_source.empty()?0.:problem.cell_source[e]),volume),point(4.));
             for(std::size_t v=0;v<4;++v)
                 residual[t[v]]=add(residual[t[v]],sub(mul(kv,dot(g[v],grad)),source));
 
@@ -205,6 +204,7 @@ ThermalDiscreteCertificate3D certify_thermal_trial_3d(
                 if(!new_entry)it->second=down(it->second+w);
             }
         }
+        if(!extra_load.empty())for(std::size_t i=0;i<trial.size();++i)residual[i]=sub(residual[i],point(extra_load[i]));
         double squared=0.;
         for(std::size_t i=0;i<trial.size();++i)if(!fixed[i]){
             const double v=std::max(std::abs(residual[i].lo),std::abs(residual[i].hi));
@@ -214,9 +214,159 @@ ThermalDiscreteCertificate3D certify_thermal_trial_3d(
         const double l2=rho==0?0.:up(rho/lambda);
         const double energy=rho==0?0.:up(rho/sqrt_lower(lambda));
         result.bounds=ThermalDiscreteErrorBounds3D{lambda,rho,l2,energy,weights.size()};
-        result.status=l2<=maximum_l2_error_K?ThermalDiscreteCertificateStatus3D::WithinTolerance:ThermalDiscreteCertificateStatus3D::AboveTolerance;
+        result.status=l2<=tolerance?ThermalDiscreteCertificateStatus3D::WithinTolerance:ThermalDiscreteCertificateStatus3D::AboveTolerance;
         result.diagnostic="Conservative bound for the exact-real discrete P1 problem only.";
     }catch(const Uncertifiable& e){result.diagnostic=e.what();}
     return result;
+}
+
+ThermalUncertaintyInterval3D interval(I x){return {x.lo,x.hi};}
+I from_interval(ThermalUncertaintyInterval3D x){return {x.lower,x.upper};}
+I intersect(I a,I b){
+    I c{std::max(a.lo,b.lo),std::min(a.hi,b.hi)};
+    if(c.lo>c.hi)throw Uncertifiable("Thermal functional enclosure intersection is empty.");
+    return c;
+}
+double norm_upper(const std::vector<I>& x){
+    I sum{};for(auto v:x)sum=add(sum,square(v));return sqrt_upper(sum.hi);
+}
+I dot_load(const std::vector<I>& load,std::span<const double> field){
+    I sum{};for(std::size_t i=0;i<load.size();++i)sum=add(sum,mul(load[i],point(field[i])));return sum;
+}
+I widen(I x,double radius){return add(x,{-radius,radius});}
+double width_upper(ThermalUncertaintyInterval3D x){return x.lower==x.upper?0.:up(x.upper-x.lower);}
+} // namespace
+ThermalDiscreteCertificate3D certify_thermal_trial_3d(
+    const ThermalAffineCoupon3D& coupon,const ThermalAffineParameters3D& parameters,
+    const std::span<const double> trial,double maximum_l2_error_K){
+    if(!std::isfinite(maximum_l2_error_K)||maximum_l2_error_K<=0)
+        throw std::invalid_argument("Certificate tolerance must be finite and positive.");
+    try{require_environment();return certify_problem_trial(make_affine_thermal_rise_problem_3d(coupon,parameters),
+        coupon.fixed_nodes,trial,{},maximum_l2_error_K);}
+    catch(const Uncertifiable& e){return {ThermalDiscreteCertificateStatus3D::Unavailable,{},e.what()};}
+}
+ThermalConductivityBoxResult3D enclose_thermal_conductivity_box_3d(
+    const ThermalAffineCoupon3D& coupon,std::span<const double> source,std::span<const double> nodal,
+    std::span<const double> lower,std::span<const double> upper,const ThermalConductivityBoxOptions3D& o){
+    if(!std::isfinite(o.maximum_leaf_width_K)||o.maximum_leaf_width_K<=0||!o.maximum_leaves||o.maximum_leaves>1024||
+       o.maximum_native_solves<4||o.maximum_native_solves>4096||
+       nodal.size()!=coupon.mesh.nodes.size()||lower.size()!=coupon.conductivity_modes_W_m_K.size()||upper.size()!=lower.size()||
+       source.size()!=coupon.source_modes_W_m3.size()||lower.empty()||
+       (o.retain_endpoint_coefficients&&coupon.mesh.elements.size()>o.maximum_retained_coefficients/(o.maximum_native_solves/2)))
+        throw std::invalid_argument("Invalid thermal conductivity uncertainty box or budgets.");
+    ThermalConductivityBoxResult3D out;
+    using Key=std::pair<bool,std::vector<double>>;std::map<Key,std::size_t> cache;
+    auto update=[&]{
+        if(out.leaves.empty())return;
+        auto c=out.leaves.front().compliance_W_K,j=out.leaves.front().functional_K;
+        out.maximum_leaf_width_K=0;
+        for(const auto& b:out.leaves){
+            c.lower=std::min(c.lower,b.compliance_W_K.lower);c.upper=std::max(c.upper,b.compliance_W_K.upper);
+            j.lower=std::min(j.lower,b.functional_K.lower);j.upper=std::max(j.upper,b.functional_K.upper);
+            out.maximum_leaf_width_K=std::max(out.maximum_leaf_width_K,width_upper(b.functional_K));
+        }
+        out.compliance_W_K=c;out.functional_K=j;
+    };
+    try{
+        require_environment();
+        const auto base=make_affine_thermal_rise_problem_3d(coupon,{{lower.begin(),lower.end()},{source.begin(),source.end()}});
+        (void)make_affine_thermal_rise_problem_3d(coupon,{{upper.begin(),upper.end()},{source.begin(),source.end()}});
+        for(std::size_t j=0;j<lower.size();++j)if(lower[j]>upper[j])throw std::invalid_argument("Reversed thermal conductivity parameter interval.");
+        const auto n=coupon.mesh.nodes.size();
+        std::vector<bool> fixed(n);for(auto i:coupon.fixed_nodes)fixed[i]=true;
+        std::vector<I> b(n),w(n);
+        for(std::size_t i=0;i<n;++i){if(!std::isfinite(nodal[i]))throw std::invalid_argument("Nonfinite thermal nodal functional.");if(!fixed[i])w[i]=point(nodal[i]);}
+        // The load is exactly the native rounded source density integrated
+        // against each P1 basis. Zero anchors are omitted from free vectors.
+        for(std::size_t e=0;e<base.mesh.elements.size();++e){
+            const auto t=base.mesh.elements[e];const auto a=delta(base.mesh.nodes[t[1]],base.mesh.nodes[t[0]]);
+            const auto q=delta(base.mesh.nodes[t[2]],base.mesh.nodes[t[0]]),c=delta(base.mesh.nodes[t[3]],base.mesh.nodes[t[0]]);
+            const I v=div(abs_interval(dot(a,cross(q,c))),point(6.));
+            if(!(v.lo>0))throw Uncertifiable("Thermal uncertainty source volume not enclosed.");
+            const I qv=div(mul(point(base.cell_source[e]),v),point(4.));
+            for(auto i:t)if(!fixed[i])b[i]=add(b[i],qv);
+        }
+        const double bn=norm_upper(b),wn=norm_upper(w);
+        std::vector<double> extra(n);for(std::size_t i=0;i<n;++i)if(!fixed[i])extra[i]=nodal[i];
+        auto endpoint=[&](const Key& key){
+            if(auto it=cache.find(key);it!=cache.end()){++out.endpoint_cache_hits;return it->second;}
+            auto p=base;
+            for(std::size_t e=0;e<p.cell_diffusivity.size();++e){
+                I k{};for(std::size_t j=0;j<key.second.size();++j)
+                    k=add(k,mul(point(coupon.conductivity_modes_W_m_K[j][e]),point(key.second[j])));
+                p.cell_diffusivity[e]=key.first?k.lo:k.hi;
+                if(!(p.cell_diffusivity[e]>0))throw Uncertifiable("Thermal uncertainty corner has no positive coefficient enclosure.");
+            }
+            ++out.native_solve_attempts;
+            auto t=fem::solve_scalar_diffusion_3d(p,o.endpoint_solver);
+            if(!t.linear_solver.converged)throw Uncertifiable("Thermal uncertainty primal endpoint solve did not converge.");
+            auto tc=certify_problem_trial(p,coupon.fixed_nodes,t.values,{},std::numeric_limits<double>::max());
+            if(!tc.bounds)throw Uncertifiable(tc.diagnostic);
+            auto dual=p;dual.cell_source.clear();
+            ++out.native_solve_attempts;
+            auto z=fem::solve_scalar_diffusion_3d_with_assembled_load(dual,extra,o.endpoint_solver);
+            if(!z.linear_solver.converged)throw Uncertifiable("Thermal uncertainty dual endpoint solve did not converge.");
+            auto zc=certify_problem_trial(dual,coupon.fixed_nodes,z.values,extra,std::numeric_limits<double>::max());
+            if(!zc.bounds)throw Uncertifiable(zc.diagnostic);
+            const auto te=tc.bounds->l2_temperature_error_upper_K,ze=zc.bounds->l2_temperature_error_upper_K;
+            auto radius=[](double a,double b){return a==0||b==0?0.:up(a*b);};
+            I cb=widen(dot_load(b,t.values),radius(bn,te)),cw=widen(dot_load(w,z.values),radius(wn,ze));
+            cb=intersect(cb,{0.,std::numeric_limits<double>::max()});cw=intersect(cw,{0.,std::numeric_limits<double>::max()});
+            const I j=intersect(widen(dot_load(w,t.values),radius(wn,te)),widen(dot_load(b,z.values),radius(bn,ze)));
+            ThermalConductivityEndpoint3D r{key.second,key.first,{},interval(cb),interval(cw),interval(j),te,ze};
+            if(o.retain_endpoint_coefficients)r.conductivity_W_m_K=std::move(p.cell_diffusivity);
+            const auto id=out.endpoints.size();out.endpoints.push_back(std::move(r));cache.emplace(key,id);return id;
+        };
+        auto leaf=[&](std::size_t id,std::size_t depth,std::vector<double> lo,std::vector<double> hi){
+            const auto l=endpoint({true,lo}),h=endpoint({false,hi});
+            const auto& a=out.endpoints[l];const auto& c=out.endpoints[h];
+            const I db=sub(from_interval(a.compliance_W_K),from_interval(c.compliance_W_K));
+            const I dw=sub(from_interval(a.dual_compliance_K_W),from_interval(c.dual_compliance_K_W));
+            if(db.hi<0||dw.hi<0||c.compliance_W_K.lower>a.compliance_W_K.upper)
+                throw Uncertifiable("Thermal uncertainty endpoint monotonicity enclosure inconsistent.");
+            const double radius=sqrt_upper(mul(point(db.hi),point(dw.hi)).hi);
+            const I center=div(add(from_interval(a.functional_K),from_interval(c.functional_K)),point(2.));
+            const double half=radius==0?0.:up(radius/2.);
+            return ThermalConductivityLeaf3D{id,depth,l,h,std::move(lo),std::move(hi),
+                {c.compliance_W_K.lower,a.compliance_W_K.upper},interval(widen(center,half))};
+        };
+        out.leaves.push_back(leaf(0,0,{lower.begin(),lower.end()},{upper.begin(),upper.end()}));
+        std::size_t next_id=1;
+        for(;;){
+            update();
+            if(out.maximum_leaf_width_K<=o.maximum_leaf_width_K){out.status=ThermalConductivityBoxStatus3D::LeafWidthsMet;break;}
+            if(out.leaves.size()>=o.maximum_leaves){out.status=ThermalConductivityBoxStatus3D::LeafBudget;break;}
+            auto it=std::max_element(out.leaves.begin(),out.leaves.end(),[](const auto& a,const auto& b){return width_upper(a.functional_K)<width_upper(b.functional_K);});
+            const auto old=*it;const auto index=static_cast<std::size_t>(it-out.leaves.begin());
+            std::optional<std::size_t> axis;long double longest=0;double midpoint=0;
+            for(std::size_t j=0;j<lower.size();++j){
+                const auto m=std::midpoint(old.lower_parameters[j],old.upper_parameters[j]);
+                if(!(m>old.lower_parameters[j]&&m<old.upper_parameters[j]))continue;
+                const auto ratio=(static_cast<long double>(old.upper_parameters[j])-old.lower_parameters[j])/(static_cast<long double>(upper[j])-lower[j]);
+                if(ratio>longest){axis=j;midpoint=m;longest=ratio;}
+            }
+            if(!axis){out.status=ThermalConductivityBoxStatus3D::ResolutionLimit;break;}
+            auto lh=old.upper_parameters,rl=old.lower_parameters;lh[*axis]=midpoint;rl[*axis]=midpoint;
+            const std::set<Key> keys{{true,old.lower_parameters},{false,lh},{true,rl},{false,old.upper_parameters}};
+            std::size_t misses=0;for(const auto& key:keys)if(cache.find(key)==cache.end())++misses;
+            if(misses>(o.maximum_native_solves-out.native_solve_attempts)/2){out.status=ThermalConductivityBoxStatus3D::SolveBudget;break;}
+            // Stage both children. Existing parent remains the active valid
+            // cover if either child cannot obtain a qualified endpoint.
+            auto left=leaf(next_id,old.depth+1,old.lower_parameters,lh);
+            auto right=leaf(next_id+1,old.depth+1,rl,old.upper_parameters);
+            // Intersect inherited valid parent functional/compliance bounds
+            // to prevent any widening caused solely by numerical enclosures.
+            for(auto* c:{&left,&right}){
+                c->functional_K=interval(intersect(from_interval(c->functional_K),from_interval(old.functional_K)));
+                c->compliance_W_K=interval(intersect(from_interval(c->compliance_W_K),from_interval(old.compliance_W_K)));
+            }
+            out.leaves[index]=std::move(left);out.leaves.push_back(std::move(right));
+            out.splits.push_back({old.id,next_id,next_id+1,*axis,midpoint});next_id+=2;
+        }
+    }catch(const Uncertifiable& e){
+        out.status=out.leaves.empty()?ThermalConductivityBoxStatus3D::Unavailable:ThermalConductivityBoxStatus3D::EndpointUnavailable;
+        out.diagnostic=e.what();if(!out.leaves.empty())update();
+    }
+    return out;
 }
 } // namespace toxal::physics
