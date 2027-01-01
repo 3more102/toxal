@@ -40,6 +40,7 @@ add_library(toxal_core
     src/linalg/passive_graph_box_partition.cpp
     src/linalg/csr_condition_bounds.cpp
     src/linalg/reliable_cg_refinement.cpp
+    src/linalg/verified_gmres.cpp
     src/linalg/csr_goal_certificate.cpp
     src/linalg/csr_goal_adaptive.cpp
     src/linalg/csr_block_response.cpp
@@ -393,6 +394,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_passive_graph_box_partition.cpp
         tests/test_csr_condition_bounds.cpp
         tests/test_reliable_cg_refinement.cpp
+        tests/test_verified_gmres.cpp
         tests/test_csr_goal_certificate.cpp
         tests/test_csr_goal_adaptive.cpp
         tests/test_csr_block_response.cpp
