@@ -319,6 +319,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_additive_schwarz.cpp
         tests/test_thermal_conductivity_inverse_3d.cpp
         tests/test_thermal_discrete_certificate_3d.cpp
+        tests/test_thermal_conductivity_box_3d.cpp
         tests/test_certified_planar_heat_3d.cpp
         tests/test_maxwell_cavity_audit_3d.cpp
         tests/test_lorentz_dielectric_fit.cpp
