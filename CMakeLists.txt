@@ -30,6 +30,9 @@ add_library(toxal_core
     src/linalg/csr_parallel_matvec.cpp
     src/linalg/algebraic_multigrid.cpp
     src/linalg/conjugate_gradient.cpp
+    src/linalg/compatible_graph_laplacian.cpp
+    src/linalg/passive_graph_uniformization.cpp
+    src/linalg/driven_graph_uniformization.cpp
     src/linalg/csr_condition_bounds.cpp
     src/linalg/reliable_cg_refinement.cpp
     src/linalg/incomplete_cholesky.cpp
@@ -323,6 +326,9 @@ if(TOXAL_BUILD_TESTS)
         tests/test_csr_parallel_matvec.cpp
         tests/test_algebraic_multigrid.cpp
         tests/test_conjugate_gradient.cpp
+        tests/test_compatible_graph_laplacian.cpp
+        tests/test_passive_graph_uniformization.cpp
+        tests/test_driven_graph_uniformization.cpp
         tests/test_csr_condition_bounds.cpp
         tests/test_reliable_cg_refinement.cpp
         tests/test_incomplete_cholesky.cpp
