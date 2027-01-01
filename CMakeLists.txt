@@ -32,6 +32,7 @@ add_library(toxal_core
     src/linalg/conjugate_gradient.cpp
     src/linalg/passive_graph_uniformization.cpp
     src/linalg/driven_graph_uniformization.cpp
+    src/linalg/scheduled_driven_graph.cpp
     src/linalg/incomplete_cholesky.cpp
     src/linalg/incomplete_lu.cpp
     src/linalg/additive_schwarz.cpp
@@ -301,6 +302,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_conjugate_gradient.cpp
         tests/test_passive_graph_uniformization.cpp
         tests/test_driven_graph_uniformization.cpp
+        tests/test_scheduled_driven_graph.cpp
         tests/test_incomplete_cholesky.cpp
         tests/test_incomplete_lu.cpp
         tests/test_additive_schwarz.cpp
