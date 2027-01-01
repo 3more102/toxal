@@ -81,7 +81,7 @@ struct DisjointSet {
     std::vector<std::size_t> parent;
 };
 
-// The same degree-two triangle quadrature used by the Galerkin solve.
+// The same selected triangle quadrature used by the Galerkin solve.
 [[nodiscard]] long double imposed_neumann(
     const TetrahedralMesh3D& mesh, const NeumannBoundaryFace3D& bc
 ) {
@@ -98,20 +98,32 @@ struct DisjointSet {
 
 [[nodiscard]] long double imposed_robin(
     const TetrahedralMesh3D& mesh, const RobinBoundaryFace3D& bc,
-    std::span<const double> values
+    std::span<const double> values, RobinFaceQuadrature3D rule
 ) {
     const double jacobian = detail::face_jacobian(mesh, bc.face);
     long double rate = 0.0L;
-    for (const auto& q : triangle_face_degree_two_quadrature) {
+    for (const auto& q : robin_face_quadrature_3d(rule)) {
         const auto p = detail::simplex_point(mesh, bc.face, q.shape);
         const double h = bc.transfer_coefficient(p.x, p.y, p.z);
         const double ambient = bc.ambient_value(p.x, p.y, p.z);
         long double temperature = 0.0L;
-        for (std::size_t j = 0; j < 3; ++j) {
-            temperature += static_cast<long double>(values[bc.face[j]]) * q.shape[j];
+        if (rule == RobinFaceQuadrature3D::DegreeFourPositive) {
+            // Match the energy audit's centered film evaluation for the
+            // opt-in rule; retain historical default arithmetic unchanged.
+            for (std::size_t j = 0; j < 3; ++j) {
+                const long double node = values[bc.face[j]];
+                const long double difference = node - ambient;
+                temperature += std::isfinite(difference)
+                    ? difference * q.shape[j]
+                    : node * q.shape[j] - static_cast<long double>(ambient) * q.shape[j];
+            }
+        } else {
+            for (std::size_t j = 0; j < 3; ++j)
+                temperature += static_cast<long double>(values[bc.face[j]]) * q.shape[j];
+            temperature -= ambient;
         }
         rate += static_cast<long double>(h) *
-                (temperature - ambient) * jacobian * q.weight;
+                temperature * jacobian * q.weight;
     }
     return rate;
 }
@@ -198,7 +210,7 @@ FaceHeatReconciliation3D reconcile_p1_face_heat_rates_3d(
         neumann.emplace(canonical(bc.face), imposed_neumann(mesh, bc));
     }
     for (const auto& bc : problem.robin_faces) {
-        robin.emplace(canonical(bc.face), imposed_robin(mesh, bc, nodal_values));
+        robin.emplace(canonical(bc.face), imposed_robin(mesh, bc, nodal_values, problem.robin_quadrature));
     }
 
     DisjointSet components(n);
@@ -251,11 +263,11 @@ FaceHeatReconciliation3D reconcile_p1_face_heat_rates_3d(
             record.face.outward_heat = checked(
                 it->second, "Prescribed Neumann rate overflows."
             );
-        } else if (const auto it = robin.find(key); it != robin.end()) {
+        } else if (const auto robin_it = robin.find(key); robin_it != robin.end()) {
             record.face.condition = FaceHeatCondition3D::Robin;
             record.adjustable = false;
             record.face.outward_heat = checked(
-                it->second, "Prescribed Robin rate overflows."
+                robin_it->second, "Prescribed Robin rate overflows."
             );
         } else {
             record.face.condition = FaceHeatCondition3D::Insulated;

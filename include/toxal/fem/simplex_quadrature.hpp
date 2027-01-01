@@ -2,6 +2,8 @@
 
 #include <array>
 #include <cstddef>
+#include <span>
+#include <stdexcept>
 
 namespace toxal::fem {
 
@@ -50,5 +52,29 @@ inline constexpr auto triangle_face_degree_two_quadrature = [] {
         {{a,b,b}, w}, {{b,a,b}, w}, {{b,b,a}, w}
     }};
 }();
+
+// Positive six-point degree-four triangle rule, symmetric barycentric
+// orbits. In particular it exactly integrates cubic h*Ni*Nj and h*a*Ni
+// for represented affine transfer h and ambient a on planar P1 faces.
+inline constexpr auto triangle_face_degree_four_quadrature = [] {
+    constexpr double a=0.445948490915965, b=0.108103018168070;
+    constexpr double c=0.091576213509771, d=0.816847572980459;
+    constexpr double w1=0.111690794839005,w2=0.054975871827661;
+    return std::array<SimplexQuadraturePoint<3>,6>{{
+        {{a,a,b},w1},{{a,b,a},w1},{{b,a,a},w1},
+        {{c,c,d},w2},{{c,d,c},w2},{{d,c,c},w2}
+    }};
+}();
+
+enum class RobinFaceQuadrature3D { DegreeTwo, DegreeFourPositive };
+
+[[nodiscard]] inline std::span<const SimplexQuadraturePoint<3>>
+robin_face_quadrature_3d(RobinFaceQuadrature3D rule) {
+    switch(rule) {
+    case RobinFaceQuadrature3D::DegreeTwo: return triangle_face_degree_two_quadrature;
+    case RobinFaceQuadrature3D::DegreeFourPositive: return triangle_face_degree_four_quadrature;
+    }
+    throw std::invalid_argument("Invalid 3D Robin face quadrature selection.");
+}
 
 } // namespace toxal::fem

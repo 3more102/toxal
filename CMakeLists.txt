@@ -389,6 +389,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_waveguide_mode_tracking_2d.cpp
         tests/test_diffusion_3d.cpp
         tests/test_diffusion_matrix_free_3d.cpp
+        tests/test_stationary_robin_quadrature_3d.cpp
         tests/test_diffusion_tensor_matrix_free_3d.cpp
         tests/test_diffusion_sensitivity_3d.cpp
         tests/test_thermal_layout_optimization_3d.cpp
