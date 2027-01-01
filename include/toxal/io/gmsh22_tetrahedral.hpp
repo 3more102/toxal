@@ -2,6 +2,7 @@
 
 #include "toxal/fem/mesh3d.hpp"
 
+#include <array>
 #include <iosfwd>
 #include <map>
 #include <string>
@@ -25,11 +26,28 @@ struct GmshTetrahedralMesh3D {
     std::map<std::pair<int, int>, std::string> physical_names;
 };
 
+// A physical triangle explicitly present in the input with exactly two
+// incident tetrahedra. Vertices are sorted (no normal convention); cells are
+// zero-based mesh element indices in ascending order. This is metadata only:
+// it does not prescribe an internal boundary condition or contact resistance.
+struct GmshInteriorInterface3D {
+    fem::BoundaryFace3D vertices;
+    std::array<std::size_t, 2> cells;
+    int physical_tag{};
+};
+
 // Rejects binary/4.x/high-order or malformed MSH files, missing nodes,
 // invalid tetrahedral topology, and triangles that are not exterior faces.
 // Node IDs need not be consecutive; output uses consecutive zero-based indices.
 [[nodiscard]] GmshTetrahedralMesh3D read_gmsh22_tetrahedra(
     std::istream& input
+);
+
+// Explicit opt-in: preserve conforming interior physical triangles separately
+// from outward exterior faces. The vector is replaced only on success. Orphan
+// triangles, duplicates and invalid tetrahedral topology are still rejected.
+[[nodiscard]] GmshTetrahedralMesh3D read_gmsh22_tetrahedra(
+    std::istream& input, std::vector<GmshInteriorInterface3D>& interfaces
 );
 
 } // namespace toxal::io

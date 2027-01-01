@@ -1656,6 +1656,9 @@ if(TOXAL_BUILD_TESTS)
                 "${CMAKE_CURRENT_SOURCE_DIR}/verification/verify_tagged_conduction_3d.py"
                 "$<TARGET_FILE:toxal_gmsh_diffusion_3d>"
                 "${CMAKE_CURRENT_SOURCE_DIR}/examples/gmsh_diffusion_3d/two_layer_wall.msh")
+            add_test(NAME toxal_gmsh_interior_interface_verification COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/verification/verify_gmsh_interior_interfaces.py"
+                "$<TARGET_FILE:toxal_gmsh_diffusion_3d>")
             add_test(NAME toxal_irregular_composite_wall COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/verification/verify_irregular_composite_wall.py"
                 "$<TARGET_FILE:toxal_gmsh_diffusion_3d>")

@@ -15,4 +15,9 @@ namespace toxal::io {
 // topology and physical-group semantics.
 [[nodiscard]] GmshTetrahedralMesh3D read_gmsh_tetrahedra(std::istream& input);
 
+// Opt-in for conforming tagged internal interfaces; never exposed as exterior
+// faces. The output metadata vector is replaced only after successful import.
+[[nodiscard]] GmshTetrahedralMesh3D read_gmsh_tetrahedra(
+    std::istream& input, std::vector<GmshInteriorInterface3D>& interfaces);
+
 } // namespace toxal::io

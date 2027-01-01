@@ -299,7 +299,9 @@ void parse_entities(
 
 } // namespace
 
-GmshTetrahedralMesh3D read_gmsh_tetrahedra(std::istream& input) {
+namespace {
+GmshTetrahedralMesh3D import_gmsh(
+    std::istream& input, std::vector<GmshInteriorInterface3D>* interfaces) {
     std::string marker, format;
     if (!std::getline(input, marker)) {
         throw std::invalid_argument("Truncated Gmsh MSH input.");
@@ -317,7 +319,7 @@ GmshTetrahedralMesh3D read_gmsh_tetrahedra(std::istream& input) {
         first.imbue(std::locale::classic());
         std::string version;
         if ((first >> version) && version == "2.2") {
-            return detail::read_gmsh22_after_format_line(input, format);
+            return detail::read_gmsh22_after_format_line(input, format, interfaces);
         }
     }
     // Preserve flexible token-based 4.1 preamble parsing and normalization.
@@ -337,14 +339,25 @@ GmshTetrahedralMesh3D read_gmsh_tetrahedra(std::istream& input) {
     const std::string version = token(probe);
     if (version == "2.2") {
         std::istringstream original(content);
-        return read_gmsh22_tetrahedra(original);
+        return interfaces ? read_gmsh22_tetrahedra(original, *interfaces) : read_gmsh22_tetrahedra(original);
     }
     if (version == "4.1") {
         std::istringstream original(content);
         std::istringstream normalized(convert_msh41(original));
-        return read_gmsh22_tetrahedra(normalized);
+        return interfaces ? read_gmsh22_tetrahedra(normalized, *interfaces) : read_gmsh22_tetrahedra(normalized);
     }
     throw std::invalid_argument("Only Gmsh MSH 2.2 and 4.1 ASCII are supported.");
+}
+
+} // namespace
+
+GmshTetrahedralMesh3D read_gmsh_tetrahedra(std::istream& input) {
+    return import_gmsh(input, nullptr);
+}
+
+GmshTetrahedralMesh3D read_gmsh_tetrahedra(
+    std::istream& input, std::vector<GmshInteriorInterface3D>& interfaces) {
+    return import_gmsh(input, &interfaces);
 }
 
 } // namespace toxal::io

@@ -170,8 +170,16 @@ GmshTetrahedralMesh3D read_gmsh22_tetrahedra(std::istream& input) {
     return detail::read_gmsh22_after_format_line(input, line_or_throw(input));
 }
 
+GmshTetrahedralMesh3D read_gmsh22_tetrahedra(
+    std::istream& input, std::vector<GmshInteriorInterface3D>& interfaces
+) {
+    expect_line(input, "$MeshFormat");
+    return detail::read_gmsh22_after_format_line(input, line_or_throw(input), &interfaces);
+}
+
 GmshTetrahedralMesh3D detail::read_gmsh22_after_format_line(
-    std::istream& input, std::string_view format_line
+    std::istream& input, std::string_view format_line,
+    std::vector<GmshInteriorInterface3D>* interfaces
 ) {
     std::vector<std::string_view> format;
     words(format_line, format);
@@ -282,6 +290,9 @@ GmshTetrahedralMesh3D detail::read_gmsh22_after_format_line(
         for (std::size_t j = 0; j < tag_count; ++j) {
             const int parsed_tag = signed_tag(data[3U + j]);
             if (j == 0U) {
+                if (parsed_tag < 0) {
+                    throw std::invalid_argument("Gmsh physical group tags must be nonnegative.");
+                }
                 physical_tag = parsed_tag;
             }
         }
@@ -335,8 +346,45 @@ GmshTetrahedralMesh3D detail::read_gmsh22_after_format_line(
             boundary_tags.erase(found);
         }
     }
-    if (!boundary_tags.empty()) {
+    if (!interfaces && !boundary_tags.empty()) {
         throw std::invalid_argument("Gmsh triangle is not an exterior tetrahedral face.");
+    }
+    if (interfaces) {
+        std::vector<GmshInteriorInterface3D> staged;
+        if (!boundary_tags.empty()) {
+            // Topology was fully validated by exterior extraction. Only input
+            // triangles remaining after exterior matching require owner lookup.
+            struct Owners { std::array<std::size_t, 2> cells{}; unsigned count{}; };
+            std::map<FaceKey, Owners> owners;
+            for (const auto& [face, physical] : boundary_tags) {
+                static_cast<void>(physical);
+                owners.try_emplace(face);
+            }
+            for (std::size_t cell = 0; cell < result.mesh.elements.size(); ++cell) {
+                const auto& tet = result.mesh.elements[cell];
+                for (std::size_t omitted = 0; omitted < 4U; ++omitted) {
+                    FaceKey face{};
+                    std::size_t at = 0;
+                    for (std::size_t j = 0; j < 4U; ++j) {
+                        if (j != omitted) face[at++] = tet[j];
+                    }
+                    const auto found = owners.find(canonical_face(face));
+                    if (found == owners.end()) continue;
+                    auto& entry = found->second;
+                    if (entry.count >= 2U)
+                        throw std::logic_error("Validated mesh has more than two interface owners.");
+                    entry.cells[entry.count++] = cell;
+                }
+            }
+            staged.reserve(owners.size());
+            for (const auto& [face, entry] : owners) {
+                if (entry.count != 2U) {
+                    throw std::invalid_argument("Gmsh triangle is neither an exterior nor a conforming interior tetrahedral face.");
+                }
+                staged.push_back({face, entry.cells, boundary_tags.at(face)});
+            }
+        }
+        *interfaces = std::move(staged);
     }
     return result;
 }
