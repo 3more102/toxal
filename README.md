@@ -79,3 +79,7 @@ Set `CMAKE_PREFIX_PATH` to the install prefix when configuring your project. [SD
 ---
 
 **Development SDK · Not production-qualified.** Verify results independently before relying on them for engineering decisions. The project is pre-1.0 with no stable API/ABI guarantee. A public repository does not grant redistribution rights; project-wide licensing and commercial distribution terms are not finalized. [Readiness and limits](docs/COMMERCIAL_READINESS.md)
+
+For the exact finite polynomial strong/face residual of piecewise-affine SPD
+tensor conductivity and a represented P1 field, see
+[affine tensor residuals](docs/AFFINE_TENSOR_RESIDUAL_3D.md).

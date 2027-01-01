@@ -1,0 +1,3 @@
+EXPECTED_REJECT omit-affine-flux-divergence case=mixed0 output=global
+EXPECTED_REJECT double-count-shared-face-indicator case=mixed0 output=global
+EXPECTED_REJECT use-face-average-instead-of-vertex-flux case=mixed0 output=global

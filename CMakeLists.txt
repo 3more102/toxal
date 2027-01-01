@@ -72,6 +72,7 @@ add_library(toxal_core
     src/fem/p1_flux_3d.cpp
     src/fem/interior_flux_jumps_3d.cpp
     src/fem/residual_error_estimator_3d.cpp
+    src/fem/affine_tensor_residual_3d.cpp
     src/fem/adaptive_diffusion_3d.cpp
     src/fem/tagged_boundary_flux_3d.cpp
     src/fem/transient_heat_3d.cpp
@@ -396,6 +397,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_p1_flux_3d.cpp
         tests/test_interior_flux_jumps_3d.cpp
         tests/test_residual_error_estimator_3d.cpp
+        tests/test_affine_tensor_residual_3d.cpp
         tests/test_adaptive_diffusion_3d.cpp
         tests/test_tagged_boundary_flux_3d.cpp
         tests/test_energy_balance_3d.cpp
