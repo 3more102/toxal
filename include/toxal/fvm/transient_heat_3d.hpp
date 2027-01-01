@@ -65,6 +65,25 @@ struct TransientHeat3DResult {
 [[nodiscard]] TransientHeat3DResult solve_transient_heat_3d(
     const TransientHeat3DProblem& problem, const linalg::SolverOptions& options = {});
 
+// Diagnostic for the continuous-in-time, spatially discretized heat equation.
+// For positive diagonal capacity and symmetric nonnegative face conductances,
+// the mass-norm semigroup is contractive. The piecewise-linear reconstruction
+// residual is integrated with a convex endpoint estimate, splitting every
+// prescribed load switch. This is floating-point numerical evidence, not a
+// directed-rounding interval or a spatial-continuum error certificate.
+struct HeatTemporalResidualRow3D {
+    double time_s{};
+    double interval_residual_bound_K_sqrt_J_per_K{};
+    double cumulative_residual_bound_K_sqrt_J_per_K{};
+    std::size_t load_subintervals{};
+};
+struct HeatTemporalResidualResult3D {
+    TransientHeat3DResult integration;
+    std::vector<HeatTemporalResidualRow3D> residual;
+};
+[[nodiscard]] HeatTemporalResidualResult3D audit_transient_heat_3d(
+    const TransientHeat3DProblem& problem, const linalg::SolverOptions& options = {});
+
 struct AdaptiveTransientHeat3DProblem {
     SteadyHeat3DProblem spatial;
     std::vector<double> volumetric_capacity_J_m3_K;

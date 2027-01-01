@@ -545,6 +545,60 @@ struct TimeOperator3D {
     std::optional<detail::CartesianHeatMultigridN<3>> hierarchy;
 };
 
+// On each constant-load subinterval the residual of the affine temperature
+// reconstruction is itself affine. The integral of its mass-dual norm is at
+// most the trapezoid of the two endpoint norms (convexity). Work is O(n) per
+// subinterval and never changes the native step state or energy decision.
+HeatTemporalResidualRow3D audit_interval(
+    double begin,double end,double dt,std::span<const double> old,
+    std::span<const double> trial,std::span<const long double> old_rate,
+    std::span<const long double> new_rate,const PreparedTransientCells& cells,
+    SourceSchedule source,const PrescribedWallLoad& wall_load,
+    const WallSchedules& schedules,double cumulative) {
+    std::vector<double> breaks{begin,end};
+    const auto collect=[&](SourceSchedule s) {
+        auto it=load_upper_bound(s,begin);
+        for (;it!=s.end() && it->start_s<end;++it) breaks.push_back(it->start_s);
+    };
+    collect(source);
+    for (const auto s:schedules) collect(s);
+    std::sort(breaks.begin(),breaks.end());
+    breaks.erase(std::unique(breaks.begin(),breaks.end()),breaks.end());
+    const auto scale_at=[](SourceSchedule s,double t) {
+        return s.empty()?1.L:static_cast<long double>((load_upper_bound(s,t)-1)->scale);
+    };
+    const auto width=static_cast<long double>(end)-begin;
+    if (!(width>0)) throw std::range_error("Temporal residual has unresolved clock width.");
+    // A represented clock interval can differ slightly from dt. Use its
+    // actual width for the continuous reconstruction (not the solver dt).
+    (void)dt;
+    long double bound=0;
+    for (std::size_t k=1;k<breaks.size();++k) {
+        const double a=breaks[k-1],b=breaks[k];
+        const auto alpha=(static_cast<long double>(a)-begin)/width;
+        const auto beta=(static_cast<long double>(b)-begin)/width;
+        WallScales scales{};
+        for (std::size_t j=0;j<schedules.size();++j) scales[j]=scale_at(schedules[j],a);
+        auto wall=wall_load.entries.begin();
+        long double na=0,nb=0;
+        for (std::size_t c=0;c<old.size();++c) {
+            const long double m=cells.capacity_J_K[c];
+            const long double generation=cells.generation_W.empty()?0.L:cells.generation_W[c]*scale_at(source,a);
+            long double flux=0;
+            while (wall!=wall_load.entries.end() && wall->cell==c) {
+                flux+=wall->power_W*scales[wall->group]; ++wall;
+            }
+            const long double velocity=(static_cast<long double>(trial[c])-old[c])/width;
+            const long double p0=(1-alpha)*old_rate[c]+alpha*new_rate[c];
+            const long double p1=(1-beta)*old_rate[c]+beta*new_rate[c];
+            na=std::hypot(na,(m*velocity+p0+flux-generation)/std::sqrt(m));
+            nb=std::hypot(nb,(m*velocity+p1+flux-generation)/std::sqrt(m));
+        }
+        bound+=(static_cast<long double>(b)-a)*(na+nb)/2;
+    }
+    return {end,checked(bound),checked(cumulative+bound),breaks.size()-1};
+}
+
 TransientHeat3DResult solve_prepared(const SteadyHeat3DProblem& spatial,const Grid3D& g,
                                     const PreparedTransientCells& cells,
                                     std::span<const double> initial,double dt,std::size_t steps,
@@ -553,7 +607,8 @@ TransientHeat3DResult solve_prepared(const SteadyHeat3DProblem& spatial,const Gr
                                     TimeOperator3D* reusable,
                                     SourceSchedule schedule,double constant_scale,
                                     const PrescribedWallLoad& wall_load,
-                                    const WallSchedules& wall_schedules,const WallScales& constant_wall_scales={}) {
+                                    const WallSchedules& wall_schedules,const WallScales& constant_wall_scales={},
+                                    std::vector<HeatTemporalResidualRow3D>* audit=nullptr) {
     TimeOperator3D ephemeral;
     auto& op=reusable?*reusable:ephemeral;
     const auto n=initial.size();
@@ -616,6 +671,8 @@ TransientHeat3DResult solve_prepared(const SteadyHeat3DProblem& spatial,const Gr
         for (std::size_t c=0;c<n;++c)
             trial[c]=checked(static_cast<long double>(out.temperature_K[c])+trial[c]);
         const auto new_outward=write_heat_rates(g,trial,rates);
+        std::vector<long double> old_audit_rate;
+        if (audit) old_audit_rate=cell_rate;
         long double stored=0,max_defect=0;
         wall=wall_load.entries.begin();
         each(g.shape,[&](Index q) {
@@ -639,6 +696,9 @@ TransientHeat3DResult solve_prepared(const SteadyHeat3DProblem& spatial,const Gr
             out.rejected_energy=row;
             break;
         }
+        if (audit) audit->push_back(audit_interval(static_cast<double>(step)*dt,row.time_s,dt,
+            out.temperature_K,trial,old_audit_rate,cell_rate,cells,schedule,wall_load,wall_schedules,
+            audit->empty()?0.:audit->back().cumulative_residual_bound_K_sqrt_J_per_K));
         out.accepted.push_back(row);
         out.temperature_K.swap(trial);
         old_outward=new_outward;
@@ -665,6 +725,26 @@ TransientHeat3DResult solve_transient_heat_3d(const TransientHeat3DProblem& p,
     const auto cells=prepare_transient_cells(p.spatial,g,p.volumetric_capacity_J_m3_K);
     return solve_prepared(p.spatial,g,cells,p.initial_temperature_K,
                           p.dt_s,p.steps,theta,p.energy_limit_J,options,nullptr,p.source_schedule,1.,wall_load,wall_schedules);
+}
+
+HeatTemporalResidualResult3D audit_transient_heat_3d(const TransientHeat3DProblem& p,
+                                             const linalg::SolverOptions& options) {
+    if (!positive(p.dt_s) || p.steps==0 || p.steps==index_max ||
+        !std::isfinite(static_cast<double>(p.steps)*p.dt_s))
+        throw std::invalid_argument("Invalid 3D finite-volume time step.");
+    validate_transient_solver(p.spatial,options,p.energy_limit_J);
+    const auto horizon=static_cast<double>(p.steps)*p.dt_s;
+    validate_load_schedule(p.source_schedule,horizon);
+    const auto wall_schedules=validated_wall_schedules(p,horizon);
+    const auto theta=time_scheme_theta(p.scheme);
+    auto g=prepare(p.spatial,false);
+    validate_transient_fields(g.cells,p.volumetric_capacity_J_m3_K,p.initial_temperature_K);
+    const auto wall_load=separate_wall_load(g,wall_schedules);
+    const auto cells=prepare_transient_cells(p.spatial,g,p.volumetric_capacity_J_m3_K);
+    HeatTemporalResidualResult3D out;
+    out.integration=solve_prepared(p.spatial,g,cells,p.initial_temperature_K,
+                          p.dt_s,p.steps,theta,p.energy_limit_J,options,nullptr,p.source_schedule,1.,wall_load,wall_schedules,{},&out.residual);
+    return out;
 }
 
 AdaptiveTransientHeat3DResult solve_adaptive_transient_heat_3d(
