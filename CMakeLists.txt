@@ -36,6 +36,7 @@ add_library(toxal_core
     src/linalg/passive_graph_sensitivity.cpp
     src/linalg/passive_graph_box.cpp
     src/linalg/passive_graph_box_partition.cpp
+    src/linalg/passive_graph_identification.cpp
     src/linalg/incomplete_cholesky.cpp
     src/linalg/incomplete_lu.cpp
     src/linalg/additive_schwarz.cpp
@@ -309,6 +310,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_passive_graph_sensitivity.cpp
         tests/test_passive_graph_box.cpp
         tests/test_passive_graph_box_partition.cpp
+        tests/test_passive_graph_identification.cpp
         tests/test_incomplete_cholesky.cpp
         tests/test_incomplete_lu.cpp
         tests/test_additive_schwarz.cpp
