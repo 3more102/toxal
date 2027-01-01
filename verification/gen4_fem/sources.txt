@@ -1,0 +1,10 @@
+src/fem/constrained_diffusion.cpp
+src/fem/diffusion_2d.cpp
+src/fem/diffusion_h1_2d.cpp
+src/fem/diffusion_nullspace.cpp
+src/fem/h1_space_2d.cpp
+src/fem/mesh2d.cpp
+src/linalg/conjugate_gradient.cpp
+src/linalg/csr_matrix.cpp
+src/linalg/ic0_apply_dispatch.cpp
+src/linalg/incomplete_cholesky.cpp
