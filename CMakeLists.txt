@@ -31,6 +31,7 @@ add_library(toxal_core
     src/linalg/algebraic_multigrid.cpp
     src/linalg/conjugate_gradient.cpp
     src/linalg/reliable_cg_refinement.cpp
+    src/linalg/csr_goal_certificate.cpp
     src/linalg/incomplete_cholesky.cpp
     src/linalg/incomplete_lu.cpp
     src/linalg/additive_schwarz.cpp
@@ -299,6 +300,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_algebraic_multigrid.cpp
         tests/test_conjugate_gradient.cpp
         tests/test_reliable_cg_refinement.cpp
+        tests/test_csr_goal_certificate.cpp
         tests/test_incomplete_cholesky.cpp
         tests/test_incomplete_lu.cpp
         tests/test_additive_schwarz.cpp
