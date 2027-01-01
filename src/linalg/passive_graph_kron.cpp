@@ -45,7 +45,7 @@ KronResult reduce_passive_graph(std::span<const double> sink,std::span<const Pas
   if(!spend(d))return fail(KronStatus::WorkBudget);
   long double pivot=s[u];for(auto [i,g]:adj[u])pivot+=g;
   if(!(pivot>0)||!std::isfinite(pivot))return fail(KronStatus::Unrepresentable);
-  KronElimination step;step.node=u;step.offset=q[u]/pivot;
+  KronElimination step;step.node=u;step.pivot=pivot;step.offset=q[u]/pivot;
   if(!std::isfinite(step.offset)||(q[u]!=0&&step.offset==0))return fail(KronStatus::Unrepresentable);
   for(auto [i,g]:adj[u]){
    auto w=g/pivot;if(!(w>0)||!std::isfinite(w))return fail(KronStatus::Unrepresentable);

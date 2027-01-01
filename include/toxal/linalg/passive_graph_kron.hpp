@@ -8,6 +8,7 @@ struct KronElimination {
  std::size_t node{};
  long double offset{};
  std::vector<std::pair<std::size_t,long double>> weights;
+ long double pivot{}; // reusable elimination factor
 };
 struct KronResult {
  KronStatus status{KronStatus::Unrepresentable};
