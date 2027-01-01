@@ -134,6 +134,7 @@ add_library(toxal_core
     src/fem/adaptive_heat_3d.cpp
     src/fem/energy_balance_3d.cpp
     src/fem/conservative_face_heat_3d.cpp
+    src/physics/duct_flow_2d.cpp
     src/physics/linear_elasticity_3d.cpp
     src/physics/optics.cpp
     src/physics/optical_log_stack.cpp
@@ -285,6 +286,11 @@ if(TOXAL_BUILD_EXAMPLES)
     add_executable(toxal_adaptive_diffusion_3d examples/adaptive_diffusion_3d/main.cpp)
     target_link_libraries(toxal_adaptive_diffusion_3d PRIVATE TOXAL::Core)
     toxal_enable_warnings(toxal_adaptive_diffusion_3d)
+
+    add_executable(toxal-pcb examples/pcb_sheet/main.cpp)
+    target_link_libraries(toxal-pcb PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal-pcb)
+    install(TARGETS toxal-pcb RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 
     add_executable(toxal_gmsh_diffusion_3d examples/gmsh_diffusion_3d/main.cpp)
     target_link_libraries(toxal_gmsh_diffusion_3d PRIVATE TOXAL::Core)
@@ -504,6 +510,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_tagged_boundary_flux_3d.cpp
         tests/test_energy_balance_3d.cpp
         tests/test_conservative_face_heat_3d.cpp
+        tests/test_duct_flow_2d.cpp
         tests/test_linear_elasticity_3d.cpp
         tests/test_thermoelastic_3d.cpp
         tests/test_elasticity_geometry_scale_3d.cpp
@@ -890,6 +897,10 @@ if(TOXAL_BUILD_TESTS)
 
     find_package(Python3 COMPONENTS Interpreter QUIET)
     if(Python3_Interpreter_FOUND)
+        if(TARGET toxal-pcb)
+            add_test(NAME toxal_pcb_sheet COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/examples/pcb_sheet/test.py" "$<TARGET_FILE:toxal-pcb>")
+        endif()
         if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
             add_test(NAME toxal_thermal_m1_preflight_only
                 COMMAND "${Python3_EXECUTABLE}" -B
