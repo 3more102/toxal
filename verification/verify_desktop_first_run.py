@@ -256,15 +256,15 @@ def verify(sdk, wheelhouse):
                                    f"{attempted.stdout}{attempted.stderr}")
 
         run(*pip_install, "--no-deps", wheels[0])
-        check_preflight(("Qt: FAILED.", "No module named 'PySide6'", "Solver: OK (toxal-run "))
+        check_preflight(("Qt: FAILED.", "No module named 'PySide6'", "Solver: OK (toxal-run ", "Functional smoke: OK ("))
         run(*pip_install, "PySide6-Essentials==6.8.3", "shiboken6==6.8.3")
         run(python, "-I", "-m", "pip", "check")
-        check_preflight(("Qt: OK (PySide6 ", "platform offscreen", "Solver: OK (toxal-run "), exit_code=0)
+        check_preflight(("Qt: OK (PySide6 ", "platform offscreen", "Solver: OK (toxal-run ", "Functional smoke: OK ("), exit_code=0)
         check_preflight(("Qt: OK (PySide6 ", "Solver: FAILED.", "was not found"), work / "missing-solver")
         check_preflight(("Qt: OK (PySide6 ", "Solver: FAILED.", "did not report a Toxal SDK version"), python)
         if not windows:
             # A bogus platform causes a native Qt failure rather than a Python exception.
-            check_preflight(("Qt: FAILED.", "toxal-test-no-qt-platform", "Solver: OK (toxal-run "),
+            check_preflight(("Qt: FAILED.", "toxal-test-no-qt-platform", "Solver: OK (toxal-run ", "Functional smoke: OK ("),
                             env_overrides={"QT_QPA_PLATFORM": "toxal-test-no-qt-platform"})
         print("Installed preflight distinguished the working setup from prerequisite failures.")
         # Exercise documented PATH-based discovery without moving the binary out
@@ -294,7 +294,8 @@ def verify(sdk, wheelhouse):
                 raise RuntimeError("The launcher does not report the installed desktop version.")
             launched_check = run(launcher, "--check-install", "--runner", runner,
                                  capture_output=True, text=True).stdout
-            if "Qt: OK (PySide6 " not in launched_check or f"Solver: OK ({native_version})" not in launched_check:
+            if ("Qt: OK (PySide6 " not in launched_check or f"Solver: OK ({native_version})" not in launched_check
+                    or "Functional smoke: OK (" not in launched_check):
                 raise RuntimeError("The launcher does not report both healthy prerequisites.")
         run(python, "-I", script, "--exercise", runner, project)
         print(f"Installed versions: {native_version}; {desktop_version}")

@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Toxal thermal laminate sensitivity response, version 1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "status", "model", "units", "tensor_order", "normal_axis", "mean_gradient_K_per_m", "effective_tensor_W_per_mK", "effective_energy_W_K_per_m3", "phases"],
+  "properties": {
+    "schema": {"const": "toxal.laminate_sensitivity.v1"},
+    "status": {"const": "ok"},
+    "model": {"const": "flat_periodic_static_cell_fixed_mean_gradient"},
+    "units": {"const": "thermal_si"},
+    "tensor_order": {"const": ["xx", "yy", "zz", "xy", "xz", "yz"]},
+    "normal_axis": {"enum": ["x", "y", "z"]},
+    "mean_gradient_K_per_m": {"$ref": "#/$defs/vector3"},
+    "effective_tensor_W_per_mK": {"$ref": "#/$defs/vector6"},
+    "effective_energy_W_K_per_m3": {"type": "number", "minimum": 0},
+    "phases": {
+      "type": "array", "minItems": 1, "maxItems": 256,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["index", "thickness_weight", "tensor_W_per_mK", "tensor_derivatives_K2_per_m2", "fraction_insertion_derivative_W_K_per_m3", "relative_weight_derivative_W_K_per_m3"],
+        "properties": {
+          "index": {"type": "integer", "minimum": 0, "maximum": 255},
+          "thickness_weight": {"type": "number", "minimum": 0},
+          "tensor_W_per_mK": {"$ref": "#/$defs/vector6"},
+          "tensor_derivatives_K2_per_m2": {"$ref": "#/$defs/vector6"},
+          "fraction_insertion_derivative_W_K_per_m3": {"type": "number"},
+          "relative_weight_derivative_W_K_per_m3": {"type": "number"}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "vector3": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}},
+    "vector6": {"type": "array", "minItems": 6, "maxItems": 6, "items": {"type": "number"}}
+  }
+}

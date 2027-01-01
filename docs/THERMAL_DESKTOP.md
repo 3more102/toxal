@@ -50,13 +50,29 @@ python -m toxal_desktop --check-install --runner ./toxal-sdk/bin/toxal-run
 ```
 
 On Windows, pass the installed `toxal-run.exe` (quote paths with spaces).
-Point it at a solver you trust: the check executes only its `--version`
-command and does not use a runner from the project, saved preferences, or
-PATH. Qt initialization runs separately, so a missing platform plugin can
-be reported even if Qt aborts. The command checks both prerequisites, does
-not open a project or solve, and exits with `0` if both pass or `1` if either
-fails. It reports the Qt platform it actually initialized; an `offscreen`
-pass does not verify an interactive display.
+Point it at a solver you trust: this executes its version command and two
+small, disposable stationary thermal reference solves, never a user project,
+runner from saved preferences, or PATH search. Each reference has a different
+conductivity, geometry, mesh, and heat-flow sign. The checker verifies the
+versioned result, exact declared nodal lattice, tetrahedral counts, volume,
+analytical nodal temperatures and Fourier flux, and signed face heat rates.
+It reports the selected executable SHA-256 as a build identifier, not a
+signature or trust guarantee. Temporary fixtures are cleaned up, and no
+existing project is changed. It exits with `0` only when Qt and both solves
+pass or `1` if either fails.
+
+For native-only diagnosis when Qt is missing, use:
+
+```sh
+python -m toxal_desktop --check-solver --runner ./toxal-sdk/bin/toxal-run
+```
+
+This works without importing Qt and is also the solver portion of
+`--check-install`. Qt initialization remains isolated in a subprocess, so a
+missing platform plugin is reported even if Qt aborts. The command reports the
+platform it initialized; an `offscreen` pass does not verify an interactive
+display. This is a fixed analytical installation smoke, not a full numerical
+validation, source authenticity, security sandbox or commercial signoff.
 
 ## Create, solve and inspect a study
 

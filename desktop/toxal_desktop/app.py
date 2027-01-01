@@ -30,6 +30,7 @@ from .field import FieldView, NodalField, temperature_limits, temperature_readou
 from .install_check import probe_runner
 from .mesh_inspection import MeshInspection, _reals, _uint
 from .mesh_study import MeshStudyDialog
+from .process_capture import ProcessCapture, SOLVE_STDOUT_LIMIT
 from .step_study import StepStudyDialog
 from .study_bundle import restore_project, solver_fingerprint, write_study_bundle
 
@@ -46,7 +47,7 @@ _STRUCTURED_RESULT_KEYS = (
 
 
 def _structured_result(payload):
-    if len(payload) > 4096:
+    if len(payload) > SOLVE_STDOUT_LIMIT:
         raise ValueError("Oversized structured solver summary.")
     lines = payload.decode("ascii").splitlines()
     if (len(lines) != len(_STRUCTURED_RESULT_KEYS) + 1 or lines[0] != "TOXAL_RESULT 1"):
@@ -364,6 +365,7 @@ class Window(QMainWindow):
         self.dirty = False
         self.loading = False
         self.job = None
+        self.job_capture = None
         self.mesh_path = None
         self.cancelled = False
         self.editor = ModelEditor()
@@ -811,10 +813,15 @@ class Window(QMainWindow):
         self.cancelled = False
         job = QProcess(self)
         self.job = job
+        self.job_capture = ProcessCapture(inspection=self.mesh_path is not None)
         job.setProgram(str(self.pending_study.runner_path) if self.pending_study else self.runner)
         job.setArguments(arguments)
-        job.finished.connect(self._finished)
-        job.errorOccurred.connect(self._process_error)
+        # Capture both streams as Qt drains the child pipes, not after an
+        # unbounded run. Associate callbacks with their owning invocation.
+        job.readyReadStandardOutput.connect(lambda: self._capture_job_output(job, "stdout"))
+        job.readyReadStandardError.connect(lambda: self._capture_job_output(job, "stderr"))
+        job.finished.connect(lambda code, status: self._finished(code, status, job))
+        job.errorOccurred.connect(lambda error: self._process_error(error, job))
         self._controls()
         self.statusBar().showMessage(status)
         job.start()
@@ -829,29 +836,47 @@ class Window(QMainWindow):
             else:
                 self.job.kill()
 
-    def _process_error(self, error):
-        if error == QProcess.ProcessError.FailedToStart and self.job is not None:
-            self._error(self.job.errorString())
+    def _capture_job_output(self, job, stream):
+        capture = self.job_capture
+        if job is not self.job or capture is None:
+            return
+        chunk = (job.readAllStandardOutput() if stream == "stdout"
+                 else job.readAllStandardError())
+        if self.cancelled:
+            return
+        if not capture.append(stream, chunk) and job.state() != QProcess.ProcessState.NotRunning:
+            job.kill()
+
+    def _process_error(self, error, job):
+        if error == QProcess.ProcessError.FailedToStart and job is self.job:
+            self._error(job.errorString())
             self._release_job(False)
 
-    def _finished(self, code, exit_status):
-        if self.job is None:
+    def _finished(self, code, exit_status, job):
+        if job is not self.job:
             return
+        # A final read is necessary even if readyRead was not delivered before
+        # finished (e.g. a short process writes just before exiting).
+        self._capture_job_output(job, "stdout")
+        self._capture_job_output(job, "stderr")
+        capture = self.job_capture
         ok = False
         try:
             if self.cancelled:
                 self.statusBar().showMessage("Inspection cancelled" if self.mesh_path else "Solve cancelled")
+            elif capture.failure is not None:
+                raise ValueError(capture.failure)
             elif code != 0 or exit_status != QProcess.ExitStatus.NormalExit:
-                diagnostic = bytes(self.job.readAllStandardError()).decode("utf-8", "replace").strip()
+                diagnostic = capture.payload("stderr").decode("utf-8", "replace").strip()
                 raise ValueError(diagnostic or f"Solver exited with code {code}.")
             elif self.mesh_path is not None:
-                metadata = MeshInspection.read(bytes(self.job.readAllStandardOutput()))
+                metadata = MeshInspection.read(capture.payload("stdout"))
                 self.mesh_details.setPlainText(metadata.describe(self.mesh_path.name))
                 self.mesh_details.show()
                 self.statusBar().showMessage("Mesh inspection complete")
                 ok = True
             else:
-                accepted_output = bytes(self.job.readAllStandardOutput())
+                accepted_output = capture.payload("stdout")
                 output, data = _structured_result(accepted_output)
                 if (data["project"] != self.editor.fields["project"].text().strip() or
                         data["study"] != self.editor.fields["study"].text().strip()):
@@ -969,6 +994,7 @@ class Window(QMainWindow):
     def _release_job(self, ok):
         self.job.deleteLater()
         self.job = None
+        self.job_capture = None
         inspecting = self.mesh_path is not None
         self.mesh_path = None
         if self.pending_study is not None:

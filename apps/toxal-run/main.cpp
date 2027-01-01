@@ -1,4 +1,5 @@
 #include "atomic_file.hpp"
+#include "laminate_sensitivity_cli.hpp"
 #include "toxal/fem/energy_balance_3d.hpp"
 #include "toxal/fem/tagged_boundary_flux_3d.hpp"
 #include "toxal/io/gmsh_tetrahedral.hpp"
@@ -33,6 +34,7 @@ namespace fs = std::filesystem;
 constexpr std::string_view usage =
     "Usage: toxal-run --version\n"
     "       toxal-run check PROJECT\n"
+    "       toxal-run laminate-sensitivity PROJECT\n"
     "       toxal-run show PROJECT\n"
     "       toxal-run save-as PROJECT OUTPUT.toxal\n"
     "       toxal-run solve PROJECT [--vtk OUTPUT.vtk]\n"
@@ -447,6 +449,7 @@ int run(std::span<const fs::path> args) {
         return 2;
     }
     const auto& command = args[1];
+    if (command == "laminate-sensitivity" && argc == 3) return toxal::runner::run_laminate_sensitivity(args[2]);
     if (command == "inspect-mesh" && (argc == 3 || (argc == 5 && args[3] == "--min-mean-ratio"))) {
         return inspect_mesh(args[2], argc == 5 ? std::optional(mesh_threshold(args[4])) : std::nullopt);
     }

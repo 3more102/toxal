@@ -3,6 +3,8 @@ from dataclasses import dataclass
 import math
 import re
 
+from .process_capture import MESH_STDOUT_LIMIT
+
 
 _FIELDS = {
     "nodes", "tetrahedra", "exterior_faces", "bounds_min", "bounds_max",
@@ -54,7 +56,7 @@ class MeshInspection:
 
     @classmethod
     def read(cls, response):
-        if len(response) > 34 * 1024 * 1024:
+        if len(response) > MESH_STDOUT_LIMIT:
             raise ValueError("Mesh inspection response is too large.")
         lines = response.decode("ascii").splitlines()
         if not lines or lines[0] != "TOXAL_MESH 1":
