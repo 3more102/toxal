@@ -1,0 +1,3 @@
+EXPECTED_REJECT drop-mass-cross-term case=perm0 output=0
+EXPECTED_REJECT difference-after-offset-subtraction case=offset0 output=2
+EXPECTED_REJECT drop-tensor-xy-coupling case=perm0 output=3

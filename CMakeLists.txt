@@ -160,6 +160,7 @@ add_library(toxal_core
     src/fem/adaptive_heat_2d.cpp
     src/fem/error_norms_2d.cpp
     src/fem/error_norms_3d.cpp
+    src/fem/p1_discrepancy_3d.cpp
     src/fem/nonlinear_diffusion_1d.cpp
     src/fem/h1_space_2d.cpp
 )
@@ -431,6 +432,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_adaptive_heat_2d.cpp
         tests/test_error_norms_2d.cpp
         tests/test_error_norms_3d.cpp
+        tests/test_p1_discrepancy_3d.cpp
         tests/test_mesh_topology_2d.cpp
         tests/test_mesh_refinement_2d.cpp
         tests/test_mesh_refinement_3d.cpp

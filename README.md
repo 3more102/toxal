@@ -79,3 +79,8 @@ Set `CMAKE_PREFIX_PATH` to the install prefix when configuring your project. [SD
 ---
 
 **Development SDK · Not production-qualified.** Verify results independently before relying on them for engineering decisions. The project is pre-1.0 with no stable API/ABI guarantee. A public repository does not grant redistribution rights; project-wide licensing and commercial distribution terms are not finalized. [Readiness and limits](docs/COMMERCIAL_READINESS.md)
+
+For exact polynomial integration of differences between two nodal P1 fields
+on the same tetrahedral mesh, see [P1 discrepancy norms](docs/P1_DISCREPANCY_3D.md).
+This is an optional finite-dimensional verification tool, not a continuum
+error certificate.
