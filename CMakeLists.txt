@@ -79,6 +79,7 @@ add_library(toxal_core
     src/fem/conservative_face_heat_3d.cpp
     src/physics/linear_elasticity_3d.cpp
     src/physics/optics.cpp
+    src/physics/optical_spectral_band.cpp
     src/physics/optical_log_stack.cpp
     src/physics/optical_oblique_log_stack.cpp
     src/physics/optical_log_sensitivity.cpp
@@ -917,6 +918,12 @@ if(TOXAL_BUILD_TESTS)
     toxal_enable_warnings(toxal_optical_oblique_log_stack_tests)
     toxal_assert_unique_target_sources(toxal_optical_oblique_log_stack_tests)
     add_test(NAME toxal_optical_oblique_log_stack_tests COMMAND toxal_optical_oblique_log_stack_tests)
+
+    add_executable(toxal_optical_spectral_band_tests tests/test_optical_spectral_band.cpp)
+    target_link_libraries(toxal_optical_spectral_band_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_optical_spectral_band_tests)
+    toxal_assert_unique_target_sources(toxal_optical_spectral_band_tests)
+    add_test(NAME toxal_optical_spectral_band_tests COMMAND toxal_optical_spectral_band_tests)
 
     add_executable(toxal_optical_log_stack_tests tests/test_optical_log_stack.cpp)
     target_link_libraries(toxal_optical_log_stack_tests PRIVATE TOXAL::Core)
