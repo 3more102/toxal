@@ -33,8 +33,27 @@ perfect-contact steady model, the series thermal resistance per unit area is
 0.5/2 + 0.5/6 m²K/W; heat flux is 300 W/m² and the interface temperature is
 325 K. This is an analytical model, not a physical device validation.
 
-The existing installed `toxal-run` and desktop mesh workflow still use strict
-import; this feature is exposed in the C++ SDK and native example CLI only.
+With examples enabled (the default), the SDK installs the native
+`toxal_gmsh_diffusion_3d` executable, exported CMake target
+`TOXAL::GmshDiffusion3D`, and the tutorial files. Set `SDK` to the
+installed prefix (or a relocated prefix, including paths containing spaces):
+
+```sh
+"$SDK/bin/toxal_gmsh_diffusion_3d" "$SDK/share/toxal/meshes/tagged_interface_wall.msh" \
+    --include-interior-interfaces \
+    --material "layer one" 2 --material "layer two" 6 \
+    --temperature hot 400 --temperature cold 300 \
+    --flux-report --balance-report --vtk wall.vtk
+```
+
+The package also exposes `TOXAL_MESH_EXAMPLE_DIR`,
+`TOXAL_DOCUMENTATION_DIR` and `TOXAL_VERIFICATION_DIR` to CMake consumers.
+When examples are disabled (`TOXAL_BUILD_EXAMPLES=OFF`), the C++ SDK,
+fixtures, guide and reference CSV remain installed, but the example
+executable/imported target is intentionally absent. The existing
+installed `toxal-run` and desktop mesh workflow still use strict import;
+interface opt-in is exposed by the C++ SDK and the separately installed
+Gmsh example.
 
 ## SDK
 
@@ -70,7 +89,26 @@ piecewise-affine field, boundary rates and energy balance, exact repeated
 outputs, strict-default rejection, failure preservation and orphan/mixed-group
 rejection. The CSV in
 [verification/gmsh-interior-interfaces/layered-reference.csv](verification/gmsh-interior-interfaces/layered-reference.csv)
-contains the 24 case results, not fabricated laboratory results.
+contains the 24 case results, not fabricated laboratory results. These
+files, the synthetic MSH fixture and the verification scripts are installed
+as a coherent reference package. To rerun the installed numerical test:
+
+```sh
+python -B "$SDK/share/toxal/verification/verify_installed_gmsh_sdk.py" \
+    "$SDK/bin/toxal_gmsh_diffusion_3d" \
+    "$SDK/share/toxal/meshes" "$SDK/share/toxal/docs" \
+    "$SDK/share/toxal/verification"
+```
+
+This runs the native example and the 24-case independent analytical sweep
+from the installed paths and validates the shipped reference dataset. Use
+`--gmsh /path/to/gmsh` to additionally generate a conforming mesh directly
+from the included OpenCASCADE `gmsh_interface_wall.geo` in both supported
+MSH formats and check every temperature and flux against the same analytical
+wall solution. The external Gmsh executable is optional and is **not**
+bundled with TOXAL. Counts and numerical roundoff may vary by Gmsh version,
+mesh density, compiler and platform; this verifier tests numerical
+tolerances rather than assuming cross-platform byte-identical results.
 
 Metadata does **not** apply contact resistance, an internal heat-source
 boundary, separate temperatures or flux jump conditions. Nonconforming
