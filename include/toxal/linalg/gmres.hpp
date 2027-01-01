@@ -29,4 +29,15 @@ struct GmresOptions {
     std::span<const double> initial_guess = {}
 );
 
+// Experimental fixed two-sweep right preconditioning. Requires strict or
+// safeguarded ILU(0). Adds a sparse multiply, triangular solve and one
+// n-vector per workspace. May worsen convergence for poor factors.
+// Throws overflow_error when a correction leaves the finite range.
+[[nodiscard]] SolverResult solve_gmres_refined_ilu0(
+    const CsrMatrix& matrix,
+    std::span<const double> right_hand_side,
+    const GmresOptions& options,
+    std::span<const double> initial_guess = {}
+);
+
 } // namespace toxal::linalg

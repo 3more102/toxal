@@ -367,3 +367,25 @@ TOXAL_TEST(gmres_happy_breakdown_preserves_budget_and_inconsistent_system_noncon
     TOXAL_REQUIRE_NEAR(r.residual_norm,std::hypot(b[0]-product[0],b[1]-product[1]),1e-12);
     TOXAL_REQUIRE(r.residual_norm>=1.);
 }
+
+TOXAL_TEST(refined_ilu0_requires_ilu_and_accepts_both_factor_modes) {
+    using namespace toxal::linalg;
+    const auto a = make_nonsymmetric_matrix();
+    const std::vector<double> x{1, 2, -1};
+    const auto rhs = a.multiply(x);
+    GmresOptions options{};
+    bool rejected = false;
+    try { (void)solve_gmres_refined_ilu0(a, rhs, options); }
+    catch (const std::invalid_argument&) { rejected = true; }
+    TOXAL_REQUIRE(rejected);
+    for (auto mode : {PreconditionerType::IncompleteLu0,
+                      PreconditionerType::SafeguardedIncompleteLu0}) {
+        options.solver.preconditioner = mode;
+        const auto r = solve_gmres_refined_ilu0(a, rhs, options);
+        TOXAL_REQUIRE(r.converged);
+        TOXAL_REQUIRE(r.iterations == 1);
+        TOXAL_REQUIRE(solve_gmres_refined_ilu0(a, rhs, options, x).iterations == 0);
+        for (std::size_t i = 0; i < x.size(); ++i)
+            TOXAL_REQUIRE_NEAR(r.solution[i], x[i], 1e-12);
+    }
+}

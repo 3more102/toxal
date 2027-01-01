@@ -41,11 +41,12 @@ namespace {
 
 } // namespace
 
-SolverResult solve_gmres(
+static SolverResult gmres_impl(
     const CsrMatrix& matrix,
     const std::span<const double> right_hand_side,
     const GmresOptions& options,
-    const std::span<const double> initial_guess
+    const std::span<const double> initial_guess,
+    bool refine_ilu
 ) {
     const SolverOptions& solver_options = options.solver;
 
@@ -110,10 +111,29 @@ SolverResult solve_gmres(
         }
     }
 
+    if (refine_ilu && !ilu)
+        throw std::invalid_argument("Refined GMRES requires an ILU(0) mode.");
+    std::vector<double> correction(refine_ilu ? matrix.rows() : 0);
     std::vector<double> preconditioned(ilu?matrix.rows():inverse_diagonal.size());
     const auto apply_preconditioner = [&](std::span<const double> input)
         -> std::span<const double> {
-        if(ilu){ilu->solve_into(input,preconditioned);return preconditioned;}
+        if (ilu) {
+            ilu->solve_into(input, preconditioned);
+            if (refine_ilu) {
+                // Fixed two-sweep map B(2I - AB), B = ILU(0) solve.
+                detail::CsrWorkspaceAccess::multiply(matrix, preconditioned, correction);
+                for (std::size_t i = 0; i < input.size(); ++i)
+                    correction[i] = input[i] - correction[i];
+                if (!all_finite(correction))
+                    throw std::overflow_error("Non-finite ILU correction residual.");
+                ilu->solve_into(correction, correction);
+                for (std::size_t i = 0; i < input.size(); ++i)
+                    preconditioned[i] += correction[i];
+                if (!all_finite(preconditioned))
+                    throw std::overflow_error("Non-finite refined ILU output.");
+            }
+            return preconditioned;
+        }
         if (inverse_diagonal.empty()) return input;
         for (std::size_t i = 0; i < input.size(); ++i)
             preconditioned[i] = inverse_diagonal[i] * input[i];
@@ -423,6 +443,24 @@ SolverResult solve_gmres(
 
     result.message = "GMRES reached the maximum Arnoldi iteration count before convergence.";
     return finish_failure();
+}
+
+SolverResult solve_gmres(
+    const CsrMatrix& matrix,
+    const std::span<const double> right_hand_side,
+    const GmresOptions& options,
+    const std::span<const double> initial_guess
+) {
+    return gmres_impl(matrix, right_hand_side, options, initial_guess, false);
+}
+
+SolverResult solve_gmres_refined_ilu0(
+    const CsrMatrix& matrix,
+    const std::span<const double> right_hand_side,
+    const GmresOptions& options,
+    const std::span<const double> initial_guess
+) {
+    return gmres_impl(matrix, right_hand_side, options, initial_guess, true);
 }
 
 } // namespace toxal::linalg
