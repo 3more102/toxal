@@ -79,3 +79,7 @@ Set `CMAKE_PREFIX_PATH` to the install prefix when configuring your project. [SD
 ---
 
 **Development SDK · Not production-qualified.** Verify results independently before relying on them for engineering decisions. The project is pre-1.0 with no stable API/ABI guarantee. A public repository does not grant redistribution rights; project-wide licensing and commercial distribution terms are not finalized. [Readiness and limits](docs/COMMERCIAL_READINESS.md)
+
+For exact polynomial affine Robin local face matrices and boundary heat
+assembly, see [affine Robin operator](docs/AFFINE_ROBIN_OPERATOR_3D.md).
+It is opt-in and leaves existing solver quadrature unchanged.

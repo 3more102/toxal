@@ -74,6 +74,7 @@ add_library(toxal_core
     src/fem/residual_error_estimator_3d.cpp
     src/fem/adaptive_diffusion_3d.cpp
     src/fem/tagged_boundary_flux_3d.cpp
+    src/fem/affine_robin_operator_3d.cpp
     src/fem/transient_heat_3d.cpp
     src/fem/nonlinear_heat_step_3d.cpp
     src/fem/adaptive_nonlinear_heat_3d.cpp
@@ -398,6 +399,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_residual_error_estimator_3d.cpp
         tests/test_adaptive_diffusion_3d.cpp
         tests/test_tagged_boundary_flux_3d.cpp
+        tests/test_affine_robin_operator_3d.cpp
         tests/test_energy_balance_3d.cpp
         tests/test_conservative_face_heat_3d.cpp
         tests/test_linear_elasticity_3d.cpp
