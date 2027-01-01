@@ -21,7 +21,7 @@ from zipfile import ZipFile
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import QCoreApplication, QEvent, QEventLoop, QPoint, QPointF, QProcess, QSettings, Qt, QTimer
-from PySide6.QtGui import QImage, QWheelEvent
+from PySide6.QtGui import QColor, QImage, QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox, QToolBar
 
@@ -1525,6 +1525,124 @@ class DesktopWorkflow(unittest.TestCase):
         action.trigger()
         self.assertEqual(clipboard.text(), "after-edit")
 
+    def test_result_identity_tracks_native_solve_reports_and_model_edits(self):
+        w = self.win
+        self.assertIn("No accepted thermal result", w.result_state.text())
+        self.assertTrue(w.result_identity.isHidden())
+        self.assertFalse(w.copy_summary_action.isEnabled())
+        self.assertEqual(w.result_state.accessibleName(), "Thermal result status")
+        w.editor.fields["project"].setText("provenance-wall")
+        self.assertTrue(self.wait_for_study(w.start_solve), w.console.toPlainText())
+
+        def expected():
+            return {
+                "Project": w.editor.fields["project"].text(),
+                "Study": w.editor.fields["study"].text(),
+                "Accepted input SHA-256": hashlib.sha256(w.study_project.read_bytes()).hexdigest(),
+                "Accepted VTK SHA-256": hashlib.sha256(w.vtk.read_bytes()).hexdigest(),
+                "Accepted runner SHA-256": hashlib.sha256(Path(RUNNER).read_bytes()).hexdigest(),
+            }
+
+        def check_artifacts(fields, state, name):
+            self.assertEqual(w.result_state.text(), state)
+            self.assertFalse(w.result_identity.isHidden())
+            for key, value in fields.items():
+                if key.endswith("SHA-256"):
+                    self.assertIn(value[:12], w.result_identity.text())
+                self.assertIn(f"{key}: {value}", w.result_identity.accessibleDescription())
+            self.assertTrue(w.result_identity.textInteractionFlags() &
+                            Qt.TextInteractionFlag.TextSelectableByKeyboard)
+            w.copy_summary_action.trigger()
+            text = self.app.clipboard().text()
+            for key, value in {**fields, "Result status": state}.items():
+                self.assertIn(f"{key}: {value}", text)
+            path = self.directory / name
+            self.assertTrue(w.export_slice_image_to(path), w.console.toPlainText())
+            image = QImage(str(path))
+            self.assertFalse(image.isNull())
+            for key, value in {**fields, "Result status": state}.items():
+                self.assertEqual(image.text(key), value)
+            # The provenance caption is actually rendered in the designated
+            # band; metadata alone would not survive a flattened screenshot.
+            ink = sum(image.pixelColor(x, y) != QColor("white")
+                      for y in range(112, 128) for x in range(40, 1160))
+            self.assertGreater(ink, 80, "Missing visible provenance caption")
+
+        first = expected()
+        check_artifacts(first, "Accepted result", "current.png")
+        # A new solver choice does not change the identity of an accepted result.
+        w.runner = str(self.directory / "not-the-accepted-runner")
+        self.assertTrue(w.copy_summary_action.isEnabled())
+        check_artifacts(first, "Accepted result", "runner-changed.png")
+        w.runner = RUNNER
+        w.editor.fields["project"].setText("replacement-wall")
+        w.editor.fields["source"].setText("40")
+        self.assertIn("No accepted thermal result", w.result_state.text())
+        self.assertTrue(w.result_identity.isHidden())
+        self.assertFalse(w.result_identity.text())
+        self.assertFalse(w.result_identity.toolTip())
+        self.assertFalse(w.copy_summary_action.isEnabled())
+        self.assertFalse(w.export_slice_image_to(self.directory / "invalidated.png"))
+        self.assertTrue(self.wait_for_study(w.start_solve), w.console.toPlainText())
+        second = expected()
+        self.assertNotEqual(first["Accepted input SHA-256"], second["Accepted input SHA-256"])
+        self.assertNotEqual(first["Accepted VTK SHA-256"], second["Accepted VTK SHA-256"])
+        check_artifacts(second, "Accepted result", "replacement.png")
+
+    def test_result_identity_distinguishes_previous_during_rerun_and_failure(self):
+        w = self.win
+        self.assertTrue(self.wait_for_study(w.start_solve))
+        old = w.study_provenance
+        old_field = w.view.canvas.field
+        old_hashes = old.report_fields("Accepted result")
+        self.assertEqual(w.result_state.text(), "Accepted result")
+
+        class DelayedProcess(QProcess):
+            def setProgram(self, _program):
+                super().setProgram(sys.executable)
+
+            def setArguments(self, _arguments):
+                super().setArguments(["-c", "import time; time.sleep(30)"])
+
+        def start_cancel():
+            w.start_solve()
+            self.assertEqual(w.result_state.text(),
+                             "Previous accepted result — new solve in progress")
+            self.assertIs(w.view.canvas.field, old_field)
+            self.assertEqual(w.study_provenance, old)
+            self.assertIn(old.input_sha256[:12], w.result_identity.text())
+            self.assertFalse(w.export_action.isEnabled())
+            self.assertFalse(w.copy_summary_action.isEnabled())
+            w.cancel()
+
+        # The picker runs a nested UI event loop. A failure during it changes
+        # the report status even when the previously accepted field is unchanged.
+        destination = self.directory / "state-race.png"
+        def pick_then_cancel(*_args, **_kwargs):
+            with patch("toxal_desktop.app.QProcess", DelayedProcess):
+                self.assertFalse(self.wait_for_study(start_cancel))
+            return str(destination), "PNG image (*.png)"
+        with patch.object(QFileDialog, "getSaveFileName", side_effect=pick_then_cancel):
+            w.slice_image_action.trigger()
+        self.assertFalse(destination.exists())
+        self.assertIn("Result status changed", w.statusBar().currentMessage())
+        state = "Previous accepted result — latest solve did not complete"
+        self.assertEqual(w.result_state.text(), state)
+        self.assertEqual(w.study_provenance, old)
+        self.assertTrue(w.export_slice_image_to(self.directory / "previous.png"))
+        png = QImage(str(self.directory / "previous.png"))
+        self.assertEqual(png.text("Result status"), state)
+        for key, value in old_hashes.items():
+            if key != "Result status":
+                self.assertEqual(png.text(key), value)
+        w.copy_summary_action.trigger()
+        self.assertIn(f"Result status: {state}", self.app.clipboard().text())
+        self.assertIn(old.runner_sha256, self.app.clipboard().text())
+        self.assertTrue(self.wait_for_study(w.start_solve), w.console.toPlainText())
+        self.assertIsNot(w.view.canvas.field, old_field)
+        self.assertEqual(w.study_provenance, old)
+        self.assertEqual(w.result_state.text(), "Accepted result")
+
     def test_box_summary_records_accepted_size_and_grid(self):
         fields = self.win.editor.fields
         for key, value in (("lx", "0.25"), ("ly", "0.5"), ("lz", "1.25"),
@@ -2101,6 +2219,8 @@ class DesktopWorkflow(unittest.TestCase):
 
         editor.fields["absolute"].setText("1")
         data, summary, copied = solve()
+        self.assertEqual(self.win.result_state.text(), "Accepted result — see numerical warning")
+        self.assertIn("Result status: Accepted result — see numerical warning", copied)
         self.assertEqual(data["iterations"], "0")
         self.assertGreater(float(data["initial_residual"]), 0)
         self.assertLess(abs(float(data["balance_defect_W"])), 1e-3)
@@ -2114,6 +2234,7 @@ class DesktopWorkflow(unittest.TestCase):
 
         editor.fields["absolute"].setText("1e-12")
         data, summary, copied = solve()
+        self.assertEqual(self.win.result_state.text(), "Accepted result")
         self.assertGreater(int(data["iterations"]), 0)
         self.assertAlmostEqual(float(data["max_K"]), 360 - q / 0.0004, delta=2e-8)
         self.assertAlmostEqual(float(data["min_K"]), 300 + q / 0.0012, delta=2e-8)
