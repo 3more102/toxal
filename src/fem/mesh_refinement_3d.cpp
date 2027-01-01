@@ -1,4 +1,5 @@
 #include "toxal/fem/mesh_refinement_3d.hpp"
+#include "../linalg/csr_exact_dot.hpp"
 
 #include <algorithm>
 #include <array>
@@ -220,6 +221,63 @@ template<std::size_t N>
     return marked_edges;
 }
 
+// All squared finite binary64 values are integer multiples of 2^-2148.
+// For exact bulk marking, compare integer prefixes with ceil(theta*total).
+// Theta is itself a finite binary64 dyadic in (0,1]. Multiplying its 53-bit
+// significand by the complete integer total needs only two extra limbs.
+// Dividing by its power-of-two denominator and rounding the target upward
+// avoids a comparison that could accept a prefix just below the threshold.
+using ExactBulk = toxal::linalg::detail::ExactAccumulator;
+ExactBulk exact_bulk_target(const ExactBulk& total, const double theta) {
+    namespace exact = toxal::linalg::detail;
+    const auto operand=exact::decode_finite_binary64(theta);
+    const std::array<std::uint32_t,2> factor{
+        static_cast<std::uint32_t>(operand.significand),
+        static_cast<std::uint32_t>(operand.significand>>32U)};
+    std::array<std::uint32_t,exact::kAccumulatorLimbs+2> product{};
+    for(std::size_t i=0;i<total.size();++i){
+        std::uint64_t carry=0;
+        for(std::size_t j=0;j<factor.size();++j){
+            const std::uint64_t value=static_cast<std::uint64_t>(total[i])*factor[j]+
+                product[i+j]+carry;
+            product[i+j]=static_cast<std::uint32_t>(value);
+            carry=value>>32U;
+        }
+        std::size_t k=i+factor.size();
+        while(carry!=0U && k<product.size()){
+            const std::uint64_t value=static_cast<std::uint64_t>(product[k])+carry;
+            product[k++]=static_cast<std::uint32_t>(value);
+            carry=value>>32U;
+        }
+        if(carry!=0U)throw std::logic_error("Exact Dorfler target multiplication overflow.");
+    }
+    const std::size_t shift=static_cast<std::size_t>(-operand.exponent);
+    const std::size_t whole=shift/32U;
+    const auto part=static_cast<unsigned>(shift%32U);
+    bool remainder=false;
+    for(std::size_t i=0;i<whole;++i)remainder|=product[i]!=0U;
+    if(part!=0U)remainder|=(product[whole]&((std::uint32_t{1}<<part)-1U))!=0U;
+    ExactBulk target{};
+    for(std::size_t i=0;i<target.size();++i){
+        const std::size_t j=i+whole;
+        if(j>=product.size())break;
+        target[i]=product[j]>>part;
+        if(part!=0U && j+1U<product.size())
+            target[i]|=product[j+1U]<<(32U-part);
+    }
+    if(remainder)exact::add_word(target,0,1U);
+    return target;
+}
+
+bool exact_bulk_ge(const ExactBulk& lhs,const ExactBulk& rhs,
+                   std::size_t upper) noexcept {
+    while(upper>0U){
+        --upper;
+        if(lhs[upper]!=rhs[upper])return lhs[upper]>rhs[upper];
+    }
+    return true;
+}
+
 } // namespace
 
 RefinedTetrahedralMesh3D refine_tetrahedra_uniformly_3d(
@@ -392,7 +450,6 @@ std::vector<std::size_t> mark_dorfler_elements_3d(
         throw std::invalid_argument("Dorfler marking theta must lie in (0, 1].");
     }
 
-    double scale = 0.0;
     std::vector<std::size_t> order;
     order.reserve(element_indicators.size());
     for (std::size_t i = 0; i < element_indicators.size(); ++i) {
@@ -401,12 +458,9 @@ std::vector<std::size_t> mark_dorfler_elements_3d(
             throw std::invalid_argument(
                 "Dorfler marking indicators must be finite and nonnegative.");
         }
-        scale = std::max(scale, indicator);
-        order.push_back(i);
+        if(indicator>0.0)order.push_back(i);
     }
-    if (scale == 0.0) {
-        return {};
-    }
+    if(order.empty())return {};
 
     std::sort(order.begin(), order.end(),
         [&element_indicators](const std::size_t left, const std::size_t right) {
@@ -416,35 +470,23 @@ std::vector<std::size_t> mark_dorfler_elements_3d(
             return left < right;
         });
 
-    // Normalize before squaring so finite double indicators cannot overflow
-    // even on platforms where long double has the same range as double.
-    long double total_squared = 0.0L;
-    for (const std::size_t index : order) {
-        const long double ratio =
-            static_cast<long double>(element_indicators[index]) /
-            static_cast<long double>(scale);
-        total_squared += ratio * ratio;
+    // Every strictly positive indicator is necessary for theta=1, no
+    // matter how small its square; zeros never improve the bulk sum.
+    if(theta==1.0)return order;
+    namespace exact = toxal::linalg::detail;
+    ExactBulk total{}, prefix{}, unused{};
+    for(const auto i:order){
+        const double x=element_indicators[i];
+        exact::add_exact_product(total,unused,x,x);
     }
-    if (!(total_squared > 0.0L) || !std::isfinite(total_squared)) {
-        throw std::overflow_error("Dorfler marking aggregate is not representable.");
-    }
-    const long double target =
-        static_cast<long double>(theta) * total_squared;
-
+    const auto target=exact_bulk_target(total,theta);
+    const std::size_t upper=exact::differing_limb_end(total,unused);
     std::vector<std::size_t> marked;
-    long double marked_squared = 0.0L;
-    for (const std::size_t index : order) {
-        if (element_indicators[index] == 0.0) {
-            break;
-        }
-        const long double ratio =
-            static_cast<long double>(element_indicators[index]) /
-            static_cast<long double>(scale);
-        marked.push_back(index);
-        marked_squared += ratio * ratio;
-        if (marked_squared >= target) {
-            break;
-        }
+    for(const auto i:order){
+        const double x=element_indicators[i];
+        exact::add_exact_product(prefix,unused,x,x);
+        marked.push_back(i);
+        if(exact_bulk_ge(prefix,target,upper))break;
     }
     return marked;
 }

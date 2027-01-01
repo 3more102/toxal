@@ -43,6 +43,8 @@ struct RefinedTetrahedralMesh3D {
 // nonnegative; theta must lie in (0,1]. Returns the smallest descending-
 // indicator prefix whose squared sum reaches theta times the global sum.
 // Ties are resolved by ascending element index; an all-zero field marks none.
+// The bulk comparison is exact for the supplied finite binary64 indicators
+// and theta, including squared subnormal quantities and hidden small terms.
 [[nodiscard]] std::vector<std::size_t> mark_dorfler_elements_3d(
     std::span<const double> element_indicators,
     double theta

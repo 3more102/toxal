@@ -1,0 +1,1 @@
+320 exact deterministic bulk selections; 20005 finite indicators; 5795 exact minimal-prefix checks.
