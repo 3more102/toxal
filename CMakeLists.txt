@@ -43,6 +43,7 @@ add_library(toxal_core
     src/linalg/passive_graph_nonlinear_tightening.cpp
     src/linalg/passive_graph_nonlinear_schedule.cpp
     src/linalg/passive_graph_interval_schedule.cpp
+    src/linalg/passive_graph_gradient_box.cpp
     src/linalg/incomplete_cholesky.cpp
     src/linalg/incomplete_lu.cpp
     src/linalg/additive_schwarz.cpp
@@ -323,6 +324,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_passive_graph_nonlinear_tightening.cpp
         tests/test_passive_graph_nonlinear_schedule.cpp
         tests/test_passive_graph_interval_schedule.cpp
+        tests/test_passive_graph_gradient_box.cpp
         tests/test_incomplete_cholesky.cpp
         tests/test_incomplete_lu.cpp
         tests/test_additive_schwarz.cpp
