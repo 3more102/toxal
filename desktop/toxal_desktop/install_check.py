@@ -104,6 +104,28 @@ def probe_runner(path):
     return True, version
 
 
+def check_solver(runner):
+    """Version plus actual headless disposable thermal reference solve."""
+    runner_ok, runner_message = probe_runner(runner)
+    if not runner_ok:
+        print(f"Solver: FAILED. {runner_message}\n"
+              "Select the installed toxal-run and keep the entire SDK together for this OS and CPU.")
+        return False
+    try:
+        from .solver_smoke import verify_installed_solver
+        outcomes, fingerprint = verify_installed_solver(runner)
+    except subprocess.TimeoutExpired:
+        print("Solver: FAILED. Functional smoke timed out.")
+        return False
+    except (OSError, ValueError, RuntimeError, OverflowError) as error:
+        print(f"Solver: FAILED. Functional smoke: {_detail(str(error))}")
+        return False
+    print(f"Solver: OK ({runner_message})")
+    print("Functional smoke: OK (" + "; ".join(outcomes) + ")")
+    print(f"Runner SHA-256: {fingerprint}")
+    return True
+
+
 def check_install(runner, desktop_version):
     print(f"Toxal desktop: {desktop_version}", flush=True)
     qt_ok, qt_message = _check_qt()
@@ -113,10 +135,5 @@ def check_install(runner, desktop_version):
         print(f"Qt: FAILED. {qt_message}\n"
               "Check PySide6-Essentials in this Python environment and the Qt platform dependencies.",
               flush=True)
-    runner_ok, runner_message = probe_runner(runner)
-    if runner_ok:
-        print(f"Solver: OK ({runner_message})")
-    else:
-        print(f"Solver: FAILED. {runner_message}\n"
-              "Select the installed toxal-run and keep the entire SDK together for this OS and CPU.")
+    runner_ok = check_solver(runner)
     return 0 if qt_ok and runner_ok else 1
