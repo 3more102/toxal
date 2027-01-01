@@ -1,0 +1,7 @@
+TOXAL_LAMINATE 1
+units thermal_si
+normal x
+gradient 1 0 0
+# phase weight Kxx Kyy Kzz Kxy Kxz Kyz
+phase 1 2 2 2 0 0 0
+phase 1 8 8 8 0 0 0
