@@ -69,6 +69,7 @@ add_library(toxal_core
     src/fvm/radiative_continuation_2d.cpp
     src/fvm/steady_heat_3d.cpp
     src/fvm/conservative_cell_transfer_3d.cpp
+    src/fvm/capacity_weighted_cell_transfer_3d.cpp
     src/fem/p1_flux_3d.cpp
     src/fem/interior_flux_jumps_3d.cpp
     src/fem/residual_error_estimator_3d.cpp
@@ -364,6 +365,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_radiative_continuation_2d.cpp
         tests/test_fvm_steady_heat_3d.cpp
         tests/test_fvm_conservative_transfer_3d.cpp
+        tests/test_fvm_capacity_weighted_transfer_3d.cpp
         tests/test_fvm_transient_heat_2d.cpp
         tests/test_fvm_transient_heat_3d.cpp
         tests/test_fvm_sdirk2_heat_3d.cpp
