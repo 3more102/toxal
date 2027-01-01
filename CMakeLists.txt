@@ -43,6 +43,11 @@ add_library(toxal_core
     src/linalg/csr_goal_certificate.cpp
     src/linalg/csr_goal_adaptive.cpp
     src/linalg/csr_block_response.cpp
+    src/linalg/passive_graph_identification.cpp
+    src/linalg/passive_graph_interval_identification.cpp
+    src/linalg/csr_schur_certificate.cpp
+    src/linalg/passive_graph_nonlinear.cpp
+    src/linalg/passive_graph_nonlinear_box.cpp
     src/linalg/incomplete_cholesky.cpp
     src/linalg/incomplete_lu.cpp
     src/linalg/additive_schwarz.cpp
@@ -90,6 +95,7 @@ add_library(toxal_core
     src/fem/conservative_face_heat_3d.cpp
     src/physics/linear_elasticity_3d.cpp
     src/physics/optics.cpp
+    src/physics/optical_log_stack.cpp
     src/physics/optical_stack_batch.cpp
     src/physics/laminate_effective_medium.cpp
     src/physics/optical_helmholtz_1d.cpp
@@ -347,6 +353,12 @@ if(TOXAL_BUILD_TESTS)
         tests/test_csr_goal_certificate.cpp
         tests/test_csr_goal_adaptive.cpp
         tests/test_csr_block_response.cpp
+        tests/test_passive_graph_identification.cpp
+        tests/test_passive_graph_interval_identification.cpp
+        tests/test_csr_schur_certificate.cpp
+        tests/test_passive_graph_nonlinear.cpp
+        tests/test_passive_graph_nonlinear_box.cpp
+        tests/test_generation6_wave2_interactions.cpp
         tests/test_incomplete_cholesky.cpp
         tests/test_incomplete_lu.cpp
         tests/test_additive_schwarz.cpp
@@ -944,6 +956,12 @@ if(TOXAL_BUILD_TESTS)
     toxal_enable_warnings(toxal_optics_small_index_tests)
     toxal_assert_unique_target_sources(toxal_optics_small_index_tests)
     add_test(NAME toxal_optics_small_index_tests COMMAND toxal_optics_small_index_tests)
+
+    add_executable(toxal_optical_log_stack_tests tests/test_optical_log_stack.cpp)
+    target_link_libraries(toxal_optical_log_stack_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_optical_log_stack_tests)
+    toxal_assert_unique_target_sources(toxal_optical_log_stack_tests)
+    add_test(NAME toxal_optical_log_stack_tests COMMAND toxal_optical_log_stack_tests)
 
     add_executable(toxal_optics_reference_tests tests/test_optics_reference.cpp)
     target_link_libraries(toxal_optics_reference_tests PRIVATE TOXAL::Core)
