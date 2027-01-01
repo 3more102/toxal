@@ -101,3 +101,7 @@ It is opt-in and leaves existing solver quadrature unchanged.
 Stationary 3D diffusion now supports an opt-in positive degree-four
 Robin face rule; see [stationary Robin quadrature](docs/STATIONARY_ROBIN_QUADRATURE_3D.md).
 The degree-two default and transient/Neumann rules are preserved.
+
+For analytic phase-tensor and thickness-path derivatives of the static periodic
+laminate energy, see [anisotropic laminate energy sensitivity](docs/anisotropic_laminate_energy_sensitivity.md).
+This is a fixed-mean-gradient mathematical cell model, not a device metric.

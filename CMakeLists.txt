@@ -94,6 +94,7 @@ add_library(toxal_core
     src/linalg/passive_graph_energy_gap.cpp
     src/physics/optical_spectral_band.cpp
     src/physics/anisotropic_laminate_static.cpp
+    src/physics/anisotropic_laminate_energy_sensitivity.cpp
     src/fem/mesh3d.cpp
     src/fem/tetrahedron_h1.cpp
     src/fem/nedelec_tetrahedron_3d.cpp
@@ -1107,6 +1108,12 @@ if(TOXAL_BUILD_TESTS)
     toxal_enable_warnings(toxal_optical_spectral_band_tests)
     toxal_assert_unique_target_sources(toxal_optical_spectral_band_tests)
     add_test(NAME toxal_optical_spectral_band_tests COMMAND toxal_optical_spectral_band_tests)
+
+    add_executable(toxal_anisotropic_laminate_energy_sensitivity_tests tests/test_anisotropic_laminate_energy_sensitivity.cpp)
+    target_link_libraries(toxal_anisotropic_laminate_energy_sensitivity_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_anisotropic_laminate_energy_sensitivity_tests)
+    toxal_assert_unique_target_sources(toxal_anisotropic_laminate_energy_sensitivity_tests)
+    add_test(NAME toxal_anisotropic_laminate_energy_sensitivity_tests COMMAND toxal_anisotropic_laminate_energy_sensitivity_tests)
 
     add_executable(toxal_anisotropic_laminate_static_tests tests/test_anisotropic_laminate_static.cpp)
     target_link_libraries(toxal_anisotropic_laminate_static_tests PRIVATE TOXAL::Core)
