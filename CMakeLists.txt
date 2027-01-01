@@ -1672,6 +1672,9 @@ if(TOXAL_BUILD_TESTS)
                 "${CMAKE_CURRENT_SOURCE_DIR}/verification/verify_gmsh_quality_3d.py"
                 "$<TARGET_FILE:toxal_gmsh_diffusion_3d>"
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/data/unit_tetrahedron.msh")
+            add_test(NAME toxal_gmsh_small_dihedrals COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/verification/verify_gmsh_small_dihedrals.py"
+                "$<TARGET_FILE:toxal-run>" "$<TARGET_FILE:toxal_gmsh_diffusion_3d>")
             add_test(NAME toxal_gmsh_mesh_quality_analytical_msh41 COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/verification/verify_gmsh_quality_3d.py"
                 "$<TARGET_FILE:toxal_gmsh_diffusion_3d>"

@@ -139,20 +139,30 @@ struct OrientedFace {
         12.0 * std::pow(scaled_det / 2.0, 2.0 / 3.0) / edge_square_sum;
 
     const auto faces = outward_faces(mesh, tetrahedron);
-    std::array<Vector3, 4> unit_normals{};
+    std::array<Vector3, 4> normals{};
     for (std::size_t i = 0; i < faces.size(); ++i) {
         const auto& face = faces[i].nodes;
         const auto& origin = mesh.nodes[face[0]];
         const auto a = divide(subtract(mesh.nodes[face[1]], origin), maximum_edge);
         const auto b = divide(subtract(mesh.nodes[face[2]], origin), maximum_edge);
-        const auto normal = cross(a, b);
-        unit_normals[i] = divide(normal, norm(normal));
+        normals[i] = cross(a, b);
     }
     double minimum_dihedral = std::acos(-1.0);
+    // Interior angle uses the negative outward-normal dot product. The
+    // sine numerator is |n_i x n_j| = |det(e1,e2,e3)| * shared_edge_length
+    // for scaled tetrahedral edges. This avoids cancellation of the
+    // normal cross product near parallel faces and the loss of all small
+    // angles when acos rounds its unit-vector dot product to one.
+    // Faces i,j omit vertices i,j; their shared edge is the complementary
+    // vertex pair. In the lexicographic face-pair loop this is the reversed
+    // order of the six edge lengths returned above.
+    std::size_t shared_edge = lengths.size();
     for (std::size_t i = 0; i < faces.size(); ++i) {
         for (std::size_t j = i + 1; j < faces.size(); ++j) {
-            const double cosine = std::clamp(-dot(unit_normals[i], unit_normals[j]), -1.0, 1.0);
-            minimum_dihedral = std::min(minimum_dihedral, std::acos(cosine));
+            const double sine_numerator = scaled_det * (lengths[--shared_edge] / maximum_edge);
+            const double cosine_numerator = -dot(normals[i], normals[j]);
+            minimum_dihedral = std::min(minimum_dihedral,
+                std::atan2(sine_numerator, cosine_numerator));
         }
     }
 

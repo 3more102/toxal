@@ -87,7 +87,16 @@ Inspect a mesh without assigning materials or running the solver:
 
 The report includes total tetrahedral volume, minimum mean ratio (0 to 1,
 with 1 representing a regular tetrahedron), minimum dihedral angle and the
-zero-based index of the worst element. Apply a pre-solve screening threshold
+zero-based index of the worst element. The minimum angle uses a scaled
+`atan2` formulation. Its sine numerator is the absolute scaled tetrahedral
+determinant times the scaled shared edge length, rather than the inverse
+cosine of a rounded unit-normal dot product. This preserves resolvable small
+positive angles on thin, nondegenerate tetrahedra that previously produced
+a spurious zero report. The geometry admission tolerance and mean-ratio gate
+are unchanged; this is a finite-precision diagnostic, not an exact geometric
+predicate or a guarantee of FEM accuracy.
+
+Apply a pre-solve screening threshold
 with `--check-mesh --min-mean-ratio 0.8`, or combine
 `--quality-report --min-mean-ratio 0.8` with a normal thermal solve. A failed
 threshold stops the run before FEM assembly. The threshold is user-selected:
