@@ -1,0 +1,7 @@
+scope,status
+tetrahedral_quality,PASS
+analytical_diffusion,PASS
+gmres_modes,PASS
+full_integrated_regression,NOT RUN
+platform_matrix,NOT RUN
+physical_testing,NOT RUN
