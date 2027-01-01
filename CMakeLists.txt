@@ -46,6 +46,7 @@ add_library(toxal_core
     src/linalg/passive_graph_gradient_box.cpp
     src/linalg/passive_graph_relaxation.cpp
     src/linalg/passive_graph_harmonic.cpp
+    src/linalg/passive_graph_harmonic_band.cpp
     src/linalg/incomplete_cholesky.cpp
     src/linalg/incomplete_lu.cpp
     src/linalg/additive_schwarz.cpp
@@ -329,6 +330,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_passive_graph_gradient_box.cpp
         tests/test_passive_graph_relaxation.cpp
         tests/test_passive_graph_harmonic.cpp
+        tests/test_passive_graph_harmonic_band.cpp
         tests/test_incomplete_cholesky.cpp
         tests/test_incomplete_lu.cpp
         tests/test_additive_schwarz.cpp
