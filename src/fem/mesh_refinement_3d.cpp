@@ -5,6 +5,7 @@
 #include <cmath>
 #include <limits>
 #include <map>
+#include <numeric>
 #include <set>
 #include <stdexcept>
 #include <utility>
@@ -286,9 +287,9 @@ RefinedTetrahedralMesh3D refine_tetrahedra_uniformly_3d(
         const auto& a = mesh.nodes[edge[0]];
         const auto& b = mesh.nodes[edge[1]];
         const Point3D midpoint{
-            0.5 * a.x + 0.5 * b.x,
-            0.5 * a.y + 0.5 * b.y,
-            0.5 * a.z + 0.5 * b.z
+            std::midpoint(a.x, b.x),
+            std::midpoint(a.y, b.y),
+            std::midpoint(a.z, b.z)
         };
         if (!std::isfinite(midpoint.x) || !std::isfinite(midpoint.y) ||
             !std::isfinite(midpoint.z)) {
@@ -533,9 +534,9 @@ RefinedTetrahedralMesh3D refine_tetrahedra_adaptively_3d(
         const auto& a = mesh.nodes[edge[0]];
         const auto& b = mesh.nodes[edge[1]];
         const Point3D midpoint{
-            0.5 * a.x + 0.5 * b.x,
-            0.5 * a.y + 0.5 * b.y,
-            0.5 * a.z + 0.5 * b.z
+            std::midpoint(a.x, b.x),
+            std::midpoint(a.y, b.y),
+            std::midpoint(a.z, b.z)
         };
         if (!std::isfinite(midpoint.x) || !std::isfinite(midpoint.y) ||
             !std::isfinite(midpoint.z)) {
@@ -701,7 +702,7 @@ std::vector<double> prolongate_p1_uniform_3d(
             edge[1] >= refined.coarse_node_count) {
             throw std::out_of_range("3D P1 prolongation references missing parent DOF.");
         }
-        const double interpolated = 0.5 * result[edge[0]] + 0.5 * result[edge[1]];
+        const double interpolated = std::midpoint(result[edge[0]], result[edge[1]]);
         if (!std::isfinite(interpolated)) {
             throw std::overflow_error("3D P1 interpolated value is non-finite.");
         }

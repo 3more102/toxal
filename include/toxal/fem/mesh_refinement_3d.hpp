@@ -87,7 +87,8 @@ struct IndicatorRefinementResult3D {
 );
 
 // Exact P1 interpolation at the coarse nodes and new edge midpoints for any
-// RefinedTetrahedralMesh3D result (uniform or local).
+// RefinedTetrahedralMesh3D result (uniform or local). Midpoint evaluation
+// avoids separately rounded halves.
 [[nodiscard]] std::vector<double> prolongate_p1_refined_3d(
     const RefinedTetrahedralMesh3D& refined,
     std::span<const double> coarse_nodal_values

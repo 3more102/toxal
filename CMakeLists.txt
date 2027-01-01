@@ -152,6 +152,7 @@ add_library(toxal_core
     src/io/adaptive_electrothermal_checkpoint_file_3d.cpp
     src/fem/mesh_refinement_2d.cpp
     src/fem/mesh_refinement_3d.cpp
+    src/fem/refined_p1_dual_transfer.cpp
     src/fem/poisson_1d.cpp
     src/fem/coupled_scalar_diffusion_1d.cpp
     src/fem/poisson_1d_p2.cpp
@@ -436,6 +437,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_mesh_topology_2d.cpp
         tests/test_mesh_refinement_2d.cpp
         tests/test_mesh_refinement_3d.cpp
+        tests/test_refined_p1_dual_transfer.cpp
         tests/test_adaptive_refinement_storage_3d.cpp
         tests/test_adaptive_refinement_multicycle_3d.cpp
         tests/test_nonlinear_diffusion_1d.cpp

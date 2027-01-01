@@ -55,7 +55,8 @@ struct RefinedTriangleMesh2D {
 );
 
 // Interpolate coarse P1 nodal values to the uniformly refined mesh.
-// Original vertex values are preserved; midpoint values are averages.
+// Original vertex values are preserved; midpoint values use an overflow-safe
+// midpoint operation rather than separately rounded halves.
 [[nodiscard]] std::vector<double> prolongate_p1_uniform_2d(
     const RefinedTriangleMesh2D& refined,
     std::span<const double> coarse_nodal_values
