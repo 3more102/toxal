@@ -33,6 +33,7 @@ add_library(toxal_core
     src/linalg/reliable_cg_refinement.cpp
     src/linalg/csr_goal_certificate.cpp
     src/linalg/csr_block_response.cpp
+    src/linalg/csr_schur_certificate.cpp
     src/linalg/incomplete_cholesky.cpp
     src/linalg/incomplete_lu.cpp
     src/linalg/additive_schwarz.cpp
@@ -303,6 +304,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_reliable_cg_refinement.cpp
         tests/test_csr_goal_certificate.cpp
         tests/test_csr_block_response.cpp
+        tests/test_csr_schur_certificate.cpp
         tests/test_incomplete_cholesky.cpp
         tests/test_incomplete_lu.cpp
         tests/test_additive_schwarz.cpp
