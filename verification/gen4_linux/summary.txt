@@ -1,0 +1,16 @@
+test_desktop.py.log
+Ran 149 tests in 23.560s
+OK
+test_imported_process_capture.py.log
+Ran 4 tests in 0.609s
+OK
+test_imported_tensor_study.py.log
+Ran 7 tests in 2.022s
+OK
+test_process_capture.py.log
+Ran 4 tests in 0.076s
+OK
+test_solver_smoke.py.log
+Ran 6 tests in 0.004s
+OK
+Executed 1167 tests; 0 failed.

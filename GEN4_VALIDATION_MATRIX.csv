@@ -2,6 +2,8 @@ scope,status
 tetrahedral_quality,PASS
 analytical_diffusion,PASS
 gmres_modes,PASS
-full_integrated_regression,NOT RUN
+linux_ctest_240,PASS
+linux_desktop_170_invocations,PASS
+linux_relocated_consumer_7,PASS
 platform_matrix,NOT RUN
 physical_testing,NOT RUN

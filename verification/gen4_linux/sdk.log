@@ -1,0 +1,7 @@
+tagged_interface_wall.msh: 12 nodes/12 cells/2 interfaces; T 5.68434188608e-14 K; flux 6.8212102633e-13 W/m2; boundary 2.27373675443e-13; balance 1.25909699333e-13 W; VTK SHA256 3072180ed097e7a0c51f90dcdcefc25325eb1377b48e00ba4afa56f233f7dd54
+24 native thermal cases; 1440 temperature, 10656 flux, 120 boundary comparisons; 36 controls; 24 exact repeat files
+Max T 5.2540372053044848e-10 K; flux 5.0586095312610269e-08 W/m^2; boundary 1.018798911900376e-08; balance 1.0326698177132165e-10 W
+Installed dataset and rerun: 24 matching case identities, all 192 error bounds satisfied
+real-msh2.msh: 163 nodes/506 cells/44 interfaces; T 4.90160800837e-10 K; flux 8.48939326156e-09 W/m2; boundary 3.02179614664e-10; balance 8.67984070035e-12 W; VTK SHA256 ade56de8caaa7e98b136769ea01340f6e6cee36d1691a4d837569e2d8aef8f23
+real-msh41.msh: 163 nodes/506 cells/44 interfaces; T 4.90160800837e-10 K; flux 8.48939326156e-09 W/m2; boundary 3.02179614664e-10; balance 8.67984070035e-12 W; VTK SHA256 ade56de8caaa7e98b136769ea01340f6e6cee36d1691a4d837569e2d8aef8f23
+Installed Gmsh SDK reference workflow passed

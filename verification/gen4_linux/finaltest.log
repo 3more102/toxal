@@ -1,0 +1,492 @@
+Test project <work>/ibuild
+        Start   5: toxal_unit_tests
+        Start   9: toxal_thermal_exponential_storage_integrated
+        Start  28: toxal_nonlinear_tensor_shape_adaptive_3d
+        Start  26: toxal_thermal_m2_enthalpy
+        Start  17: toxal_thermal_tabulated_storage_dense_fallback
+        Start 101: toxal_thermal_project_signed_sink
+        Start 113: toxal_thermal_project_temperature_envelope
+  1/240 Test #113: toxal_thermal_project_temperature_envelope .................   Passed    3.17 sec
+        Start  97: toxal_thermal_project_nonuniform_robin
+  2/240 Test  #97: toxal_thermal_project_nonuniform_robin .....................   Passed    3.43 sec
+        Start   7: toxal_thermal_exponential_storage
+  3/240 Test #101: toxal_thermal_project_signed_sink ..........................   Passed    7.59 sec
+        Start   8: toxal_thermal_exponential_storage_audit
+  4/240 Test  #26: toxal_thermal_m2_enthalpy ..................................   Passed    7.69 sec
+        Start 100: toxal_thermal_project_heated_plate
+  5/240 Test  #17: toxal_thermal_tabulated_storage_dense_fallback .............   Passed    7.84 sec
+        Start 220: toxal_irregular_composite_wall
+  6/240 Test  #28: toxal_nonlinear_tensor_shape_adaptive_3d ...................   Passed    8.82 sec
+        Start  99: toxal_thermal_project_fixed_face_reactions
+  7/240 Test   #7: toxal_thermal_exponential_storage ..........................   Passed    2.54 sec
+        Start  39: toxal_adaptive_space_time_convergence
+  8/240 Test #220: toxal_irregular_composite_wall .............................   Passed    2.09 sec
+        Start 102: toxal_thermal_project_fourier_field
+  9/240 Test  #39: toxal_adaptive_space_time_convergence ......................   Passed    0.86 sec
+        Start  96: toxal_thermal_project_heated_films
+ 10/240 Test   #8: toxal_thermal_exponential_storage_audit ....................   Passed    3.25 sec
+        Start 110: toxal_thermal_project_reciprocity
+ 11/240 Test  #96: toxal_thermal_project_heated_films .........................   Passed    1.14 sec
+        Start 112: toxal_thermal_project_load_superposition
+ 12/240 Test #100: toxal_thermal_project_heated_plate .........................   Passed    3.58 sec
+        Start 218: toxal_tagged_wall_verification
+ 13/240 Test #102: toxal_thermal_project_fourier_field ........................   Passed    1.34 sec
+        Start  23: toxal_thermal_grouped_nonmonotone_split_aligned
+ 14/240 Test  #99: toxal_thermal_project_fixed_face_reactions .................   Passed    3.18 sec
+        Start  27: toxal_nonlinear_tensor_shape_3d
+ 15/240 Test  #23: toxal_thermal_grouped_nonmonotone_split_aligned ............   Passed    0.93 sec
+        Start  41: toxal_tensor_spatial_convergence
+ 16/240 Test #110: toxal_thermal_project_reciprocity ..........................   Passed    1.35 sec
+        Start 114: toxal_thermal_project_variational_stationarity
+ 17/240 Test #112: toxal_thermal_project_load_superposition ...................   Passed    1.09 sec
+        Start  21: toxal_thermal_grouped_nonmonotone_affine
+ 18/240 Test #218: toxal_tagged_wall_verification .............................   Passed    1.35 sec
+        Start  88: toxal_laminate_sensitivity_cli
+ 19/240 Test  #41: toxal_tensor_spatial_convergence ...........................   Passed    0.82 sec
+        Start  11: toxal_thermal_tabulated_storage_profile
+ 20/240 Test  #21: toxal_thermal_grouped_nonmonotone_affine ...................   Passed    1.14 sec
+        Start  10: toxal_thermal_tabulated_storage
+ 21/240 Test #114: toxal_thermal_project_variational_stationarity .............   Passed    1.34 sec
+        Start  24: toxal_thermal_grouped_nonmonotone_cross_flux
+ 22/240 Test  #11: toxal_thermal_tabulated_storage_profile ....................   Passed    0.55 sec
+        Start 111: toxal_thermal_project_preconditioner_agreement
+ 23/240 Test  #88: toxal_laminate_sensitivity_cli .............................   Passed    1.00 sec
+        Start 107: toxal_thermal_project_source_sweep
+ 24/240 Test  #27: toxal_nonlinear_tensor_shape_3d ............................   Passed    1.99 sec
+        Start  94: toxal_thermal_project_cube
+ 25/240 Test #111: toxal_thermal_project_preconditioner_agreement .............   Passed    0.56 sec
+        Start  81: toxal_thermal_m1_preflight_only
+ 26/240 Test  #10: toxal_thermal_tabulated_storage ............................   Passed    0.91 sec
+        Start 219: toxal_gmsh_interior_interface_verification
+ 27/240 Test #107: toxal_thermal_project_source_sweep .........................   Passed    0.72 sec
+        Start  92: toxal_thermal_project_generated
+ 28/240 Test  #24: toxal_thermal_grouped_nonmonotone_cross_flux ...............   Passed    0.89 sec
+        Start   4: toxal_integrated_cartesian_thermoelastic
+ 29/240 Test  #94: toxal_thermal_project_cube .................................   Passed    0.80 sec
+        Start  98: toxal_thermal_project_mixed_face_reactions
+ 30/240 Test  #81: toxal_thermal_m1_preflight_only ............................   Passed    0.66 sec
+        Start  12: toxal_thermal_tabulated_storage_oriented
+ 31/240 Test #219: toxal_gmsh_interior_interface_verification .................   Passed    0.71 sec
+        Start  30: toxal_adaptive_mixed_tensor_heat_3d
+ 32/240 Test   #4: toxal_integrated_cartesian_thermoelastic ...................   Passed    0.67 sec
+        Start  29: toxal_quadratic_conductivity_3d
+ 33/240 Test  #92: toxal_thermal_project_generated ............................   Passed    0.80 sec
+        Start  13: toxal_thermal_tabulated_storage_mixed_oriented
+ 34/240 Test  #98: toxal_thermal_project_mixed_face_reactions .................   Passed    0.41 sec
+        Start 108: toxal_thermal_project_centered_solve
+ 35/240 Test  #12: toxal_thermal_tabulated_storage_oriented ...................   Passed    0.70 sec
+ 36/240 Test  #30: toxal_adaptive_mixed_tensor_heat_3d ........................   Passed    0.52 sec
+        Start  46: toxal_spacetime_storage_temporal_adaptive
+        Start  83: toxal_thermal_scale30_evidence
+ 37/240 Test  #29: toxal_quadratic_conductivity_3d ............................   Passed    0.41 sec
+        Start 182: toxal_robust_scalar_cavity_layout_2d_tests
+ 38/240 Test  #13: toxal_thermal_tabulated_storage_mixed_oriented .............   Passed    0.45 sec
+        Start 104: toxal_thermal_project_dimensional_similarity
+ 39/240 Test #108: toxal_thermal_project_centered_solve .......................   Passed    0.46 sec
+        Start 115: toxal_thermal_project_film_regimes
+ 40/240 Test  #83: toxal_thermal_scale30_evidence .............................   Passed    0.34 sec
+        Start 224: toxal_thermal_m4_portable_result
+ 41/240 Test #182: toxal_robust_scalar_cavity_layout_2d_tests .................   Passed    0.41 sec
+        Start  14: toxal_thermal_tabulated_storage_varying_tensor
+ 42/240 Test  #46: toxal_spacetime_storage_temporal_adaptive ..................   Passed    0.46 sec
+        Start  20: toxal_thermal_grouped_nonmonotone
+ 43/240 Test #104: toxal_thermal_project_dimensional_similarity ...............   Passed    0.40 sec
+        Start  25: toxal_thermal_oriented_nonaffine
+ 44/240 Test #115: toxal_thermal_project_film_regimes .........................   Passed    0.43 sec
+        Start  22: toxal_thermal_grouped_nonmonotone_offgrid
+ 45/240 Test #224: toxal_thermal_m4_portable_result ...........................   Passed    0.30 sec
+        Start  42: toxal_dynamic_capacity_quadrature
+ 46/240 Test  #20: toxal_thermal_grouped_nonmonotone ..........................   Passed    0.33 sec
+        Start 192: toxal_source_guard_accepts_unique
+ 47/240 Test #192: toxal_source_guard_accepts_unique ..........................   Passed    0.02 sec
+        Start 116: toxal_thermal_project_film_role_switch
+ 48/240 Test  #25: toxal_thermal_oriented_nonaffine ...........................   Passed    0.41 sec
+        Start 106: toxal_thermal_project_film_sweep
+ 49/240 Test  #42: toxal_dynamic_capacity_quadrature ..........................   Passed    0.25 sec
+        Start  15: toxal_thermal_tabulated_storage_curved_tensor
+ 50/240 Test  #22: toxal_thermal_grouped_nonmonotone_offgrid ..................   Passed    0.38 sec
+        Start 193: toxal_source_guard_rejects_duplicate
+ 51/240 Test #193: toxal_source_guard_rejects_duplicate .......................   Passed    0.01 sec
+        Start 240: toxal_fvm_sdirk2_heat_3d_reference
+ 52/240 Test  #14: toxal_thermal_tabulated_storage_varying_tensor .............   Passed    0.61 sec
+        Start 160: toxal_adaptive_electrothermal_budget_3d_tests
+ 53/240 Test #116: toxal_thermal_project_film_role_switch .....................   Passed    0.37 sec
+        Start 117: toxal_thermal_project_tensor_two_film
+ 54/240 Test  #15: toxal_thermal_tabulated_storage_curved_tensor ..............   Passed    0.29 sec
+        Start  16: toxal_thermal_tabulated_storage_hybrid_capacity
+ 55/240 Test #106: toxal_thermal_project_film_sweep ...........................   Passed    0.36 sec
+        Start 232: toxal_gmsh_transient_heat_3d_verify
+ 56/240 Test #240: toxal_fvm_sdirk2_heat_3d_reference .........................   Passed    0.29 sec
+        Start 105: toxal_thermal_project_conductivity_sweep
+ 57/240 Test #160: toxal_adaptive_electrothermal_budget_3d_tests ..............   Passed    0.35 sec
+        Start  85: toxal_tensor_checkpoint_restart
+ 58/240 Test  #16: toxal_thermal_tabulated_storage_hybrid_capacity ............   Passed    0.25 sec
+        Start  45: toxal_spacetime_storage_temporal
+ 59/240 Test #117: toxal_thermal_project_tensor_two_film ......................   Passed    0.31 sec
+        Start  86: toxal_dynamic_capacity_checkpoint_restart
+ 60/240 Test #232: toxal_gmsh_transient_heat_3d_verify ........................   Passed    0.32 sec
+        Start 180: toxal_optical_fdtd_3d_tests
+ 61/240 Test #105: toxal_thermal_project_conductivity_sweep ...................   Passed    0.30 sec
+        Start  90: toxal_mesh_steady_reference
+ 62/240 Test  #45: toxal_spacetime_storage_temporal ...........................   Passed    0.15 sec
+        Start 172: toxal_scalar_optical_cavity_2d_tests
+ 63/240 Test  #85: toxal_tensor_checkpoint_restart ............................   Passed    0.26 sec
+        Start 165: toxal_electrothermal_discrete_certificate_3d_reference
+ 64/240 Test  #86: toxal_dynamic_capacity_checkpoint_restart ..................   Passed    0.21 sec
+        Start  19: toxal_thermal_tabulated_intervals_grouped
+ 65/240 Test #180: toxal_optical_fdtd_3d_tests ................................   Passed    0.17 sec
+        Start   6: toxal_bicgstab_advection_diffusion
+ 66/240 Test  #90: toxal_mesh_steady_reference ................................   Passed    0.19 sec
+        Start  82: toxal_thermal_m1_evidence_rollup
+ 67/240 Test #165: toxal_electrothermal_discrete_certificate_3d_reference .....   Passed    0.14 sec
+        Start 103: toxal_thermal_project_axis_permutation
+ 68/240 Test  #19: toxal_thermal_tabulated_intervals_grouped ..................   Passed    0.12 sec
+        Start  44: toxal_spacetime_storage_quadratic
+ 69/240 Test   #6: toxal_bicgstab_advection_diffusion .........................   Passed    0.12 sec
+        Start  93: toxal_thermal_project_persistence
+ 70/240 Test #172: toxal_scalar_optical_cavity_2d_tests .......................   Passed    0.35 sec
+        Start  43: toxal_spacetime_storage
+ 71/240 Test  #44: toxal_spacetime_storage_quadratic ..........................   Passed    0.14 sec
+        Start 118: toxal_thermal_project_two_film
+ 72/240 Test  #82: toxal_thermal_m1_evidence_rollup ...........................   Passed    0.23 sec
+        Start 225: toxal_gmsh_transient_mesh_quality_analytical_msh41
+ 73/240 Test #103: toxal_thermal_project_axis_permutation .....................   Passed    0.21 sec
+        Start  18: toxal_thermal_tabulated_intervals
+ 74/240 Test  #93: toxal_thermal_project_persistence ..........................   Passed    0.26 sec
+        Start  47: toxal_spacetime_storage_temporal_rounded
+ 75/240 Test  #43: toxal_spacetime_storage ....................................   Passed    0.19 sec
+        Start 201: toxal_waveguide_modes_2d_smoke
+ 76/240 Test #225: toxal_gmsh_transient_mesh_quality_analytical_msh41 .........   Passed    0.15 sec
+        Start 223: toxal_gmsh_transient_mesh_quality_analytical
+ 77/240 Test #118: toxal_thermal_project_two_film .............................   Passed    0.19 sec
+        Start  87: toxal_adaptive_nonlinear_restart_3d
+ 78/240 Test  #18: toxal_thermal_tabulated_intervals ..........................   Passed    0.15 sec
+        Start 168: toxal_electrothermal_reduced_basis_3d_reference
+ 79/240 Test  #47: toxal_spacetime_storage_temporal_rounded ...................   Passed    0.12 sec
+        Start  33: toxal_adaptive_space_time_tensor_diagonal
+ 80/240 Test #223: toxal_gmsh_transient_mesh_quality_analytical ...............   Passed    0.14 sec
+ 81/240 Test  #87: toxal_adaptive_nonlinear_restart_3d ........................   Passed    0.13 sec
+        Start  32: toxal_adaptive_space_time_tensor_frozen
+        Start  95: toxal_thermal_project_anisotropic
+ 82/240 Test #201: toxal_waveguide_modes_2d_smoke .............................   Passed    0.16 sec
+        Start  38: toxal_adaptive_space_time_tensor_cache_release
+ 83/240 Test #168: toxal_electrothermal_reduced_basis_3d_reference ............   Passed    0.16 sec
+        Start 178: toxal_optical_lorentz_fdtd_1d_tests
+ 84/240 Test  #33: toxal_adaptive_space_time_tensor_diagonal ..................   Passed    0.09 sec
+        Start  84: toxal_thermal_m2_analytical_oracle
+ 85/240 Test  #32: toxal_adaptive_space_time_tensor_frozen ....................   Passed    0.07 sec
+        Start  57: toxal_adaptive_material_route_dd
+ 86/240 Test  #95: toxal_thermal_project_anisotropic ..........................   Passed    0.11 sec
+        Start 222: toxal_gmsh_mesh_quality_analytical_msh41
+ 87/240 Test  #84: toxal_thermal_m2_analytical_oracle .........................   Passed    0.06 sec
+        Start 231: toxal_transient_heat_3d_pvd_verify
+ 88/240 Test  #38: toxal_adaptive_space_time_tensor_cache_release .............   Passed    0.11 sec
+        Start  91: toxal_thermal_project_wall
+ 89/240 Test #178: toxal_optical_lorentz_fdtd_1d_tests ........................   Passed    0.11 sec
+        Start  56: toxal_adaptive_material_route_ds
+ 90/240 Test  #57: toxal_adaptive_material_route_dd ...........................   Passed    0.10 sec
+        Start 109: toxal_thermal_project_offset_heat_ledger
+ 91/240 Test  #91: toxal_thermal_project_wall .................................   Passed    0.08 sec
+        Start  31: toxal_adaptive_space_time_tensor_full
+ 92/240 Test #222: toxal_gmsh_mesh_quality_analytical_msh41 ...................   Passed    0.09 sec
+        Start 148: toxal_passive_dispersion_fit_reference
+ 93/240 Test #231: toxal_transient_heat_3d_pvd_verify .........................   Passed    0.09 sec
+        Start  89: toxal_mesh_inspection
+ 94/240 Test  #56: toxal_adaptive_material_route_ds ...........................   Passed    0.09 sec
+        Start  37: toxal_adaptive_space_time_tensor_cg_ic0
+ 95/240 Test #148: toxal_passive_dispersion_fit_reference .....................   Passed    0.05 sec
+        Start 194: toxal_cartesian_photothermal_3d_example
+ 96/240 Test #109: toxal_thermal_project_offset_heat_ledger ...................   Passed    0.08 sec
+        Start 221: toxal_gmsh_mesh_quality_analytical
+ 97/240 Test  #31: toxal_adaptive_space_time_tensor_full ......................   Passed    0.11 sec
+        Start  34: toxal_transient_space_time_tensor_phase_profile
+ 98/240 Test  #89: toxal_mesh_inspection ......................................   Passed    0.09 sec
+        Start 158: toxal_optical_electrothermal_3d_reference
+ 99/240 Test #194: toxal_cartesian_photothermal_3d_example ....................   Passed    0.07 sec
+        Start 195: toxal_fvm_heat_pulses_3d_example
+100/240 Test #221: toxal_gmsh_mesh_quality_analytical .........................   Passed    0.07 sec
+        Start  73: toxal_fvm_adaptive_storage_3d_reference
+101/240 Test  #34: toxal_transient_space_time_tensor_phase_profile ............   Passed    0.04 sec
+        Start 217: toxal_adaptive_diffusion_3d_vtk_verify
+102/240 Test  #37: toxal_adaptive_space_time_tensor_cg_ic0 ....................   Passed    0.12 sec
+        Start  55: toxal_adaptive_material_route_sd
+103/240 Test  #73: toxal_fvm_adaptive_storage_3d_reference ....................   Passed    0.03 sec
+        Start  36: toxal_transient_space_time_tensor_cg_ic0
+104/240 Test #158: toxal_optical_electrothermal_3d_reference ..................   Passed    0.06 sec
+        Start  72: toxal_fvm_wall_heat_3d_independent_reference
+105/240 Test #195: toxal_fvm_heat_pulses_3d_example ...........................   Passed    0.06 sec
+        Start   3: toxal_cartesian_tetra_heat_3d_tests
+106/240 Test  #36: toxal_transient_space_time_tensor_cg_ic0 ...................   Passed    0.05 sec
+        Start 202: toxal_maxwell_cavity_sparse_3d_smoke
+107/240 Test   #3: toxal_cartesian_tetra_heat_3d_tests ........................   Passed    0.03 sec
+        Start  35: toxal_transient_space_time_tensor_cg_jacobi
+108/240 Test  #72: toxal_fvm_wall_heat_3d_independent_reference ...............   Passed    0.05 sec
+        Start 167: toxal_amg_strong_block_tests
+109/240 Test  #55: toxal_adaptive_material_route_sd ...........................   Passed    0.07 sec
+        Start  52: toxal_adaptive_cubic_time_be_cache_release
+110/240 Test #217: toxal_adaptive_diffusion_3d_vtk_verify .....................   Passed    0.08 sec
+        Start  71: toxal_fvm_wall_heat_3d_reference
+111/240 Test #202: toxal_maxwell_cavity_sparse_3d_smoke .......................   Passed    0.04 sec
+        Start  51: toxal_adaptive_cubic_time_be_ic0
+112/240 Test #167: toxal_amg_strong_block_tests ...............................   Passed    0.03 sec
+        Start  54: toxal_adaptive_material_route_ss
+113/240 Test  #52: toxal_adaptive_cubic_time_be_cache_release .................   Passed    0.03 sec
+        Start 184: toxal_optical_fdtd_pml_3d_tests
+114/240 Test  #71: toxal_fvm_wall_heat_3d_reference ...........................   Passed    0.04 sec
+        Start  76: toxal_csr_triplet_assembly_ordered
+115/240 Test  #76: toxal_csr_triplet_assembly_ordered .........................   Passed    0.00 sec
+        Start 152: toxal_maxwell_closed_error_bound_3d_tests
+116/240 Test  #51: toxal_adaptive_cubic_time_be_ic0 ...........................   Passed    0.03 sec
+        Start  53: toxal_adaptive_cubic_time_be_release_both
+117/240 Test  #35: toxal_transient_space_time_tensor_cg_jacobi ................   Passed    0.07 sec
+        Start 162: toxal_scalar_diffusion_uq_2d_tests
+118/240 Test  #54: toxal_adaptive_material_route_ss ...........................   Passed    0.05 sec
+        Start   2: toxal_box_vtk_suffix
+119/240 Test #184: toxal_optical_fdtd_pml_3d_tests ............................   Passed    0.04 sec
+        Start 163: toxal_partitioned_csr_reference
+120/240 Test  #53: toxal_adaptive_cubic_time_be_release_both ..................   Passed    0.03 sec
+        Start 183: toxal_optical_fdtd_cpml_3d_tests
+121/240 Test #162: toxal_scalar_diffusion_uq_2d_tests .........................   Passed    0.03 sec
+        Start 161: toxal_adaptive_stationary_electrothermal_3d_tests
+122/240 Test #152: toxal_maxwell_closed_error_bound_3d_tests ..................   Passed    0.05 sec
+        Start 171: toxal_nested_thermal_reduced_basis_3d_tests
+123/240 Test   #2: toxal_box_vtk_suffix .......................................   Passed    0.03 sec
+        Start  48: toxal_adaptive_cubic_time_cn
+124/240 Test #183: toxal_optical_fdtd_cpml_3d_tests ...........................   Passed    0.03 sec
+        Start  50: toxal_adaptive_cubic_time_cn_ic0
+125/240 Test  #48: toxal_adaptive_cubic_time_cn ...............................   Passed    0.03 sec
+        Start  49: toxal_adaptive_cubic_time_be
+126/240 Test  #50: toxal_adaptive_cubic_time_cn_ic0 ...........................   Passed    0.02 sec
+        Start 159: toxal_scalar_cavity_layout_2d_tests
+127/240 Test #161: toxal_adaptive_stationary_electrothermal_3d_tests ..........   Passed    0.05 sec
+        Start 181: toxal_optical_cpml_shell_monitor_3d_tests
+128/240 Test #163: toxal_partitioned_csr_reference ............................   Passed    0.07 sec
+        Start 200: toxal_diffusion_3d_smoke
+129/240 Test #171: toxal_nested_thermal_reduced_basis_3d_tests ................   Passed    0.05 sec
+        Start 238: toxal_adaptive_heat_smoke
+130/240 Test #200: toxal_diffusion_3d_smoke ...................................   Passed    0.01 sec
+        Start 141: toxal_optical_stack_batch_tests
+131/240 Test #159: toxal_scalar_cavity_layout_2d_tests ........................   Passed    0.03 sec
+        Start   1: toxal_runner_version
+132/240 Test  #49: toxal_adaptive_cubic_time_be ...............................   Passed    0.03 sec
+        Start 175: toxal_maxwell_order2_shifted_solver_3d_tests
+133/240 Test #238: toxal_adaptive_heat_smoke ..................................   Passed    0.02 sec
+        Start 154: toxal_optical_kerr_helmholtz_branch_1d_tests
+134/240 Test #181: toxal_optical_cpml_shell_monitor_3d_tests ..................   Passed    0.03 sec
+        Start 170: toxal_radiative_continuation_2d_tests
+135/240 Test #141: toxal_optical_stack_batch_tests ............................   Passed    0.02 sec
+        Start 166: toxal_electrothermal_functional_certificate_3d_reference
+136/240 Test   #1: toxal_runner_version .......................................   Passed    0.02 sec
+        Start 203: toxal_adaptive_diffusion_3d_smoke
+137/240 Test #166: toxal_electrothermal_functional_certificate_3d_reference ...   Passed    0.02 sec
+        Start 179: toxal_optical_fdtd_open_1d_tests
+138/240 Test #203: toxal_adaptive_diffusion_3d_smoke ..........................   Passed    0.01 sec
+        Start  70: toxal_fvm_steady_warm_start_3d_profile
+139/240 Test #170: toxal_radiative_continuation_2d_tests ......................   Passed    0.02 sec
+        Start  69: toxal_fvm_steady_warm_start_3d
+140/240 Test #154: toxal_optical_kerr_helmholtz_branch_1d_tests ...............   Passed    0.03 sec
+        Start 236: toxal_transient_heat_smoke
+141/240 Test #175: toxal_maxwell_order2_shifted_solver_3d_tests ...............   Passed    0.04 sec
+        Start 133: toxal_optical_spectral_band_tests
+142/240 Test #179: toxal_optical_fdtd_open_1d_tests ...........................   Passed    0.01 sec
+        Start 164: toxal_scalar_cavity_uncertainty_box_2d_tests
+143/240 Test  #70: toxal_fvm_steady_warm_start_3d_profile .....................   Passed    0.01 sec
+        Start 143: toxal_semiconductor_continuation_1d_tests
+144/240 Test #143: toxal_semiconductor_continuation_1d_tests ..................   Passed    0.01 sec
+        Start  58: toxal_fvm_layered_transient_3d_cn
+145/240 Test  #69: toxal_fvm_steady_warm_start_3d .............................   Passed    0.02 sec
+        Start 129: toxal_optical_diffuse_angular_transport_tests
+146/240 Test  #58: toxal_fvm_layered_transient_3d_cn ..........................   Passed    0.01 sec
+        Start 132: toxal_optical_rotated_birefringent_log_tests
+147/240 Test #236: toxal_transient_heat_smoke .................................   Passed    0.03 sec
+148/240 Test #164: toxal_scalar_cavity_uncertainty_box_2d_tests ...............   Passed    0.02 sec
+        Start 237: toxal_transient_flux_smoke
+        Start  80: toxal_elastic_settlement_3d_reference
+149/240 Test #132: toxal_optical_rotated_birefringent_log_tests ...............   Passed    0.00 sec
+        Start 149: toxal_optical_radial_helmholtz_tests
+150/240 Test #133: toxal_optical_spectral_band_tests ..........................   Passed    0.03 sec
+        Start 174: toxal_optical_fdtd_1d_tests
+151/240 Test #129: toxal_optical_diffuse_angular_transport_tests ..............   Passed    0.01 sec
+        Start 226: toxal_tabulated_thermal_material_3d_smoke
+152/240 Test  #80: toxal_elastic_settlement_3d_reference ......................   Passed    0.01 sec
+        Start  77: toxal_csr_triplet_assembly_scrambled
+153/240 Test #237: toxal_transient_flux_smoke .................................   Passed    0.01 sec
+        Start  62: toxal_fvm_layered_transient_3d_cn_cache5
+154/240 Test  #77: toxal_csr_triplet_assembly_scrambled .......................   Passed    0.00 sec
+        Start  79: toxal_elastic_sliding_3d_reference
+155/240 Test #149: toxal_optical_radial_helmholtz_tests .......................   Passed    0.01 sec
+156/240 Test #226: toxal_tabulated_thermal_material_3d_smoke ..................   Passed    0.01 sec
+        Start  75: toxal_cartesian_optical_heat_3d_reference
+        Start 142: toxal_semiconductor_poisson_1d_tests
+157/240 Test  #62: toxal_fvm_layered_transient_3d_cn_cache5 ...................   Passed    0.01 sec
+        Start 137: toxal_optical_oblique_log_stack_tests
+158/240 Test  #75: toxal_cartesian_optical_heat_3d_reference ..................   Passed    0.00 sec
+        Start  78: toxal_elastic_reactions_3d_reference
+159/240 Test #142: toxal_semiconductor_poisson_1d_tests .......................   Passed    0.00 sec
+160/240 Test #137: toxal_optical_oblique_log_stack_tests ......................   Passed    0.00 sec
+        Start 239: toxal_rt1_flux_3d_reference
+        Start  59: toxal_fvm_layered_transient_3d_be
+161/240 Test #174: toxal_optical_fdtd_1d_tests ................................   Passed    0.02 sec
+        Start 150: toxal_optical_helmholtz_1d_tests
+162/240 Test  #79: toxal_elastic_sliding_3d_reference .........................   Passed    0.01 sec
+        Start 173: toxal_scalar_cavity_sensitivity_2d_tests
+163/240 Test  #78: toxal_elastic_reactions_3d_reference .......................   Passed    0.01 sec
+        Start  60: toxal_fvm_layered_transient_3d_wrong-wall
+164/240 Test #150: toxal_optical_helmholtz_1d_tests ...........................   Passed    0.01 sec
+        Start 153: toxal_maxwell_closed_response_3d_tests
+165/240 Test #239: toxal_rt1_flux_3d_reference ................................   Passed    0.01 sec
+        Start 134: toxal_anisotropic_laminate_energy_sensitivity_tests
+166/240 Test  #59: toxal_fvm_layered_transient_3d_be ..........................   Passed    0.01 sec
+        Start  67: toxal_fvm_layered_orthotropic_heat_3d_profile_ic0
+167/240 Test  #60: toxal_fvm_layered_transient_3d_wrong-wall ..................   Passed    0.01 sec
+        Start 155: toxal_semiconductor_sheet_charge_1d_tests
+168/240 Test #134: toxal_anisotropic_laminate_energy_sensitivity_tests ........   Passed    0.00 sec
+        Start 187: toxal_optical_bloch_scan_1d_tests
+169/240 Test #173: toxal_scalar_cavity_sensitivity_2d_tests ...................   Passed    0.01 sec
+        Start 156: toxal_optical_kerr_helmholtz_1d_tests
+170/240 Test #153: toxal_maxwell_closed_response_3d_tests .....................   Passed    0.01 sec
+        Start  65: toxal_fvm_layered_orthotropic_heat_3d_capped
+171/240 Test  #67: toxal_fvm_layered_orthotropic_heat_3d_profile_ic0 ..........   Passed    0.01 sec
+        Start 138: toxal_optical_log_sensitivity_tests
+172/240 Test #155: toxal_semiconductor_sheet_charge_1d_tests ..................   Passed    0.01 sec
+        Start 157: toxal_semiconductor_drift_diffusion_1d_tests
+173/240 Test #187: toxal_optical_bloch_scan_1d_tests ..........................   Passed    0.01 sec
+174/240 Test  #65: toxal_fvm_layered_orthotropic_heat_3d_capped ...............   Passed    0.00 sec
+        Start 199: toxal_planar_photothermal_zero_irradiance
+        Start 188: toxal_optical_oblique_helmholtz_1d_tests
+175/240 Test #138: toxal_optical_log_sensitivity_tests ........................   Passed    0.00 sec
+        Start  40: toxal_ic0_deferred_overflow
+176/240 Test #199: toxal_planar_photothermal_zero_irradiance ..................   Passed    0.00 sec
+177/240 Test #156: toxal_optical_kerr_helmholtz_1d_tests ......................   Passed    0.01 sec
+        Start 119: toxal_optics_small_index_tests
+        Start 198: toxal_planar_photothermal_demo
+178/240 Test #157: toxal_semiconductor_drift_diffusion_1d_tests ...............   Passed    0.01 sec
+        Start 229: toxal_electrostatics_3d_smoke
+179/240 Test  #40: toxal_ic0_deferred_overflow ................................   Passed    0.01 sec
+180/240 Test #188: toxal_optical_oblique_helmholtz_1d_tests ...................   Passed    0.01 sec
+        Start 204: toxal_gmsh_diffusion_3d_smoke
+        Start  63: toxal_fvm_layered_orthotropic_heat_3d_mg
+181/240 Test #119: toxal_optics_small_index_tests .............................   Passed    0.01 sec
+        Start 208: toxal_tagged_wall_smoke
+182/240 Test #198: toxal_planar_photothermal_demo .............................   Passed    0.01 sec
+        Start 126: toxal_optical_repeated_stack_log_tests
+183/240 Test #229: toxal_electrostatics_3d_smoke ..............................   Passed    0.01 sec
+184/240 Test #204: toxal_gmsh_diffusion_3d_smoke ..............................   Passed    0.00 sec
+        Start 230: toxal_electrothermal_3d_smoke
+        Start 209: toxal_tagged_heating_smoke
+185/240 Test #208: toxal_tagged_wall_smoke ....................................   Passed    0.00 sec
+186/240 Test  #63: toxal_fvm_layered_orthotropic_heat_3d_mg ...................   Passed    0.01 sec
+        Start 212: toxal_jump_report_rejects_mesh_only
+        Start  64: toxal_fvm_layered_orthotropic_heat_3d_ic0
+187/240 Test #126: toxal_optical_repeated_stack_log_tests .....................   Passed    0.01 sec
+188/240 Test #230: toxal_electrothermal_3d_smoke ..............................   Passed    0.00 sec
+189/240 Test #209: toxal_tagged_heating_smoke .................................   Passed    0.00 sec
+        Start 207: toxal_gmsh_named_tensor_smoke
+        Start  61: toxal_fvm_layered_transient_3d_capped
+        Start 210: toxal_tagged_flux_report_smoke
+190/240 Test #212: toxal_jump_report_rejects_mesh_only ........................   Passed    0.01 sec
+191/240 Test  #64: toxal_fvm_layered_orthotropic_heat_3d_ic0 ..................   Passed    0.01 sec
+192/240 Test #207: toxal_gmsh_named_tensor_smoke ..............................   Passed    0.00 sec
+193/240 Test  #61: toxal_fvm_layered_transient_3d_capped ......................   Passed    0.00 sec
+        Start 185: toxal_optical_bloch_1d_tests
+        Start 227: toxal_tabulated_thermal_material_3d_rejects_out_of_range
+        Start 147: toxal_optics_oblique_critical_tests
+        Start 228: toxal_transient_heat_3d_smoke
+194/240 Test #210: toxal_tagged_flux_report_smoke .............................   Passed    0.01 sec
+195/240 Test #227: toxal_tabulated_thermal_material_3d_rejects_out_of_range ...   Passed    0.00 sec
+        Start 120: toxal_optical_log_stack_tests
+        Start 197: toxal_coherent_two_port_tm_demo
+196/240 Test #147: toxal_optics_oblique_critical_tests ........................   Passed    0.01 sec
+197/240 Test #185: toxal_optical_bloch_1d_tests ...............................   Passed    0.01 sec
+        Start 144: toxal_semiconductor_terminal_response_1d_tests
+        Start  66: toxal_fvm_layered_orthotropic_heat_3d_profile_mg
+198/240 Test #120: toxal_optical_log_stack_tests ..............................   Passed    0.00 sec
+199/240 Test #197: toxal_coherent_two_port_tm_demo ............................   Passed    0.00 sec
+200/240 Test #228: toxal_transient_heat_3d_smoke ..............................   Passed    0.01 sec
+        Start 135: toxal_anisotropic_laminate_static_tests
+        Start 196: toxal_coherent_two_port_te_demo
+        Start 216: toxal_gmsh_mesh_quality_msh41_smoke
+201/240 Test #144: toxal_semiconductor_terminal_response_1d_tests .............   Passed    0.01 sec
+202/240 Test  #66: toxal_fvm_layered_orthotropic_heat_3d_profile_mg ...........   Passed    0.00 sec
+203/240 Test #135: toxal_anisotropic_laminate_static_tests ....................   Passed    0.00 sec
+        Start 169: toxal_radiative_steady_heat_2d_tests
+        Start 206: toxal_gmsh41_named_groups_smoke
+        Start 128: toxal_optical_graded_stack_tests
+204/240 Test #196: toxal_coherent_two_port_te_demo ............................   Passed    0.01 sec
+205/240 Test #216: toxal_gmsh_mesh_quality_msh41_smoke ........................   Passed    0.00 sec
+        Start 214: toxal_gmsh_mesh_quality_smoke
+        Start 213: toxal_energy_balance_3d_smoke
+206/240 Test #206: toxal_gmsh41_named_groups_smoke ............................   Passed    0.00 sec
+207/240 Test #169: toxal_radiative_steady_heat_2d_tests .......................   Passed    0.01 sec
+        Start 189: toxal_coherent_two_port_tests
+        Start 123: toxal_optical_log_frequency_sensitivity_tests
+208/240 Test #128: toxal_optical_graded_stack_tests ...........................   Passed    0.01 sec
+209/240 Test #214: toxal_gmsh_mesh_quality_smoke ..............................   Passed    0.00 sec
+210/240 Test #213: toxal_energy_balance_3d_smoke ..............................   Passed    0.00 sec
+        Start 211: toxal_interior_jumps_3d_smoke
+        Start 136: toxal_optical_complex_bloch_log_tests
+        Start 190: toxal_photothermal_1d_tests
+211/240 Test #189: toxal_coherent_two_port_tests ..............................   Passed    0.01 sec
+212/240 Test #123: toxal_optical_log_frequency_sensitivity_tests ..............   Passed    0.01 sec
+213/240 Test #211: toxal_interior_jumps_3d_smoke ..............................   Passed    0.00 sec
+        Start 140: toxal_optics_reference_tests
+        Start 205: toxal_gmsh_named_groups_smoke
+        Start 125: toxal_optical_incoherent_transport_tests
+214/240 Test #136: toxal_optical_complex_bloch_log_tests ......................   Passed    0.01 sec
+215/240 Test #190: toxal_photothermal_1d_tests ................................   Passed    0.00 sec
+216/240 Test #140: toxal_optics_reference_tests ...............................   Passed    0.00 sec
+        Start 130: toxal_optical_conductive_sheet_stack_tests
+        Start 215: toxal_gmsh_mesh_quality_gate_reject
+        Start  68: toxal_fvm_layered_orthotropic_heat_3d_profile_capped
+217/240 Test #205: toxal_gmsh_named_groups_smoke ..............................   Passed    0.01 sec
+218/240 Test #125: toxal_optical_incoherent_transport_tests ...................   Passed    0.00 sec
+219/240 Test #130: toxal_optical_conductive_sheet_stack_tests .................   Passed    0.00 sec
+        Start 146: toxal_optical_plasmon_stability_tests
+        Start 176: toxal_driven_lorentz_energy_1d_tests
+        Start 127: toxal_optical_uniaxial_log_stack_tests
+220/240 Test #215: toxal_gmsh_mesh_quality_gate_reject ........................   Passed    0.01 sec
+221/240 Test  #68: toxal_fvm_layered_orthotropic_heat_3d_profile_capped .......   Passed    0.00 sec
+        Start 122: toxal_optical_oblique_log_sensitivity_tests
+        Start 121: toxal_optical_oblique_layer_absorption_log_tests
+222/240 Test #146: toxal_optical_plasmon_stability_tests ......................   Passed    0.00 sec
+223/240 Test #127: toxal_optical_uniaxial_log_stack_tests .....................   Passed    0.00 sec
+224/240 Test #176: toxal_driven_lorentz_energy_1d_tests .......................   Passed    0.00 sec
+        Start 191: toxal_helmholtz_power_audit_tests
+        Start 233: toxal_gmsh_transient_heat_3d_smoke
+        Start 234: toxal_gmsh_transient_heat_3d_named_groups_smoke
+225/240 Test #122: toxal_optical_oblique_log_sensitivity_tests ................   Passed    0.01 sec
+226/240 Test #121: toxal_optical_oblique_layer_absorption_log_tests ...........   Passed    0.00 sec
+        Start 186: toxal_optical_bloch_slope_1d_tests
+        Start  74: toxal_fvm_cell_transfer_3d_reference
+227/240 Test #191: toxal_helmholtz_power_audit_tests ..........................   Passed    0.01 sec
+228/240 Test #233: toxal_gmsh_transient_heat_3d_smoke .........................   Passed    0.00 sec
+229/240 Test #234: toxal_gmsh_transient_heat_3d_named_groups_smoke ............   Passed    0.00 sec
+        Start 235: toxal_gmsh_transient_heat_3d_msh41_smoke
+        Start 124: toxal_optical_coherent_absorption_tests
+        Start 177: toxal_lorentz_local_exact_1d_tests
+230/240 Test #186: toxal_optical_bloch_slope_1d_tests .........................   Passed    0.01 sec
+231/240 Test  #74: toxal_fvm_cell_transfer_3d_reference .......................   Passed    0.01 sec
+232/240 Test #235: toxal_gmsh_transient_heat_3d_msh41_smoke ...................   Passed    0.00 sec
+        Start 145: toxal_laminate_effective_medium_tests
+        Start 131: toxal_optical_circular_polarization_log_tests
+        Start 151: toxal_optical_inverse_design_tests
+233/240 Test #124: toxal_optical_coherent_absorption_tests ....................   Passed    0.01 sec
+234/240 Test #177: toxal_lorentz_local_exact_1d_tests .........................   Passed    0.01 sec
+235/240 Test #145: toxal_laminate_effective_medium_tests ......................   Passed    0.00 sec
+        Start 139: toxal_optical_layer_absorption_log_tests
+236/240 Test #131: toxal_optical_circular_polarization_log_tests ..............   Passed    0.00 sec
+237/240 Test #151: toxal_optical_inverse_design_tests .........................   Passed    0.00 sec
+238/240 Test #139: toxal_optical_layer_absorption_log_tests ...................   Passed    0.00 sec
+239/240 Test   #9: toxal_thermal_exponential_storage_integrated ...............   Passed   19.18 sec
+240/240 Test   #5: toxal_unit_tests ...........................................   Passed   26.98 sec
+
+100% tests passed out of 240
+
+Label Time Summary:
+thermal_fvm      =   0.10 sec*proc (13 tests)
+thermal_m1       =   0.89 sec*proc (2 tests)
+thermal_m2       =  62.08 sec*proc (52 tests)
+thermal_m4       =   0.30 sec*proc (1 test)
+thermal_scale    =   0.34 sec*proc (1 test)
+
+Total Test time (real) =  26.99 sec
