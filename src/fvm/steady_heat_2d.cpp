@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <numeric>
 #include <memory>
 #include <span>
 #include <stdexcept>
@@ -305,6 +306,163 @@ TransientHeat2DResult solve_transient_heat_2d(const TransientHeat2DProblem& p,
         old_outward=new_outward;
     }
     out.factor_builds=cg.factor_builds();
+    return out;
+}
+
+namespace {
+constexpr long double stefan_boltzmann_W_m2_K4=5.670374419e-8L;
+struct NonlinearHeatFace {
+    std::size_t side,index,cell,storage_index;
+    bool xface;
+    double area,G,film,emissivity,air,radiation;
+};
+struct FaceResolutionFailure:std::runtime_error{using std::runtime_error::runtime_error;};
+RadiativeFaceAudit2D solve_surface(const NonlinearHeatFace& f,double tc,const RadiativeSteadyHeat2DOptions& o){
+    const long double G=f.G,A=f.area,h=f.film,b=stefan_boltzmann_W_m2_K4*f.emissivity;
+    const long double ta=f.air,tr=f.radiation;
+    auto convection=[&](long double t){return A*h*(t-ta);};
+    auto radiation=[&](long double t){return A*b*(t-tr)*(t+tr)*(t*t+tr*tr);};
+    auto H=[&](long double t){return A*(h+4*b*t*t*t);};
+    const auto accept=[&](long double root,std::size_t it)->std::optional<RadiativeFaceAudit2D>{
+        // Re-evaluate the surface equation at the returned binary64 value,
+        // not only at an unreported extended-precision internal iterate.
+        const double ts=checked(root);
+        const long double qc=G*(static_cast<long double>(tc)-ts),qv=convection(ts),qr=radiation(ts),q=qv+qr;
+        const long double defect=qc-q,scale=std::max({std::abs(qc),std::abs(qv)+std::abs(qr),std::abs(q)});
+        if(!std::isfinite(defect)||std::abs(defect)>std::max(static_cast<long double>(o.absolute_face_residual_W),
+            o.relative_face_residual*scale))return {};
+        const long double hh=H(ts),tangent=hh>0?1/(1/G+1/hh):0;
+        const double derivative=checked(tangent);
+        if(!(derivative>0))throw FaceResolutionFailure("Radiative face tangent is not representably positive.");
+        return RadiativeFaceAudit2D{f.side,f.index,f.cell,tc,ts,f.area,checked(qc),checked(qv),checked(qr),
+                                checked(q),checked(defect),derivative,it};
+    };
+    long double lo=std::min({static_cast<long double>(tc),ta,tr}),hi=std::max({static_cast<long double>(tc),ta,tr});
+    long double t=std::midpoint(lo,hi);
+    for(std::size_t i=0;i<o.maximum_face_iterations;++i){
+        if(auto a=accept(t,i+1))return *a;
+        const auto value=G*(t-tc)+convection(t)+radiation(t);
+        if(!std::isfinite(value))throw FaceResolutionFailure("Radiative surface residual overflow.");
+        if(value>0)hi=t;else lo=t;
+        const long double next=t-value/(G+H(t));
+        const long double midpoint=std::midpoint(lo,hi);
+        t=std::isfinite(next)&&next>lo&&next<hi?next:midpoint;
+        if(lo==hi||midpoint==lo||midpoint==hi){
+            if(auto a=accept(lo,i+1))return *a;
+            if(auto a=accept(hi,i+1))return *a;
+            break;
+        }
+    }
+    throw FaceResolutionFailure("Radiative surface closure not resolved at reported binary64 temperature.");
+}
+struct RadiativeEvaluation {
+    std::vector<double> x,y,residual;
+    std::vector<RadiativeFaceAudit2D> faces;
+    double norm{},maximum{},limit{},generated{},outward{};
+};
+}
+RadiativeSteadyHeat2DResult solve_radiative_steady_heat_2d(
+    const SteadyHeat2DProblem& p,const std::array<std::optional<ConvectionRadiationBoundary2D>,4>& nonlinear,
+    std::span<const double> initial,const RadiativeSteadyHeat2DOptions& o){
+    if(p.geometric_multigrid||!positive(o.minimum_temperature_K)||!positive(o.maximum_temperature_K)||
+       !(o.minimum_temperature_K<o.maximum_temperature_K)||!positive(o.absolute_cell_residual_W)||
+       !std::isfinite(o.relative_cell_residual)||o.relative_cell_residual<0||o.relative_cell_residual>=1||
+       !positive(o.absolute_face_residual_W)||!std::isfinite(o.relative_face_residual)||o.relative_face_residual<0||
+       o.relative_face_residual>=1||o.maximum_newton_steps>10000||!o.maximum_backtracks||o.maximum_backtracks>100||
+       !o.maximum_face_iterations||o.maximum_face_iterations>10000)
+        throw std::invalid_argument("Invalid radiative finite-volume controls.");
+    const auto in_range=[&](double t){return std::isfinite(t)&&t>=o.minimum_temperature_K&&t<=o.maximum_temperature_K;};
+    bool nonlinear_anchor=false;
+    for(std::size_t i=0;i<4;++i)if(nonlinear[i]){
+        const auto& r=*nonlinear[i];const auto& b=p.boundary[i];
+        if(b.kind!=HeatBoundaryKind::OutwardFlux||b.value||!std::isfinite(r.film_W_m2_K)||r.film_W_m2_K<0||
+           !std::isfinite(r.emissivity)||r.emissivity<0||r.emissivity>1||
+           (r.film_W_m2_K==0&&r.emissivity==0)||!in_range(r.convection_ambient_K)||!in_range(r.radiation_ambient_K))
+            throw std::invalid_argument("Invalid or conflicting radiative finite-volume side.");
+        nonlinear_anchor=true;
+    }
+    auto g=prepare(p,!nonlinear_anchor);
+    const auto nx=g.nx,ny=g.ny,n=nx*ny;
+    if(initial.size()!=n||!std::all_of(initial.begin(),initial.end(),in_range))
+        throw std::invalid_argument("Radiative solve requires one positive in-range initial temperature per cell.");
+    for(const auto* v:{&g.west,&g.east,&g.south,&g.north})for(const auto& f:*v)
+        if(f.conductance>0&&!in_range(f.reference))throw std::invalid_argument("Prescribed thermal reference outside declared range.");
+    RadiativeSteadyHeat2DResult out;
+    try{
+        const auto dx=p.width_m/static_cast<double>(nx),dy=p.height_m/static_cast<double>(ny);
+        const auto ax=checked(static_cast<long double>(dy)*p.depth_m),ay=checked(static_cast<long double>(dx)*p.depth_m);
+        std::vector<NonlinearHeatFace> faces;
+        for(std::size_t side=0;side<4;++side)if(nonlinear[side]){
+            const auto r=*nonlinear[side];const bool xf=side<2;
+            const double area=xf?ax:ay,half=xf?dx/2:dy/2;
+            for(std::size_t j=0;j<(xf?ny:nx);++j){
+                const auto cell=side==0?g.cell(0,j):side==1?g.cell(nx-1,j):side==2?g.cell(j,0):g.cell(j,ny-1);
+                const auto storage=side==0?g.xf(0,j):side==1?g.xf(nx,j):side==2?g.cell(j,0):g.cell(j,ny);
+                const auto G=checked(static_cast<long double>(area)*p.conductivity_W_m_K[cell]/half);
+                if(!positive(G))throw FaceResolutionFailure("Radiative conductive half-cell conductance is not positive.");
+                faces.push_back({side,j,cell,storage,xf,area,G,r.film_W_m2_K,r.emissivity,r.convection_ambient_K,r.radiation_ambient_K});
+            }
+        }
+        auto evaluate=[&](std::span<const double> t){
+            RadiativeEvaluation e;e.x.resize(g.gx.size());e.y.resize(g.gy.size());e.residual.resize(n);
+            (void)write_flux(g,t,e.x,e.y);
+            for(const auto& face:faces){
+                auto a=solve_surface(face,t[face.cell],o);const auto sign=face.side==0||face.side==2?-1.:1.;
+                (face.xface?e.x:e.y)[face.storage_index]=sign*a.outward_total_W;e.faces.push_back(a);
+            }
+            long double sum=0,maxr=0,scale=0,total=0,outer=0;
+            for(std::size_t j=0;j<ny;++j)for(std::size_t i=0;i<nx;++i){
+                const auto c=g.cell(i,j);const double heat=generated(p,g,c);total+=heat;
+                const auto net=outward_cell(g,e.x,e.y,i,j);
+                const long double r=net-heat;
+                e.residual[c]=checked(r);sum+=r*r;maxr=std::max(maxr,std::abs(r));scale=std::max(scale,std::abs(static_cast<long double>(heat)));
+            }
+            for(double q:e.x)scale=std::max(scale,std::abs(static_cast<long double>(q)));
+            for(double q:e.y)scale=std::max(scale,std::abs(static_cast<long double>(q)));
+            for(std::size_t j=0;j<ny;++j)outer+=static_cast<long double>(e.x[g.xf(nx,j)])-e.x[g.xf(0,j)];
+            for(std::size_t i=0;i<nx;++i)outer+=static_cast<long double>(e.y[g.cell(i,ny)])-e.y[g.cell(i,0)];
+            e.norm=checked(std::sqrt(sum));e.maximum=checked(maxr);e.limit=checked(std::max(static_cast<long double>(o.absolute_cell_residual_W),o.relative_cell_residual*scale));
+            e.generated=checked(total);e.outward=checked(outer);return e;
+        };
+        std::vector<double> t(initial.begin(),initial.end());auto current=evaluate(t);
+        for(std::size_t it=0;;++it){
+            RadiativeNewtonStep2D row{current.norm,current.maximum,current.limit,0,0};
+            if(current.maximum<=current.limit){
+                out.history.push_back(row);out.status=RadiativeSteadyHeat2DStatus::Converged;
+                out.temperature_K=std::move(t);out.x_face_heat_W=std::move(current.x);out.y_face_heat_W=std::move(current.y);
+                out.nonlinear_faces=std::move(current.faces);out.generated_heat_W=current.generated;out.outward_heat_W=current.outward;
+                out.signed_balance_defect_W=checked(static_cast<long double>(current.generated)-current.outward);out.max_cell_balance_defect_W=current.maximum;return out;
+            }
+            if(it>=o.maximum_newton_steps){out.history.push_back(row);out.status=RadiativeSteadyHeat2DStatus::NewtonLimit;out.diagnostic="Radiative Newton step budget reached.";return out;}
+            auto jacobian=g;
+            for(std::size_t k=0;k<faces.size();++k)
+                (faces[k].xface?jacobian.gx:jacobian.gy)[faces[k].storage_index]=current.faces[k].tangent_W_K;
+            auto J=assemble(p,jacobian,1,{},{});
+            std::vector<double> rhs(n);for(std::size_t k=0;k<n;++k)rhs[k]=-current.residual[k];
+            const auto delta=linalg::solve_conjugate_gradient(J,rhs,o.linear_solver);row.linear_iterations=delta.iterations;
+            if(!delta.converged){out.history.push_back(row);out.status=RadiativeSteadyHeat2DStatus::LinearFailure;out.diagnostic=delta.message;return out;}
+            double step=1.;bool accepted=false;
+            for(std::size_t b=0;b<o.maximum_backtracks;++b,step*=.5){
+                std::vector<double> trial(n);bool valid=true;
+                for(std::size_t k=0;k<n;++k){
+                    const long double v=static_cast<long double>(t[k])+step*delta.solution[k];
+                    if(v<o.minimum_temperature_K||v>o.maximum_temperature_K||!std::isfinite(v)){valid=false;break;}
+                    trial[k]=static_cast<double>(v);
+                }
+                if(!valid)continue;
+                try{
+                    auto q=evaluate(trial);
+                    if(q.norm<current.norm){t=std::move(trial);current=std::move(q);row.accepted_step=step;accepted=true;break;}
+                }catch(const FaceResolutionFailure&){continue;}
+            }
+            out.history.push_back(row);
+            if(!accepted){out.status=RadiativeSteadyHeat2DStatus::LineSearchFailed;out.diagnostic="No residual-reducing in-range Newton trial resolved.";return out;}
+        }
+    }catch(const FaceResolutionFailure& e){out.status=RadiativeSteadyHeat2DStatus::FaceResolutionFailure;out.diagnostic=e.what();}
+    catch(const std::overflow_error& e){out.status=RadiativeSteadyHeat2DStatus::NumericalFailure;out.diagnostic=e.what();}
+    // In particular, a failed final audit never leaves a partially exposed field.
+    out.temperature_K.clear();out.x_face_heat_W.clear();out.y_face_heat_W.clear();out.nonlinear_faces.clear();
+    out.generated_heat_W=out.outward_heat_W=out.signed_balance_defect_W=out.max_cell_balance_defect_W=0.;
     return out;
 }
 

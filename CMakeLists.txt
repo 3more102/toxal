@@ -30,6 +30,7 @@ add_library(toxal_core
     src/linalg/csr_parallel_matvec.cpp
     src/linalg/algebraic_multigrid.cpp
     src/linalg/conjugate_gradient.cpp
+    src/linalg/reliable_cg_refinement.cpp
     src/linalg/incomplete_cholesky.cpp
     src/linalg/incomplete_lu.cpp
     src/linalg/additive_schwarz.cpp
@@ -99,6 +100,7 @@ add_library(toxal_core
     src/physics/scalar_cavity_spectral_order_2d.cpp
     src/physics/scalar_cavity_tracking_2d.cpp
     src/fem/equilibrated_flux_3d.cpp
+    src/fem/rt1_flux_3d.cpp
     src/physics/maxwell_closed_response_3d.cpp
     src/physics/maxwell_closed_error_bound_3d.cpp
     src/physics/optical_kerr_helmholtz_1d.cpp
@@ -319,6 +321,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_csr_parallel_matvec.cpp
         tests/test_algebraic_multigrid.cpp
         tests/test_conjugate_gradient.cpp
+        tests/test_reliable_cg_refinement.cpp
         tests/test_incomplete_cholesky.cpp
         tests/test_incomplete_lu.cpp
         tests/test_additive_schwarz.cpp
@@ -331,6 +334,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_adaptive_waveguide_2d.cpp
         tests/test_scalar_cavity_tracking_2d.cpp
         tests/test_equilibrated_flux_3d.cpp
+        tests/test_rt1_flux_3d.cpp
         tests/test_recycled_coarse_cg.cpp
         tests/test_partitioned_csr.cpp
         tests/test_scalar_model_uncertainty_1d.cpp
@@ -346,6 +350,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_poisson_1d_p2.cpp
         tests/test_diffusion_2d.cpp
         tests/test_fvm_steady_heat_2d.cpp
+        tests/test_radiative_steady_heat_2d.cpp
         tests/test_fvm_steady_heat_3d.cpp
         tests/test_fvm_conservative_transfer_3d.cpp
         tests/test_fvm_transient_heat_2d.cpp
@@ -371,6 +376,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_waveguide_mode_tracking_2d.cpp
         tests/test_diffusion_3d.cpp
         tests/test_diffusion_matrix_free_3d.cpp
+        tests/test_diffusion_tensor_matrix_free_3d.cpp
         tests/test_diffusion_sensitivity_3d.cpp
         tests/test_thermal_layout_optimization_3d.cpp
         tests/test_diffusion_3d_reduced_constraints.cpp
@@ -1151,6 +1157,13 @@ if(TOXAL_BUILD_TESTS)
     toxal_enable_warnings(toxal_electrothermal_reduced_basis_3d_reference)
     toxal_assert_unique_target_sources(toxal_electrothermal_reduced_basis_3d_reference)
     add_test(NAME toxal_electrothermal_reduced_basis_3d_reference COMMAND toxal_electrothermal_reduced_basis_3d_reference)
+    add_executable(toxal_radiative_steady_heat_2d_tests tests/test_main.cpp tests/test_radiative_steady_heat_2d.cpp)
+    target_link_libraries(toxal_radiative_steady_heat_2d_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_radiative_steady_heat_2d_tests)
+    add_test(NAME toxal_radiative_steady_heat_2d_tests COMMAND toxal_radiative_steady_heat_2d_tests)
+    add_executable(toxal_radiative_steady_heat_2d_benchmark verification/experiments/radiative_steady_heat_2d/driver.cpp)
+    target_link_libraries(toxal_radiative_steady_heat_2d_benchmark PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_radiative_steady_heat_2d_benchmark)
     add_executable(toxal_nested_thermal_reduced_basis_3d_tests
         tests/test_main.cpp tests/test_nested_thermal_reduced_basis_3d.cpp)
     target_link_libraries(toxal_nested_thermal_reduced_basis_3d_tests PRIVATE TOXAL::Core)
@@ -1542,3 +1555,9 @@ install(FILES
     "${CMAKE_CURRENT_BINARY_DIR}/TOXALConfigVersion.cmake"
     DESTINATION "${TOXAL_INSTALL_CMAKE_DIR}"
 )
+
+if(TOXAL_BUILD_TESTS)
+    add_executable(toxal_rt1_flux_3d_reference tests/test_main.cpp tests/test_rt1_flux_3d.cpp tests/test_equilibrated_flux_3d.cpp)
+    target_link_libraries(toxal_rt1_flux_3d_reference PRIVATE toxal_core)
+    add_test(NAME toxal_rt1_flux_3d_reference COMMAND toxal_rt1_flux_3d_reference)
+endif()
