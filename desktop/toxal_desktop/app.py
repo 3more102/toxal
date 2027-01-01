@@ -20,7 +20,7 @@ from zlib import error as CompressionError
 from PySide6.QtCore import QIODevice, QProcess, QSaveFile, QSettings, Qt, QTimer, Signal, Slot
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (
-    QApplication, QFileDialog, QLabel, QMainWindow, QMessageBox, QPlainTextEdit,
+    QApplication, QFileDialog, QFrame, QLabel, QMainWindow, QMessageBox, QPlainTextEdit,
     QProgressBar, QSplitter, QToolBar, QVBoxLayout, QWidget,
 )
 
@@ -271,6 +271,27 @@ class PendingBoxStudy:
 
 
 @dataclass(frozen=True)
+class AcceptedBoxProvenance:
+    project: str
+    study: str
+    input_sha256: str
+    field_sha256: str
+    runner_sha256: str
+    warning: bool
+
+    def report_fields(self, state):
+        """Label accepted byte identities; none is a signature or physical validation."""
+        return {
+            "Project": self.project,
+            "Study": self.study,
+            "Result status": state,
+            "Accepted input SHA-256": self.input_sha256,
+            "Accepted VTK SHA-256": self.field_sha256,
+            "Accepted runner SHA-256": self.runner_sha256,
+        }
+
+
+@dataclass(frozen=True)
 class PendingFieldValidation:
     future: Future
     stop: Event
@@ -359,6 +380,7 @@ class Window(QMainWindow):
         self.study_project = None
         self.study_output = None
         self.study_input_digest = self.study_field_digest = self.study_runner_sha256 = None
+        self.study_provenance = None
         self.vtk = None
         self.path = None
         self.project_fingerprint = None
@@ -372,6 +394,31 @@ class Window(QMainWindow):
         self.view = FieldView()
         self.summary = QLabel()
         self.summary.setWordWrap(True)
+        # A persistent result-state and identity strip is visible beside the
+        # field rather than relying on the transient status bar or export ZIP.
+        self.result_context = QFrame()
+        self.result_context.setFrameShape(QFrame.Shape.StyledPanel)
+        self.result_context.setFrameShadow(QFrame.Shadow.Plain)
+        context_layout = QVBoxLayout(self.result_context)
+        context_layout.setContentsMargins(8, 5, 8, 5)
+        context_layout.setSpacing(2)
+        self.result_state = QLabel()
+        self.result_state.setTextFormat(Qt.TextFormat.PlainText)
+        self.result_state.setWordWrap(True)
+        state_font = self.result_state.font()
+        state_font.setBold(True)
+        self.result_state.setFont(state_font)
+        self.result_state.setAccessibleName("Thermal result status")
+        self.result_identity = QLabel()
+        self.result_identity.setTextFormat(Qt.TextFormat.PlainText)
+        self.result_identity.setWordWrap(True)
+        self.result_identity.setAccessibleName("Accepted thermal result provenance")
+        selectable = (Qt.TextInteractionFlag.TextSelectableByMouse |
+                      Qt.TextInteractionFlag.TextSelectableByKeyboard)
+        self.result_state.setTextInteractionFlags(selectable)
+        self.result_identity.setTextInteractionFlags(selectable)
+        context_layout.addWidget(self.result_state)
+        context_layout.addWidget(self.result_identity)
         self.result_notice = QLabel("Showing the previous accepted study. The latest solve did not complete.")
         self.result_notice.setWordWrap(True)
         self.result_notice.hide()
@@ -387,6 +434,7 @@ class Window(QMainWindow):
         self.mesh_details.hide()
         result = QWidget()
         layout = QVBoxLayout(result)
+        layout.addWidget(self.result_context)
         layout.addWidget(self.view, 1)
         layout.addWidget(self.summary)
         layout.addWidget(self.result_notice)
@@ -473,6 +521,45 @@ class Window(QMainWindow):
         self.activity.setVisible(not idle)
         name = self.path.name if self.path else "Untitled"
         self.setWindowTitle(f"{name}{' *' if self.dirty else ''} — {DISPLAY_NAME}")
+        self._refresh_result_context()
+
+    def _accepted_result_state(self):
+        current = self.study_provenance
+        if current is None:
+            return ("Solving — awaiting accepted result" if self.pending_study is not None
+                    else "No accepted thermal result — Solve (F5)")
+        if self.pending_study is not None:
+            state = "Previous accepted result — new solve in progress"
+        elif not self.result_notice.isHidden():
+            state = "Previous accepted result — latest solve did not complete"
+        else:
+            state = "Accepted result"
+        return state + (" — see numerical warning" if current.warning else "")
+
+    def _refresh_result_context(self):
+        state = self._accepted_result_state()
+        self.result_state.setText(state)
+        self.result_state.setAccessibleDescription(state)
+        provenance = self.study_provenance
+        self.result_identity.setVisible(provenance is not None)
+        if provenance is None:
+            self.result_identity.clear()
+            self.result_identity.setToolTip("")
+            self.result_identity.setAccessibleDescription("")
+            return
+        self.result_identity.setText(
+            f"{provenance.project} / {provenance.study}  ·  "
+            f"Input {provenance.input_sha256[:12]}  ·  "
+            f"VTK {provenance.field_sha256[:12]}  ·  "
+            f"Runner {provenance.runner_sha256[:12]}"
+        )
+        full = "\n".join(f"{key}: {value}" for key, value in
+                         provenance.report_fields(state).items())
+        # These are the bytes accepted at solve completion. They do not
+        # identify a newly selected runner or assert authenticity.
+        full += "\nUse Copy study summary for full byte identifiers."
+        self.result_identity.setToolTip(full)
+        self.result_identity.setAccessibleDescription(full)
 
     @Slot(bool)
     def _probe_export_controls(self, _available=False):
@@ -486,6 +573,8 @@ class Window(QMainWindow):
         self.result_notice.hide()
         self.study_project = self.vtk = self.study_output = None
         self.study_input_digest = self.study_field_digest = self.study_runner_sha256 = None
+        self.study_provenance = None
+        self._refresh_result_context()
         if self.study_workspace is not None:
             self.study_workspace.cleanup()
             self.study_workspace = None
@@ -985,6 +1074,11 @@ class Window(QMainWindow):
         self.view.set_field(field)
         self.study_output = accepted_output
         self.study_field_digest = field.source_digest
+        self.study_provenance = AcceptedBoxProvenance(
+            data["project"], data["study"], pending.input_digest["sha256"],
+            field.source_digest["sha256"], pending.runner_sha256,
+            bool(residual_warning or (data["iterations"] == 0 and initial > 0)),
+        )
         self.summary.setText(summary)
         self.result_notice.hide()
         self.console.setPlainText("\n".join(output))
@@ -1043,9 +1137,12 @@ class Window(QMainWindow):
     def copy_study_summary(self):
         if not self.copy_summary_action.isEnabled():
             return
-        project = self.editor.fields["project"].text().strip()
-        study = self.editor.fields["study"].text().strip()
-        summary = f"Project: {project}\nStudy: {study}\n{self.summary.text()}"
+        provenance = self.study_provenance
+        if provenance is None:
+            return
+        report = provenance.report_fields(self._accepted_result_state())
+        summary = "\n".join(f"{key}: {value}" for key, value in report.items())
+        summary += "\n" + self.summary.text()
         if not self.result_notice.isHidden():
             summary += "\n" + self.result_notice.text()
         QApplication.clipboard().setText(summary)
@@ -1116,6 +1213,7 @@ class Window(QMainWindow):
         canvas = self.view.canvas
         axis = "xyz"[canvas.normal]
         appearance = (canvas.fill_plot, canvas.reference_scale)
+        result_state = self._accepted_result_state()
         filename = self._study_export_filename(f"slice-{axis}{canvas.level:03d}.png")
         destination = self._box_export_destination(
             self.slice_image_action, "Export temperature slice image", filename,
@@ -1124,6 +1222,9 @@ class Window(QMainWindow):
             return
         if (canvas.fill_plot, canvas.reference_scale) != appearance:
             self._export_error(destination, "Plot scale changed while choosing a filename; export again.")
+            return
+        if self._accepted_result_state() != result_state:
+            self._export_error(destination, "Result status changed while choosing a filename; export again.")
             return
         self.export_slice_image_to(destination)
 
@@ -1135,7 +1236,13 @@ class Window(QMainWindow):
             stamp = self._file_stamp(path)
             with tempfile.TemporaryDirectory(prefix="figure-", dir=self.workspace.name) as staging:
                 pending = Path(staging) / "slice.png"
-                image = self.view.canvas.report_image()
+                provenance = self.study_provenance
+                if provenance is None:
+                    raise ValueError("No accepted result provenance for the temperature slice.")
+                report = provenance.report_fields(self._accepted_result_state())
+                caption = (f"{report['Result status']}  |  Input {provenance.input_sha256[:12]}"
+                           f"  |  {provenance.project} / {provenance.study}")
+                image = self.view.canvas.report_image(provenance=report, caption=caption)
                 if not image.save(str(pending), "PNG"):
                     raise OSError("Could not encode the temperature slice as PNG.")
                 self._publish_checked_export(pending, path, stamp)

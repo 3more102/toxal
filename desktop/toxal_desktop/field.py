@@ -466,7 +466,7 @@ class SliceCanvas(QWidget):
             w, h = dx * scale, dy * scale
         return QRectF((self.width() - w) / 2, (self.height() - h) / 2 - 12, w, h)
 
-    def report_image(self):
+    def report_image(self, *, provenance=None, caption=None):
         """Render the accepted slice on a fixed white canvas for reports."""
         if self.field is None or self.image.isNull():
             raise ValueError("No accepted temperature slice to export.")
@@ -497,6 +497,9 @@ class SliceCanvas(QWidget):
         figure.setText("Clipped nodes", self.clip_label())
         figure.setText("Sampling", "Solved nodes; nearest-neighbor display; " +
                        ("locked reference scale." if self.reference_scale else "full-field temperature scale."))
+        if provenance is not None:
+            for key, value in provenance.items():
+                figure.setText(key, value)
         scale_note = ("Locked reference scale · clipped nodes: " + self.clip_label() +
                       " (end colors)" if self.reference_scale else
                       "Solved nodal values  |  Temperature scale covers the full field")
@@ -513,6 +516,16 @@ class SliceCanvas(QWidget):
             detail.setPixelSize(22)
             painter.setFont(detail)
             painter.drawText(QRectF(40, 78, 1120, 32), centered, plane)
+            if caption:
+                caption_font = QFont(detail)
+                caption_font.setPixelSize(15)
+                painter.setFont(caption_font)
+                # Keep essential state and model identifier at the left of
+                # the caption. Long IDs are elided visually, never in metadata.
+                visible = painter.fontMetrics().elidedText(
+                    caption, Qt.TextElideMode.ElideRight, 1120)
+                painter.drawText(QRectF(40, 108, 1120, 21), centered, visible)
+                painter.setFont(detail)
             painter.drawImage(plot, self.image, QRectF(.5, .5, self.w - 1, self.h - 1))
             painter.drawRect(plot)
             painter.drawText(QRectF(90, 626, 1020, 31), centered,
