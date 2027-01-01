@@ -1,0 +1,1754 @@
+[
+  {
+    "track": "G8T03",
+    "commit": "b65e952e7478fd0fbac253e53f3d22109930a443",
+    "tree": "f4f6a3ffc8f9a6b9dc5e758b2d0ff5a2e7ac232f",
+    "parent": "8d43f1a6553e469ba592fbf160cbf7e7f2fbebfb",
+    "path": "CMakeLists.txt",
+    "sha": "dd17c369cd53d8ea3a415cd7b8ef69ef9780c951"
+  },
+  {
+    "track": "G8T03",
+    "commit": "b65e952e7478fd0fbac253e53f3d22109930a443",
+    "tree": "f4f6a3ffc8f9a6b9dc5e758b2d0ff5a2e7ac232f",
+    "parent": "8d43f1a6553e469ba592fbf160cbf7e7f2fbebfb",
+    "path": "docs/OPTICAL_UNIAXIAL_LOG_STACK.md",
+    "sha": "f02fdc70e1ce036cb8abd8eadeb8401b22696cee"
+  },
+  {
+    "track": "G8T03",
+    "commit": "b65e952e7478fd0fbac253e53f3d22109930a443",
+    "tree": "f4f6a3ffc8f9a6b9dc5e758b2d0ff5a2e7ac232f",
+    "parent": "8d43f1a6553e469ba592fbf160cbf7e7f2fbebfb",
+    "path": "include/toxal/physics/optical_uniaxial_log_stack.hpp",
+    "sha": "5a1466ba0b33d1732990439541f73f9a54f6ba67"
+  },
+  {
+    "track": "G8T03",
+    "commit": "b65e952e7478fd0fbac253e53f3d22109930a443",
+    "tree": "f4f6a3ffc8f9a6b9dc5e758b2d0ff5a2e7ac232f",
+    "parent": "8d43f1a6553e469ba592fbf160cbf7e7f2fbebfb",
+    "path": "src/physics/optical_uniaxial_log_stack.cpp",
+    "sha": "acb097985a83b62010bb88a5fa82aa0437811230"
+  },
+  {
+    "track": "G8T03",
+    "commit": "b65e952e7478fd0fbac253e53f3d22109930a443",
+    "tree": "f4f6a3ffc8f9a6b9dc5e758b2d0ff5a2e7ac232f",
+    "parent": "8d43f1a6553e469ba592fbf160cbf7e7f2fbebfb",
+    "path": "tests/test_optical_uniaxial_log_stack.cpp",
+    "sha": "741e4747a4b9b7fd6eefc6c45550b905e157572c"
+  },
+  {
+    "track": "G8T03",
+    "commit": "b65e952e7478fd0fbac253e53f3d22109930a443",
+    "tree": "f4f6a3ffc8f9a6b9dc5e758b2d0ff5a2e7ac232f",
+    "parent": "8d43f1a6553e469ba592fbf160cbf7e7f2fbebfb",
+    "path": "verification/experiments/optical_uniaxial_log_stack/driver.cpp",
+    "sha": "e1de3b8a3b4d4551c1f31739f4df1c6cc56cc0b2"
+  },
+  {
+    "track": "G8T03",
+    "commit": "b65e952e7478fd0fbac253e53f3d22109930a443",
+    "tree": "f4f6a3ffc8f9a6b9dc5e758b2d0ff5a2e7ac232f",
+    "parent": "8d43f1a6553e469ba592fbf160cbf7e7f2fbebfb",
+    "path": "verification/experiments/optical_uniaxial_log_stack/oracle.py",
+    "sha": "2b977af5c2e3578f0288e924e606b9c4b9cf4198"
+  },
+  {
+    "track": "G8T03",
+    "commit": "b65e952e7478fd0fbac253e53f3d22109930a443",
+    "tree": "f4f6a3ffc8f9a6b9dc5e758b2d0ff5a2e7ac232f",
+    "parent": "8d43f1a6553e469ba592fbf160cbf7e7f2fbebfb",
+    "path": "verification/experiments/optical_uniaxial_log_stack/run.sh",
+    "sha": "e5064e09690bb4d7f4649f192719a20f36024934"
+  },
+  {
+    "track": "G8T04",
+    "commit": "9dc9d518d5913fcf1cf5b51930f076e180a67f29",
+    "tree": "bd30626cfb22607423d7c93a8861cd12f4cf526e",
+    "parent": "cbf8634830b33094e348df8a4f3909da305e7706",
+    "path": "CMakeLists.txt",
+    "sha": "600912c27a1eba3d3b964b4a510f8400ed052c11"
+  },
+  {
+    "track": "G8T04",
+    "commit": "9dc9d518d5913fcf1cf5b51930f076e180a67f29",
+    "tree": "bd30626cfb22607423d7c93a8861cd12f4cf526e",
+    "parent": "cbf8634830b33094e348df8a4f3909da305e7706",
+    "path": "include/toxal/linalg/passive_graph_harmonic_band.hpp",
+    "sha": "d6022291d06950876a4e6b7129df8a21b3295e06"
+  },
+  {
+    "track": "G8T04",
+    "commit": "9dc9d518d5913fcf1cf5b51930f076e180a67f29",
+    "tree": "bd30626cfb22607423d7c93a8861cd12f4cf526e",
+    "parent": "cbf8634830b33094e348df8a4f3909da305e7706",
+    "path": "src/linalg/passive_graph_harmonic_band.cpp",
+    "sha": "65fcf9b8e5659bf050b49d8a2d11bf0b6a65e4c5"
+  },
+  {
+    "track": "G8T04",
+    "commit": "9dc9d518d5913fcf1cf5b51930f076e180a67f29",
+    "tree": "bd30626cfb22607423d7c93a8861cd12f4cf526e",
+    "parent": "cbf8634830b33094e348df8a4f3909da305e7706",
+    "path": "tests/test_passive_graph_harmonic_band.cpp",
+    "sha": "a451c55ee7fb564dc9a3b93fc80d5b5c31b57eb8"
+  },
+  {
+    "track": "G8T04",
+    "commit": "9dc9d518d5913fcf1cf5b51930f076e180a67f29",
+    "tree": "bd30626cfb22607423d7c93a8861cd12f4cf526e",
+    "parent": "cbf8634830b33094e348df8a4f3909da305e7706",
+    "path": "verification/experiments/passive_graph_harmonic_band/README.md",
+    "sha": "de8178144f164144facfea3ca7c27011d923fe70"
+  },
+  {
+    "track": "G8T04",
+    "commit": "9dc9d518d5913fcf1cf5b51930f076e180a67f29",
+    "tree": "bd30626cfb22607423d7c93a8861cd12f4cf526e",
+    "parent": "cbf8634830b33094e348df8a4f3909da305e7706",
+    "path": "verification/experiments/passive_graph_harmonic_band/driver.cpp",
+    "sha": "7e0625b0eed187a6a07619d6e9b7e224a789f36c"
+  },
+  {
+    "track": "G8T04",
+    "commit": "9dc9d518d5913fcf1cf5b51930f076e180a67f29",
+    "tree": "bd30626cfb22607423d7c93a8861cd12f4cf526e",
+    "parent": "cbf8634830b33094e348df8a4f3909da305e7706",
+    "path": "verification/experiments/passive_graph_harmonic_band/run.sh",
+    "sha": "2cd08ff7cf21fccd3a36fce1b034c66c6efe2b52"
+  },
+  {
+    "track": "G8T04",
+    "commit": "9dc9d518d5913fcf1cf5b51930f076e180a67f29",
+    "tree": "bd30626cfb22607423d7c93a8861cd12f4cf526e",
+    "parent": "cbf8634830b33094e348df8a4f3909da305e7706",
+    "path": "verification/experiments/passive_graph_harmonic_band/verify.py",
+    "sha": "539ae26f976319d6e7491cfa06a1e20359946710"
+  },
+  {
+    "track": "G8T02",
+    "commit": "d53c86c19fc3c38ad08b12008a166e3369d29d50",
+    "tree": "aed1846d2dab312a01bda7099445fadd2e43b44f",
+    "parent": "fd20e588c065bb4a9d4edfdd9443a2435936c09a",
+    "path": "CMakeLists.txt",
+    "sha": "744607a0a0afb0d1ea444034389872aaba147e81"
+  },
+  {
+    "track": "G8T02",
+    "commit": "d53c86c19fc3c38ad08b12008a166e3369d29d50",
+    "tree": "aed1846d2dab312a01bda7099445fadd2e43b44f",
+    "parent": "fd20e588c065bb4a9d4edfdd9443a2435936c09a",
+    "path": "docs/CERTIFIED_AFFINE_ENVELOPE.md",
+    "sha": "a5000045a62b0eaa4e23c5e4e1c36fa8da8bb0f1"
+  },
+  {
+    "track": "G8T02",
+    "commit": "d53c86c19fc3c38ad08b12008a166e3369d29d50",
+    "tree": "aed1846d2dab312a01bda7099445fadd2e43b44f",
+    "parent": "fd20e588c065bb4a9d4edfdd9443a2435936c09a",
+    "path": "include/toxal/linalg/certified_affine_envelope.hpp",
+    "sha": "91feca3b993263851568d792c3f461771495b8c0"
+  },
+  {
+    "track": "G8T02",
+    "commit": "d53c86c19fc3c38ad08b12008a166e3369d29d50",
+    "tree": "aed1846d2dab312a01bda7099445fadd2e43b44f",
+    "parent": "fd20e588c065bb4a9d4edfdd9443a2435936c09a",
+    "path": "src/linalg/certified_affine_envelope.cpp",
+    "sha": "1a51c61aa1e7e4f75e9306019d256da266432f39"
+  },
+  {
+    "track": "G8T02",
+    "commit": "d53c86c19fc3c38ad08b12008a166e3369d29d50",
+    "tree": "aed1846d2dab312a01bda7099445fadd2e43b44f",
+    "parent": "fd20e588c065bb4a9d4edfdd9443a2435936c09a",
+    "path": "tests/test_certified_affine_envelope.cpp",
+    "sha": "f976949d5aff6f14ee4d0c314ac6aa60a9633ada"
+  },
+  {
+    "track": "G8T02",
+    "commit": "d53c86c19fc3c38ad08b12008a166e3369d29d50",
+    "tree": "aed1846d2dab312a01bda7099445fadd2e43b44f",
+    "parent": "fd20e588c065bb4a9d4edfdd9443a2435936c09a",
+    "path": "verification/experiments/certified_affine_envelope/driver.cpp",
+    "sha": "f2c2d4db3729cde10c5aa70a0f6687eb1373fd1b"
+  },
+  {
+    "track": "G8T02",
+    "commit": "d53c86c19fc3c38ad08b12008a166e3369d29d50",
+    "tree": "aed1846d2dab312a01bda7099445fadd2e43b44f",
+    "parent": "fd20e588c065bb4a9d4edfdd9443a2435936c09a",
+    "path": "verification/experiments/certified_affine_envelope/oracle.py",
+    "sha": "47d50880ae2d38d64be5a92cb6f14fbbc306a9a8"
+  },
+  {
+    "track": "G8T02",
+    "commit": "d53c86c19fc3c38ad08b12008a166e3369d29d50",
+    "tree": "aed1846d2dab312a01bda7099445fadd2e43b44f",
+    "parent": "fd20e588c065bb4a9d4edfdd9443a2435936c09a",
+    "path": "verification/experiments/certified_affine_envelope/run.sh",
+    "sha": "ea0d5f4a366ae1f9b22749a4ca9585d66f248610"
+  },
+  {
+    "track": "G8T01",
+    "commit": "ffca41bae0c2dfb6587005743bd75fdb7666d25d",
+    "tree": "9cbbb8a6fcb01a0348dc6becc231e7c8f69e8c47",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "CMakeLists.txt",
+    "sha": "77fd41cecb077be312cc07cce3bc0ede2741724e"
+  },
+  {
+    "track": "G8T01",
+    "commit": "ffca41bae0c2dfb6587005743bd75fdb7666d25d",
+    "tree": "9cbbb8a6fcb01a0348dc6becc231e7c8f69e8c47",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "README.md",
+    "sha": "ba20f410072c3787b2135161581ce5ec312607c9"
+  },
+  {
+    "track": "G8T01",
+    "commit": "ffca41bae0c2dfb6587005743bd75fdb7666d25d",
+    "tree": "9cbbb8a6fcb01a0348dc6becc231e7c8f69e8c47",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "docs/STATIONARY_ROBIN_QUADRATURE_3D.md",
+    "sha": "17678fb2b3e6fa3ef2b7fab4af3a1d5e7b024115"
+  },
+  {
+    "track": "G8T01",
+    "commit": "ffca41bae0c2dfb6587005743bd75fdb7666d25d",
+    "tree": "9cbbb8a6fcb01a0348dc6becc231e7c8f69e8c47",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "include/toxal/fem/diffusion_3d.hpp",
+    "sha": "f8e39d6fc0ac5c920285806ff4d36b33cd78213b"
+  },
+  {
+    "track": "G8T01",
+    "commit": "ffca41bae0c2dfb6587005743bd75fdb7666d25d",
+    "tree": "9cbbb8a6fcb01a0348dc6becc231e7c8f69e8c47",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "include/toxal/fem/energy_balance_3d.hpp",
+    "sha": "9c8ad6b541eb2296b5229fa92ca14b55698e1cf3"
+  },
+  {
+    "track": "G8T01",
+    "commit": "ffca41bae0c2dfb6587005743bd75fdb7666d25d",
+    "tree": "9cbbb8a6fcb01a0348dc6becc231e7c8f69e8c47",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "include/toxal/fem/simplex_quadrature.hpp",
+    "sha": "0148d9086d4f7237a83e8ca0e55267174f316c57"
+  },
+  {
+    "track": "G8T01",
+    "commit": "ffca41bae0c2dfb6587005743bd75fdb7666d25d",
+    "tree": "9cbbb8a6fcb01a0348dc6becc231e7c8f69e8c47",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "src/fem/conservative_face_heat_3d.cpp",
+    "sha": "84d7b30ed2a4c2305d4d88257cb9cf91ddc6da43"
+  },
+  {
+    "track": "G8T01",
+    "commit": "ffca41bae0c2dfb6587005743bd75fdb7666d25d",
+    "tree": "9cbbb8a6fcb01a0348dc6becc231e7c8f69e8c47",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "src/fem/diffusion_3d.cpp",
+    "sha": "2efdd88033865370281131ae9c5b541c3b7e3ff6"
+  },
+  {
+    "track": "G8T01",
+    "commit": "ffca41bae0c2dfb6587005743bd75fdb7666d25d",
+    "tree": "9cbbb8a6fcb01a0348dc6becc231e7c8f69e8c47",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "src/fem/energy_balance_3d.cpp",
+    "sha": "b85345c85c1a796fbf23917f3bbc3885f1284390"
+  },
+  {
+    "track": "G8T01",
+    "commit": "ffca41bae0c2dfb6587005743bd75fdb7666d25d",
+    "tree": "9cbbb8a6fcb01a0348dc6becc231e7c8f69e8c47",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "tests/test_stationary_robin_quadrature_3d.cpp",
+    "sha": "ccf50bd26d951f6ab263bdfd5ac40899270ec912"
+  },
+  {
+    "track": "G8T01",
+    "commit": "ffca41bae0c2dfb6587005743bd75fdb7666d25d",
+    "tree": "9cbbb8a6fcb01a0348dc6becc231e7c8f69e8c47",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/stationary_robin_quadrature_3d/SHA256SUMS",
+    "sha": "81484b054f8889d1e96b92b321a2d20eae18e450"
+  },
+  {
+    "track": "G8T01",
+    "commit": "ffca41bae0c2dfb6587005743bd75fdb7666d25d",
+    "tree": "9cbbb8a6fcb01a0348dc6becc231e7c8f69e8c47",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/stationary_robin_quadrature_3d/build.sh",
+    "sha": "aff87ae12ec41bc445c1c7f76acd5f6b6c0b8018"
+  },
+  {
+    "track": "G8T01",
+    "commit": "ffca41bae0c2dfb6587005743bd75fdb7666d25d",
+    "tree": "9cbbb8a6fcb01a0348dc6becc231e7c8f69e8c47",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/stationary_robin_quadrature_3d/driver.cpp",
+    "sha": "490a85d18f34efd7544c9cbbb117828c2e2cbd6f"
+  },
+  {
+    "track": "G8T01",
+    "commit": "ffca41bae0c2dfb6587005743bd75fdb7666d25d",
+    "tree": "9cbbb8a6fcb01a0348dc6becc231e7c8f69e8c47",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/stationary_robin_quadrature_3d/mutation-outcomes.txt",
+    "sha": "c95892cf26be5c4a2b7538669e729056d74ff530"
+  },
+  {
+    "track": "G8T01",
+    "commit": "ffca41bae0c2dfb6587005743bd75fdb7666d25d",
+    "tree": "9cbbb8a6fcb01a0348dc6becc231e7c8f69e8c47",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/stationary_robin_quadrature_3d/mutations.py",
+    "sha": "7b298f8d647bb35d8afc5751ecc46ef7a879f433"
+  },
+  {
+    "track": "G8T01",
+    "commit": "ffca41bae0c2dfb6587005743bd75fdb7666d25d",
+    "tree": "9cbbb8a6fcb01a0348dc6becc231e7c8f69e8c47",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/stationary_robin_quadrature_3d/reference-summary.txt",
+    "sha": "84a72a78595af282761b8dd52982fd2c593bd340"
+  },
+  {
+    "track": "G8T01",
+    "commit": "ffca41bae0c2dfb6587005743bd75fdb7666d25d",
+    "tree": "9cbbb8a6fcb01a0348dc6becc231e7c8f69e8c47",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/stationary_robin_quadrature_3d/science-summary.csv",
+    "sha": "6cbc22bc47b7b8a34bd58d6cc0c3df538a20de24"
+  },
+  {
+    "track": "G8T01",
+    "commit": "ffca41bae0c2dfb6587005743bd75fdb7666d25d",
+    "tree": "9cbbb8a6fcb01a0348dc6becc231e7c8f69e8c47",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/stationary_robin_quadrature_3d/verify.py",
+    "sha": "74210016a14103cfe4f8a0b387396b384b6ab89c"
+  },
+  {
+    "track": "G8T06",
+    "commit": "8105c5332391934732fe8d5f5b061268c8825107",
+    "tree": "7a65e99cddd21f37fb945daf04d0e01cf02dbf5a",
+    "parent": "9dc9d518d5913fcf1cf5b51930f076e180a67f29",
+    "path": "CMakeLists.txt",
+    "sha": "2a8d9a66e1d45a9ea308dd129d4af5b64c9d270a"
+  },
+  {
+    "track": "G8T06",
+    "commit": "8105c5332391934732fe8d5f5b061268c8825107",
+    "tree": "7a65e99cddd21f37fb945daf04d0e01cf02dbf5a",
+    "parent": "9dc9d518d5913fcf1cf5b51930f076e180a67f29",
+    "path": "include/toxal/linalg/passive_graph_harmonic_goal.hpp",
+    "sha": "ea972e960e59f292150ae3de866d68f1327d2cf5"
+  },
+  {
+    "track": "G8T06",
+    "commit": "8105c5332391934732fe8d5f5b061268c8825107",
+    "tree": "7a65e99cddd21f37fb945daf04d0e01cf02dbf5a",
+    "parent": "9dc9d518d5913fcf1cf5b51930f076e180a67f29",
+    "path": "src/linalg/passive_graph_harmonic_goal.cpp",
+    "sha": "eec5c1202a22fb7fae3a0b6f238f82608ceec1d1"
+  },
+  {
+    "track": "G8T06",
+    "commit": "8105c5332391934732fe8d5f5b061268c8825107",
+    "tree": "7a65e99cddd21f37fb945daf04d0e01cf02dbf5a",
+    "parent": "9dc9d518d5913fcf1cf5b51930f076e180a67f29",
+    "path": "tests/test_passive_graph_harmonic_goal.cpp",
+    "sha": "b46e765e9591b8bf97f6b7d761bfe229bf6d05a0"
+  },
+  {
+    "track": "G8T06",
+    "commit": "8105c5332391934732fe8d5f5b061268c8825107",
+    "tree": "7a65e99cddd21f37fb945daf04d0e01cf02dbf5a",
+    "parent": "9dc9d518d5913fcf1cf5b51930f076e180a67f29",
+    "path": "verification/experiments/passive_graph_harmonic_goal/README.md",
+    "sha": "f92d855984bab0e6db5d2778991615c5a5481633"
+  },
+  {
+    "track": "G8T06",
+    "commit": "8105c5332391934732fe8d5f5b061268c8825107",
+    "tree": "7a65e99cddd21f37fb945daf04d0e01cf02dbf5a",
+    "parent": "9dc9d518d5913fcf1cf5b51930f076e180a67f29",
+    "path": "verification/experiments/passive_graph_harmonic_goal/driver.cpp",
+    "sha": "7d95478be87515163f0d5f0fc84f759133ed3fb6"
+  },
+  {
+    "track": "G8T06",
+    "commit": "8105c5332391934732fe8d5f5b061268c8825107",
+    "tree": "7a65e99cddd21f37fb945daf04d0e01cf02dbf5a",
+    "parent": "9dc9d518d5913fcf1cf5b51930f076e180a67f29",
+    "path": "verification/experiments/passive_graph_harmonic_goal/run.sh",
+    "sha": "2b83aba372913f898eb124d5f3897e77f33b91a1"
+  },
+  {
+    "track": "G8T06",
+    "commit": "8105c5332391934732fe8d5f5b061268c8825107",
+    "tree": "7a65e99cddd21f37fb945daf04d0e01cf02dbf5a",
+    "parent": "9dc9d518d5913fcf1cf5b51930f076e180a67f29",
+    "path": "verification/experiments/passive_graph_harmonic_goal/verify.py",
+    "sha": "4e46ef4983b2d1075ce000de8d3726aec50c2a59"
+  },
+  {
+    "track": "G8T05",
+    "commit": "6e8b9da7b236de5be67fedd966fa168557fa0d20",
+    "tree": "c75d50dd963dd50cf2464127b0966f78024f3816",
+    "parent": "8d43f1a6553e469ba592fbf160cbf7e7f2fbebfb",
+    "path": "CMakeLists.txt",
+    "sha": "a8710488acd3bf083c56bbc1e60705ae6335837f"
+  },
+  {
+    "track": "G8T05",
+    "commit": "6e8b9da7b236de5be67fedd966fa168557fa0d20",
+    "tree": "c75d50dd963dd50cf2464127b0966f78024f3816",
+    "parent": "8d43f1a6553e469ba592fbf160cbf7e7f2fbebfb",
+    "path": "docs/OPTICAL_GRADED_STACK.md",
+    "sha": "1eccaa04e59d0e1744425701e551ad581ab3bcf1"
+  },
+  {
+    "track": "G8T05",
+    "commit": "6e8b9da7b236de5be67fedd966fa168557fa0d20",
+    "tree": "c75d50dd963dd50cf2464127b0966f78024f3816",
+    "parent": "8d43f1a6553e469ba592fbf160cbf7e7f2fbebfb",
+    "path": "include/toxal/physics/optical_graded_stack.hpp",
+    "sha": "de88a7c972b408301610f7c7b512b7bbe2309287"
+  },
+  {
+    "track": "G8T05",
+    "commit": "6e8b9da7b236de5be67fedd966fa168557fa0d20",
+    "tree": "c75d50dd963dd50cf2464127b0966f78024f3816",
+    "parent": "8d43f1a6553e469ba592fbf160cbf7e7f2fbebfb",
+    "path": "src/physics/optical_graded_stack.cpp",
+    "sha": "110c60aabbb340462e55602e330a907f2669ee0e"
+  },
+  {
+    "track": "G8T05",
+    "commit": "6e8b9da7b236de5be67fedd966fa168557fa0d20",
+    "tree": "c75d50dd963dd50cf2464127b0966f78024f3816",
+    "parent": "8d43f1a6553e469ba592fbf160cbf7e7f2fbebfb",
+    "path": "tests/test_optical_graded_stack.cpp",
+    "sha": "219a5162073af92f1d6cddfc4e653a69b4f06b7e"
+  },
+  {
+    "track": "G8T05",
+    "commit": "6e8b9da7b236de5be67fedd966fa168557fa0d20",
+    "tree": "c75d50dd963dd50cf2464127b0966f78024f3816",
+    "parent": "8d43f1a6553e469ba592fbf160cbf7e7f2fbebfb",
+    "path": "verification/experiments/optical_graded_stack/driver.cpp",
+    "sha": "aa1a24d20ef6b3f9c5e7d63c46a453551a6190bc"
+  },
+  {
+    "track": "G8T05",
+    "commit": "6e8b9da7b236de5be67fedd966fa168557fa0d20",
+    "tree": "c75d50dd963dd50cf2464127b0966f78024f3816",
+    "parent": "8d43f1a6553e469ba592fbf160cbf7e7f2fbebfb",
+    "path": "verification/experiments/optical_graded_stack/oracle.py",
+    "sha": "780f60f580ff3a553bf693b24649460838ef2a94"
+  },
+  {
+    "track": "G8T05",
+    "commit": "6e8b9da7b236de5be67fedd966fa168557fa0d20",
+    "tree": "c75d50dd963dd50cf2464127b0966f78024f3816",
+    "parent": "8d43f1a6553e469ba592fbf160cbf7e7f2fbebfb",
+    "path": "verification/experiments/optical_graded_stack/run.sh",
+    "sha": "f73c9de63368208f9c986b9107eabc190d04daf6"
+  },
+  {
+    "track": "G8T07",
+    "commit": "b328973d4ac8312c6230e2bdf6e8d83d4b73d8ad",
+    "tree": "c44f019418e694534ceffc971d11f81056c679b3",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "CMakeLists.txt",
+    "sha": "1dc390311920b76d5d077736c0958649e72c184e"
+  },
+  {
+    "track": "G8T07",
+    "commit": "b328973d4ac8312c6230e2bdf6e8d83d4b73d8ad",
+    "tree": "c44f019418e694534ceffc971d11f81056c679b3",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "include/toxal/fem/quadratic_defect_3d.hpp",
+    "sha": "85097491cae7f39e9bcaa73f7ee8cbaf06458998"
+  },
+  {
+    "track": "G8T07",
+    "commit": "b328973d4ac8312c6230e2bdf6e8d83d4b73d8ad",
+    "tree": "c44f019418e694534ceffc971d11f81056c679b3",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "src/fem/quadratic_defect_3d.cpp",
+    "sha": "070d2a0819298e2ef666c1a62fab479a30710b7c"
+  },
+  {
+    "track": "G8T07",
+    "commit": "b328973d4ac8312c6230e2bdf6e8d83d4b73d8ad",
+    "tree": "c44f019418e694534ceffc971d11f81056c679b3",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "tests/test_quadratic_defect_3d.cpp",
+    "sha": "9566a42dc4bc9e2674548948ea930618bf45a843"
+  },
+  {
+    "track": "G8T07",
+    "commit": "b328973d4ac8312c6230e2bdf6e8d83d4b73d8ad",
+    "tree": "c44f019418e694534ceffc971d11f81056c679b3",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/quadratic_defect_3d/README.md",
+    "sha": "fd4250cb103bd4eeb05e9f33394515afb1352b66"
+  },
+  {
+    "track": "G8T07",
+    "commit": "b328973d4ac8312c6230e2bdf6e8d83d4b73d8ad",
+    "tree": "c44f019418e694534ceffc971d11f81056c679b3",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/quadratic_defect_3d/data/convergence.csv",
+    "sha": "aa8eff9afe3e3628684d43a5ab3097a224407b31"
+  },
+  {
+    "track": "G8T07",
+    "commit": "b328973d4ac8312c6230e2bdf6e8d83d4b73d8ad",
+    "tree": "c44f019418e694534ceffc971d11f81056c679b3",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/quadratic_defect_3d/data/native.csv",
+    "sha": "5e0a0abe36128f6fde5ab78131c8a9e7cd875d17"
+  },
+  {
+    "track": "G8T07",
+    "commit": "b328973d4ac8312c6230e2bdf6e8d83d4b73d8ad",
+    "tree": "c44f019418e694534ceffc971d11f81056c679b3",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/quadratic_defect_3d/data/reference.csv",
+    "sha": "fdd5f2f3a5108b494200fbcf53b4ed8b07ae747d"
+  },
+  {
+    "track": "G8T07",
+    "commit": "b328973d4ac8312c6230e2bdf6e8d83d4b73d8ad",
+    "tree": "c44f019418e694534ceffc971d11f81056c679b3",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/quadratic_defect_3d/data/summary.txt",
+    "sha": "bea644f9729ee85d70f2035aa3455717d65fb233"
+  },
+  {
+    "track": "G8T07",
+    "commit": "b328973d4ac8312c6230e2bdf6e8d83d4b73d8ad",
+    "tree": "c44f019418e694534ceffc971d11f81056c679b3",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/quadratic_defect_3d/driver.cpp",
+    "sha": "c5e8d16d26911ead13f2e401a4bd56ec61d76c11"
+  },
+  {
+    "track": "G8T07",
+    "commit": "b328973d4ac8312c6230e2bdf6e8d83d4b73d8ad",
+    "tree": "c44f019418e694534ceffc971d11f81056c679b3",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/quadratic_defect_3d/mutations.sh",
+    "sha": "624353bcf5af492cfec68aceef43ebdea67b8923"
+  },
+  {
+    "track": "G8T07",
+    "commit": "b328973d4ac8312c6230e2bdf6e8d83d4b73d8ad",
+    "tree": "c44f019418e694534ceffc971d11f81056c679b3",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/quadratic_defect_3d/oracle.py",
+    "sha": "9110f20e5e48b7fe4fbc764ae23f853db91ceabc"
+  },
+  {
+    "track": "G8T07",
+    "commit": "b328973d4ac8312c6230e2bdf6e8d83d4b73d8ad",
+    "tree": "c44f019418e694534ceffc971d11f81056c679b3",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/quadratic_defect_3d/run.sh",
+    "sha": "874f5351ddb8408052ce654587e93036ac235803"
+  },
+  {
+    "track": "G8T08",
+    "commit": "b1834e2aaf2f306bd5f3686ed6b8a9bf3ba0bfaf",
+    "tree": "cc54345a0752d6bd24f53bb03477299c0d11e5c3",
+    "parent": "450ec8f2bd0ada89e92edb21f79a07bd5a0fe9ce",
+    "path": "CMakeLists.txt",
+    "sha": "982ca5830c206fef147bcd7f1e4bb29506980fb2"
+  },
+  {
+    "track": "G8T08",
+    "commit": "b1834e2aaf2f306bd5f3686ed6b8a9bf3ba0bfaf",
+    "tree": "cc54345a0752d6bd24f53bb03477299c0d11e5c3",
+    "parent": "450ec8f2bd0ada89e92edb21f79a07bd5a0fe9ce",
+    "path": "docs/OPTICAL_DIFFUSE_ANGULAR_TRANSPORT.md",
+    "sha": "82dfeecc8b12e50bb909fde7e0ea98764195deaf"
+  },
+  {
+    "track": "G8T08",
+    "commit": "b1834e2aaf2f306bd5f3686ed6b8a9bf3ba0bfaf",
+    "tree": "cc54345a0752d6bd24f53bb03477299c0d11e5c3",
+    "parent": "450ec8f2bd0ada89e92edb21f79a07bd5a0fe9ce",
+    "path": "include/toxal/physics/optical_diffuse_angular_transport.hpp",
+    "sha": "e1bb4f89cf4fc542745c796eb0ca3989dc69a274"
+  },
+  {
+    "track": "G8T08",
+    "commit": "b1834e2aaf2f306bd5f3686ed6b8a9bf3ba0bfaf",
+    "tree": "cc54345a0752d6bd24f53bb03477299c0d11e5c3",
+    "parent": "450ec8f2bd0ada89e92edb21f79a07bd5a0fe9ce",
+    "path": "src/physics/optical_diffuse_angular_transport.cpp",
+    "sha": "4f010f1381a3387005a8fc76666a9342154a9b50"
+  },
+  {
+    "track": "G8T08",
+    "commit": "b1834e2aaf2f306bd5f3686ed6b8a9bf3ba0bfaf",
+    "tree": "cc54345a0752d6bd24f53bb03477299c0d11e5c3",
+    "parent": "450ec8f2bd0ada89e92edb21f79a07bd5a0fe9ce",
+    "path": "tests/test_optical_diffuse_angular_transport.cpp",
+    "sha": "69fb5f6d1c38abc587ebe7cbe7a7b059d5bbd972"
+  },
+  {
+    "track": "G8T08",
+    "commit": "b1834e2aaf2f306bd5f3686ed6b8a9bf3ba0bfaf",
+    "tree": "cc54345a0752d6bd24f53bb03477299c0d11e5c3",
+    "parent": "450ec8f2bd0ada89e92edb21f79a07bd5a0fe9ce",
+    "path": "verification/experiments/optical_diffuse_angular_transport/driver.cpp",
+    "sha": "a319bde137be1a30c7615513a7b1c293b01c21e2"
+  },
+  {
+    "track": "G8T08",
+    "commit": "b1834e2aaf2f306bd5f3686ed6b8a9bf3ba0bfaf",
+    "tree": "cc54345a0752d6bd24f53bb03477299c0d11e5c3",
+    "parent": "450ec8f2bd0ada89e92edb21f79a07bd5a0fe9ce",
+    "path": "verification/experiments/optical_diffuse_angular_transport/oracle.py",
+    "sha": "60c85f2d804845997e2a6e2e54672ef74bcfcb33"
+  },
+  {
+    "track": "G8T08",
+    "commit": "b1834e2aaf2f306bd5f3686ed6b8a9bf3ba0bfaf",
+    "tree": "cc54345a0752d6bd24f53bb03477299c0d11e5c3",
+    "parent": "450ec8f2bd0ada89e92edb21f79a07bd5a0fe9ce",
+    "path": "verification/experiments/optical_diffuse_angular_transport/run.sh",
+    "sha": "b543df4685da82d007b7dfe94b1bdd1bb60925df"
+  },
+  {
+    "track": "G8T10",
+    "commit": "31bcea86472176d3cb238e3fa1e1960c35e39a64",
+    "tree": "6c3a5d7e5eb495f2599d27ce90858fe2c294a978",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "CMakeLists.txt",
+    "sha": "de03d39ab4b16f573466da20119642bbf7b47bd4"
+  },
+  {
+    "track": "G8T10",
+    "commit": "31bcea86472176d3cb238e3fa1e1960c35e39a64",
+    "tree": "6c3a5d7e5eb495f2599d27ce90858fe2c294a978",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "include/toxal/fem/p1_flux_3d.hpp",
+    "sha": "1fab256f4e61f7be6f3b021553f1fb550ac21147"
+  },
+  {
+    "track": "G8T10",
+    "commit": "31bcea86472176d3cb238e3fa1e1960c35e39a64",
+    "tree": "6c3a5d7e5eb495f2599d27ce90858fe2c294a978",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "src/fem/p1_flux_3d.cpp",
+    "sha": "006c86283bd8f4b73ab5d404c96987d1631e1c18"
+  },
+  {
+    "track": "G8T10",
+    "commit": "31bcea86472176d3cb238e3fa1e1960c35e39a64",
+    "tree": "6c3a5d7e5eb495f2599d27ce90858fe2c294a978",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "tests/test_p1_exact_flux_3d.cpp",
+    "sha": "051ed256b2d021f1d20555dd5da7fa180933d75d"
+  },
+  {
+    "track": "G8T10",
+    "commit": "31bcea86472176d3cb238e3fa1e1960c35e39a64",
+    "tree": "6c3a5d7e5eb495f2599d27ce90858fe2c294a978",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/p1_exact_flux_3d/README.md",
+    "sha": "17f3d3ccab46362279ce146f8447270caced5b5d"
+  },
+  {
+    "track": "G8T10",
+    "commit": "31bcea86472176d3cb238e3fa1e1960c35e39a64",
+    "tree": "6c3a5d7e5eb495f2599d27ce90858fe2c294a978",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/p1_exact_flux_3d/baseline.cpp",
+    "sha": "042621b66e55764008ae49d4e51ac888b7985722"
+  },
+  {
+    "track": "G8T10",
+    "commit": "31bcea86472176d3cb238e3fa1e1960c35e39a64",
+    "tree": "6c3a5d7e5eb495f2599d27ce90858fe2c294a978",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/p1_exact_flux_3d/benchmark.cpp",
+    "sha": "9834048ece37965c96f671c9e80778fc546cb914"
+  },
+  {
+    "track": "G8T10",
+    "commit": "31bcea86472176d3cb238e3fa1e1960c35e39a64",
+    "tree": "6c3a5d7e5eb495f2599d27ce90858fe2c294a978",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/p1_exact_flux_3d/benchmark.sh",
+    "sha": "8c0927ad121956c985db86ca3fc04b5ed387962f"
+  },
+  {
+    "track": "G8T10",
+    "commit": "31bcea86472176d3cb238e3fa1e1960c35e39a64",
+    "tree": "6c3a5d7e5eb495f2599d27ce90858fe2c294a978",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/p1_exact_flux_3d/data/baseline.csv",
+    "sha": "c10abb7f049bdda8c08a4624cdbfe908e411f768"
+  },
+  {
+    "track": "G8T10",
+    "commit": "31bcea86472176d3cb238e3fa1e1960c35e39a64",
+    "tree": "6c3a5d7e5eb495f2599d27ce90858fe2c294a978",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/p1_exact_flux_3d/data/benchmark_host.csv",
+    "sha": "da09903884b9fbfb3537c3982e91be836e284aa2"
+  },
+  {
+    "track": "G8T10",
+    "commit": "31bcea86472176d3cb238e3fa1e1960c35e39a64",
+    "tree": "6c3a5d7e5eb495f2599d27ce90858fe2c294a978",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/p1_exact_flux_3d/data/controls.csv",
+    "sha": "8f5fc7a5251bb9b22927bcf3dbdd7fa03547cea0"
+  },
+  {
+    "track": "G8T10",
+    "commit": "31bcea86472176d3cb238e3fa1e1960c35e39a64",
+    "tree": "6c3a5d7e5eb495f2599d27ce90858fe2c294a978",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/p1_exact_flux_3d/data/native.csv",
+    "sha": "ef69f5fb2a02df4703a553e63cb5a853a9af3422"
+  },
+  {
+    "track": "G8T10",
+    "commit": "31bcea86472176d3cb238e3fa1e1960c35e39a64",
+    "tree": "6c3a5d7e5eb495f2599d27ce90858fe2c294a978",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/p1_exact_flux_3d/data/reference.csv",
+    "sha": "0c0e19581c323452d9f76d3c68073a9ae3ed48ac"
+  },
+  {
+    "track": "G8T10",
+    "commit": "31bcea86472176d3cb238e3fa1e1960c35e39a64",
+    "tree": "6c3a5d7e5eb495f2599d27ce90858fe2c294a978",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/p1_exact_flux_3d/data/summary.txt",
+    "sha": "33a69d046d0981c54d83f0443702c8b988c9194b"
+  },
+  {
+    "track": "G8T10",
+    "commit": "31bcea86472176d3cb238e3fa1e1960c35e39a64",
+    "tree": "6c3a5d7e5eb495f2599d27ce90858fe2c294a978",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/p1_exact_flux_3d/driver.cpp",
+    "sha": "7a7bb8031da6d213b4387dab9195e64b8b7c39ab"
+  },
+  {
+    "track": "G8T10",
+    "commit": "31bcea86472176d3cb238e3fa1e1960c35e39a64",
+    "tree": "6c3a5d7e5eb495f2599d27ce90858fe2c294a978",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/p1_exact_flux_3d/mutations.sh",
+    "sha": "ead88f91af86afe5c294db1f811a81cb88ff74d2"
+  },
+  {
+    "track": "G8T10",
+    "commit": "31bcea86472176d3cb238e3fa1e1960c35e39a64",
+    "tree": "6c3a5d7e5eb495f2599d27ce90858fe2c294a978",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/p1_exact_flux_3d/oracle.py",
+    "sha": "2fd897bd20ea638c91e562660ba3792c2fd7667c"
+  },
+  {
+    "track": "G8T10",
+    "commit": "31bcea86472176d3cb238e3fa1e1960c35e39a64",
+    "tree": "6c3a5d7e5eb495f2599d27ce90858fe2c294a978",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/p1_exact_flux_3d/run.sh",
+    "sha": "1bb2661efbf403c9c19e7167e6f884aa084fdbfb"
+  },
+  {
+    "track": "G8T09",
+    "commit": "8c75e8c7572fb06fd4216d23c31ecd868e3cdace",
+    "tree": "4d2547fa2f1fa5f63f7825b83c3e7d9ad2a778e8",
+    "parent": "d53c86c19fc3c38ad08b12008a166e3369d29d50",
+    "path": "CMakeLists.txt",
+    "sha": "614795d126090cd88eab58fce0e9bdb693294767"
+  },
+  {
+    "track": "G8T09",
+    "commit": "8c75e8c7572fb06fd4216d23c31ecd868e3cdace",
+    "tree": "4d2547fa2f1fa5f63f7825b83c3e7d9ad2a778e8",
+    "parent": "d53c86c19fc3c38ad08b12008a166e3369d29d50",
+    "path": "docs/CERTIFIED_NONLINEAR_TIME_RESIDUAL.md",
+    "sha": "1278f8c9a8dd6d3b1b3ab983ac7bde6b136e7513"
+  },
+  {
+    "track": "G8T09",
+    "commit": "8c75e8c7572fb06fd4216d23c31ecd868e3cdace",
+    "tree": "4d2547fa2f1fa5f63f7825b83c3e7d9ad2a778e8",
+    "parent": "d53c86c19fc3c38ad08b12008a166e3369d29d50",
+    "path": "include/toxal/linalg/certified_nonlinear_time_residual.hpp",
+    "sha": "0cd390c8b95711e3178ef9e6938cbc9668f7aa04"
+  },
+  {
+    "track": "G8T09",
+    "commit": "8c75e8c7572fb06fd4216d23c31ecd868e3cdace",
+    "tree": "4d2547fa2f1fa5f63f7825b83c3e7d9ad2a778e8",
+    "parent": "d53c86c19fc3c38ad08b12008a166e3369d29d50",
+    "path": "src/linalg/certified_nonlinear_time_residual.cpp",
+    "sha": "495f4938084f193de55a099b924120d251ba85aa"
+  },
+  {
+    "track": "G8T09",
+    "commit": "8c75e8c7572fb06fd4216d23c31ecd868e3cdace",
+    "tree": "4d2547fa2f1fa5f63f7825b83c3e7d9ad2a778e8",
+    "parent": "d53c86c19fc3c38ad08b12008a166e3369d29d50",
+    "path": "tests/test_certified_nonlinear_time_residual.cpp",
+    "sha": "95744c128dca43f2ed5e2cdd6b3234291858b10a"
+  },
+  {
+    "track": "G8T09",
+    "commit": "8c75e8c7572fb06fd4216d23c31ecd868e3cdace",
+    "tree": "4d2547fa2f1fa5f63f7825b83c3e7d9ad2a778e8",
+    "parent": "d53c86c19fc3c38ad08b12008a166e3369d29d50",
+    "path": "verification/experiments/certified_nonlinear_time_residual/driver.cpp",
+    "sha": "a12994ffe37346158cf113e5996e1e5d79e79a11"
+  },
+  {
+    "track": "G8T09",
+    "commit": "8c75e8c7572fb06fd4216d23c31ecd868e3cdace",
+    "tree": "4d2547fa2f1fa5f63f7825b83c3e7d9ad2a778e8",
+    "parent": "d53c86c19fc3c38ad08b12008a166e3369d29d50",
+    "path": "verification/experiments/certified_nonlinear_time_residual/oracle.py",
+    "sha": "53c16fed9c3374868655f43d2be1c69dca13e450"
+  },
+  {
+    "track": "G8T09",
+    "commit": "8c75e8c7572fb06fd4216d23c31ecd868e3cdace",
+    "tree": "4d2547fa2f1fa5f63f7825b83c3e7d9ad2a778e8",
+    "parent": "d53c86c19fc3c38ad08b12008a166e3369d29d50",
+    "path": "verification/experiments/certified_nonlinear_time_residual/run.sh",
+    "sha": "640d78bda64b83bc4a540bbdf7f869bb752a9fc8"
+  },
+  {
+    "track": "G8T11",
+    "commit": "32ab33f3ebe32c9ec946cca946766f7a08746e43",
+    "tree": "86d716b66fb1cd95ec0eb02ca7b94cbffe8afe67",
+    "parent": "8d43f1a6553e469ba592fbf160cbf7e7f2fbebfb",
+    "path": "CMakeLists.txt",
+    "sha": "ad19a79c725c51c27a9b39905122e51bc0eeb255"
+  },
+  {
+    "track": "G8T11",
+    "commit": "32ab33f3ebe32c9ec946cca946766f7a08746e43",
+    "tree": "86d716b66fb1cd95ec0eb02ca7b94cbffe8afe67",
+    "parent": "8d43f1a6553e469ba592fbf160cbf7e7f2fbebfb",
+    "path": "docs/OPTICAL_CONDUCTIVE_SHEET_STACK.md",
+    "sha": "782100cb1d915a0f6e1313ca71f9c945fe4a071c"
+  },
+  {
+    "track": "G8T11",
+    "commit": "32ab33f3ebe32c9ec946cca946766f7a08746e43",
+    "tree": "86d716b66fb1cd95ec0eb02ca7b94cbffe8afe67",
+    "parent": "8d43f1a6553e469ba592fbf160cbf7e7f2fbebfb",
+    "path": "include/toxal/physics/optical_conductive_sheet_stack.hpp",
+    "sha": "9830c2e4ed88e169410552647d92fe53c54b4631"
+  },
+  {
+    "track": "G8T11",
+    "commit": "32ab33f3ebe32c9ec946cca946766f7a08746e43",
+    "tree": "86d716b66fb1cd95ec0eb02ca7b94cbffe8afe67",
+    "parent": "8d43f1a6553e469ba592fbf160cbf7e7f2fbebfb",
+    "path": "src/physics/optical_conductive_sheet_stack.cpp",
+    "sha": "21ddb742153757aadd4ecc94807e9c1a8a787b7b"
+  },
+  {
+    "track": "G8T11",
+    "commit": "32ab33f3ebe32c9ec946cca946766f7a08746e43",
+    "tree": "86d716b66fb1cd95ec0eb02ca7b94cbffe8afe67",
+    "parent": "8d43f1a6553e469ba592fbf160cbf7e7f2fbebfb",
+    "path": "tests/test_optical_conductive_sheet_stack.cpp",
+    "sha": "922044f5f64d77a9cab7e30c170313bf60f56b78"
+  },
+  {
+    "track": "G8T11",
+    "commit": "32ab33f3ebe32c9ec946cca946766f7a08746e43",
+    "tree": "86d716b66fb1cd95ec0eb02ca7b94cbffe8afe67",
+    "parent": "8d43f1a6553e469ba592fbf160cbf7e7f2fbebfb",
+    "path": "verification/experiments/optical_conductive_sheet_stack/driver.cpp",
+    "sha": "6ed743285b6b32f5a52e4cb51bb6f6df2d7c61d7"
+  },
+  {
+    "track": "G8T11",
+    "commit": "32ab33f3ebe32c9ec946cca946766f7a08746e43",
+    "tree": "86d716b66fb1cd95ec0eb02ca7b94cbffe8afe67",
+    "parent": "8d43f1a6553e469ba592fbf160cbf7e7f2fbebfb",
+    "path": "verification/experiments/optical_conductive_sheet_stack/oracle.py",
+    "sha": "d6a8b87407606e29d4211098503eff23ebef5674"
+  },
+  {
+    "track": "G8T11",
+    "commit": "32ab33f3ebe32c9ec946cca946766f7a08746e43",
+    "tree": "86d716b66fb1cd95ec0eb02ca7b94cbffe8afe67",
+    "parent": "8d43f1a6553e469ba592fbf160cbf7e7f2fbebfb",
+    "path": "verification/experiments/optical_conductive_sheet_stack/run.sh",
+    "sha": "0ea96859ce24a6263881a7d79c7f883a8c461710"
+  },
+  {
+    "track": "G8T12",
+    "commit": "e1ac94975fcff8f280415657ec28db785f8bb476",
+    "tree": "73e5779f6a2d9c52b6e21c814923c3153799cfd0",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "CMakeLists.txt",
+    "sha": "fe94347c9c6fe3d39981c597cbb225590115246b"
+  },
+  {
+    "track": "G8T12",
+    "commit": "e1ac94975fcff8f280415657ec28db785f8bb476",
+    "tree": "73e5779f6a2d9c52b6e21c814923c3153799cfd0",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "include/toxal/fem/mesh_refinement_3d.hpp",
+    "sha": "c5588d28a1cc04eb84d8891bfb26b86fcb57345f"
+  },
+  {
+    "track": "G8T12",
+    "commit": "e1ac94975fcff8f280415657ec28db785f8bb476",
+    "tree": "73e5779f6a2d9c52b6e21c814923c3153799cfd0",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "src/fem/mesh_refinement_3d.cpp",
+    "sha": "bf28ddd1c6d9b63e7f963aede97f267f757cbc62"
+  },
+  {
+    "track": "G8T12",
+    "commit": "e1ac94975fcff8f280415657ec28db785f8bb476",
+    "tree": "73e5779f6a2d9c52b6e21c814923c3153799cfd0",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "tests/test_exact_dorfler_3d.cpp",
+    "sha": "8f87be93322e3f3133e4d447d0aa6bbb3f0a7dda"
+  },
+  {
+    "track": "G8T12",
+    "commit": "e1ac94975fcff8f280415657ec28db785f8bb476",
+    "tree": "73e5779f6a2d9c52b6e21c814923c3153799cfd0",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/exact_dorfler_3d/README.md",
+    "sha": "0340081a68de10de479d10f18b9e45209d1bebef"
+  },
+  {
+    "track": "G8T12",
+    "commit": "e1ac94975fcff8f280415657ec28db785f8bb476",
+    "tree": "73e5779f6a2d9c52b6e21c814923c3153799cfd0",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/exact_dorfler_3d/benchmark.cpp",
+    "sha": "3844d23402a8b8039411911f6fefa76fe21a5e31"
+  },
+  {
+    "track": "G8T12",
+    "commit": "e1ac94975fcff8f280415657ec28db785f8bb476",
+    "tree": "73e5779f6a2d9c52b6e21c814923c3153799cfd0",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/exact_dorfler_3d/benchmark.sh",
+    "sha": "ba66bc005657c1b993f9514241ab2cb6a0f9f81f"
+  },
+  {
+    "track": "G8T12",
+    "commit": "e1ac94975fcff8f280415657ec28db785f8bb476",
+    "tree": "73e5779f6a2d9c52b6e21c814923c3153799cfd0",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/exact_dorfler_3d/controls.cpp",
+    "sha": "d0344928fd563b72241baff361cdfd3354fe09bb"
+  },
+  {
+    "track": "G8T12",
+    "commit": "e1ac94975fcff8f280415657ec28db785f8bb476",
+    "tree": "73e5779f6a2d9c52b6e21c814923c3153799cfd0",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/exact_dorfler_3d/data/baseline.csv",
+    "sha": "66ca579a3d1ee256c041492c67ac8dc06e6ae3b6"
+  },
+  {
+    "track": "G8T12",
+    "commit": "e1ac94975fcff8f280415657ec28db785f8bb476",
+    "tree": "73e5779f6a2d9c52b6e21c814923c3153799cfd0",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/exact_dorfler_3d/data/benchmark_host.csv",
+    "sha": "7b4b2fca1d88d49d75adc670ece0c2c37941a674"
+  },
+  {
+    "track": "G8T12",
+    "commit": "e1ac94975fcff8f280415657ec28db785f8bb476",
+    "tree": "73e5779f6a2d9c52b6e21c814923c3153799cfd0",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/exact_dorfler_3d/data/controls.csv",
+    "sha": "3b2f9cda4b5604a27d8c15012d450d04bae9f015"
+  },
+  {
+    "track": "G8T12",
+    "commit": "e1ac94975fcff8f280415657ec28db785f8bb476",
+    "tree": "73e5779f6a2d9c52b6e21c814923c3153799cfd0",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/exact_dorfler_3d/data/native.csv",
+    "sha": "2da289ef919d97d8b032d8f0b460584b6955a308"
+  },
+  {
+    "track": "G8T12",
+    "commit": "e1ac94975fcff8f280415657ec28db785f8bb476",
+    "tree": "73e5779f6a2d9c52b6e21c814923c3153799cfd0",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/exact_dorfler_3d/data/reference.csv",
+    "sha": "229a8cb44d5dee83143a4f29495fcfe4ac1d5b31"
+  },
+  {
+    "track": "G8T12",
+    "commit": "e1ac94975fcff8f280415657ec28db785f8bb476",
+    "tree": "73e5779f6a2d9c52b6e21c814923c3153799cfd0",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/exact_dorfler_3d/data/summary.txt",
+    "sha": "b5f00308a29567e6cd1766b2273dea5c6485ccfd"
+  },
+  {
+    "track": "G8T12",
+    "commit": "e1ac94975fcff8f280415657ec28db785f8bb476",
+    "tree": "73e5779f6a2d9c52b6e21c814923c3153799cfd0",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/exact_dorfler_3d/driver.cpp",
+    "sha": "1c263963dfbfd81389d7a0dd30422f5788c1ddc3"
+  },
+  {
+    "track": "G8T12",
+    "commit": "e1ac94975fcff8f280415657ec28db785f8bb476",
+    "tree": "73e5779f6a2d9c52b6e21c814923c3153799cfd0",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/exact_dorfler_3d/mutations.sh",
+    "sha": "f27399f615b7b186971d9c5056d3faab069ec737"
+  },
+  {
+    "track": "G8T12",
+    "commit": "e1ac94975fcff8f280415657ec28db785f8bb476",
+    "tree": "73e5779f6a2d9c52b6e21c814923c3153799cfd0",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/exact_dorfler_3d/oracle.py",
+    "sha": "a5f5056841593f24c31c982ff8e886516c938945"
+  },
+  {
+    "track": "G8T12",
+    "commit": "e1ac94975fcff8f280415657ec28db785f8bb476",
+    "tree": "73e5779f6a2d9c52b6e21c814923c3153799cfd0",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/exact_dorfler_3d/run.sh",
+    "sha": "688ad00cb89bfdfa98ada0278034fb936089c22f"
+  },
+  {
+    "track": "G8T13",
+    "commit": "b46ef7a36ad8c3593f7315dbdd829058ab49cf7e",
+    "tree": "147bffabbf5f40eaeb5783fccafd88e66ca47c0e",
+    "parent": "6c8fcaa565373715b7b66348d10d0c35c66ca42c",
+    "path": "CMakeLists.txt",
+    "sha": "8c46509651d21111b4ea4c78b90c5f1810df5c9c"
+  },
+  {
+    "track": "G8T13",
+    "commit": "b46ef7a36ad8c3593f7315dbdd829058ab49cf7e",
+    "tree": "147bffabbf5f40eaeb5783fccafd88e66ca47c0e",
+    "parent": "6c8fcaa565373715b7b66348d10d0c35c66ca42c",
+    "path": "docs/PASSIVE_GRAPH_SOURCE_RESPONSE.md",
+    "sha": "973d5e69d3a54588cf6a5e782a6964d22097fe9c"
+  },
+  {
+    "track": "G8T13",
+    "commit": "b46ef7a36ad8c3593f7315dbdd829058ab49cf7e",
+    "tree": "147bffabbf5f40eaeb5783fccafd88e66ca47c0e",
+    "parent": "6c8fcaa565373715b7b66348d10d0c35c66ca42c",
+    "path": "include/toxal/linalg/passive_graph_source_response.hpp",
+    "sha": "104ec9ad74147716c9b30c3e18ac667eea412f3c"
+  },
+  {
+    "track": "G8T13",
+    "commit": "b46ef7a36ad8c3593f7315dbdd829058ab49cf7e",
+    "tree": "147bffabbf5f40eaeb5783fccafd88e66ca47c0e",
+    "parent": "6c8fcaa565373715b7b66348d10d0c35c66ca42c",
+    "path": "src/linalg/passive_graph_source_response.cpp",
+    "sha": "4261e0307264d81ebdc71458bed940e345114507"
+  },
+  {
+    "track": "G8T13",
+    "commit": "b46ef7a36ad8c3593f7315dbdd829058ab49cf7e",
+    "tree": "147bffabbf5f40eaeb5783fccafd88e66ca47c0e",
+    "parent": "6c8fcaa565373715b7b66348d10d0c35c66ca42c",
+    "path": "tests/test_passive_graph_source_response.cpp",
+    "sha": "bd6819ae23ca770da87107665e8d0bee96519367"
+  },
+  {
+    "track": "G8T13",
+    "commit": "b46ef7a36ad8c3593f7315dbdd829058ab49cf7e",
+    "tree": "147bffabbf5f40eaeb5783fccafd88e66ca47c0e",
+    "parent": "6c8fcaa565373715b7b66348d10d0c35c66ca42c",
+    "path": "verification/experiments/passive_graph_source_response/driver.cpp",
+    "sha": "402133d0a76c65997b0a8d5903d87f8960875f4e"
+  },
+  {
+    "track": "G8T13",
+    "commit": "b46ef7a36ad8c3593f7315dbdd829058ab49cf7e",
+    "tree": "147bffabbf5f40eaeb5783fccafd88e66ca47c0e",
+    "parent": "6c8fcaa565373715b7b66348d10d0c35c66ca42c",
+    "path": "verification/experiments/passive_graph_source_response/oracle.py",
+    "sha": "f01200b5d88f66212da04f587201aa27a92b6d09"
+  },
+  {
+    "track": "G8T13",
+    "commit": "b46ef7a36ad8c3593f7315dbdd829058ab49cf7e",
+    "tree": "147bffabbf5f40eaeb5783fccafd88e66ca47c0e",
+    "parent": "6c8fcaa565373715b7b66348d10d0c35c66ca42c",
+    "path": "verification/experiments/passive_graph_source_response/run.sh",
+    "sha": "f28c699a8c5d26e39247aead1a54f60ff40104ec"
+  },
+  {
+    "track": "G8T14",
+    "commit": "1a0d12bcde8ba2c42df02ad86ac4af854db15266",
+    "tree": "82e924ee97171eddca1d06ac55e0fd42af36f494",
+    "parent": "8d43f1a6553e469ba592fbf160cbf7e7f2fbebfb",
+    "path": "CMakeLists.txt",
+    "sha": "9575685b2e171246dfa9925388dab08fc9d25241"
+  },
+  {
+    "track": "G8T14",
+    "commit": "1a0d12bcde8ba2c42df02ad86ac4af854db15266",
+    "tree": "82e924ee97171eddca1d06ac55e0fd42af36f494",
+    "parent": "8d43f1a6553e469ba592fbf160cbf7e7f2fbebfb",
+    "path": "docs/OPTICAL_CIRCULAR_POLARIZATION_LOG.md",
+    "sha": "c36d5d6ab49c981a6ae1489c437e468194702569"
+  },
+  {
+    "track": "G8T14",
+    "commit": "1a0d12bcde8ba2c42df02ad86ac4af854db15266",
+    "tree": "82e924ee97171eddca1d06ac55e0fd42af36f494",
+    "parent": "8d43f1a6553e469ba592fbf160cbf7e7f2fbebfb",
+    "path": "include/toxal/physics/optical_circular_polarization_log.hpp",
+    "sha": "50459217701d81407709c0a86511ed18a4021b77"
+  },
+  {
+    "track": "G8T14",
+    "commit": "1a0d12bcde8ba2c42df02ad86ac4af854db15266",
+    "tree": "82e924ee97171eddca1d06ac55e0fd42af36f494",
+    "parent": "8d43f1a6553e469ba592fbf160cbf7e7f2fbebfb",
+    "path": "src/physics/optical_circular_polarization_log.cpp",
+    "sha": "1a2dc423ed590d38b63581bdacfaa29f88490f4a"
+  },
+  {
+    "track": "G8T14",
+    "commit": "1a0d12bcde8ba2c42df02ad86ac4af854db15266",
+    "tree": "82e924ee97171eddca1d06ac55e0fd42af36f494",
+    "parent": "8d43f1a6553e469ba592fbf160cbf7e7f2fbebfb",
+    "path": "tests/test_optical_circular_polarization_log.cpp",
+    "sha": "6ccf17c39c26160c9fd78346dce85c94a605b652"
+  },
+  {
+    "track": "G8T14",
+    "commit": "1a0d12bcde8ba2c42df02ad86ac4af854db15266",
+    "tree": "82e924ee97171eddca1d06ac55e0fd42af36f494",
+    "parent": "8d43f1a6553e469ba592fbf160cbf7e7f2fbebfb",
+    "path": "verification/experiments/optical_circular_polarization_log/driver.cpp",
+    "sha": "50adaa6b15a3fa5a4650da0106588a5ebf861641"
+  },
+  {
+    "track": "G8T14",
+    "commit": "1a0d12bcde8ba2c42df02ad86ac4af854db15266",
+    "tree": "82e924ee97171eddca1d06ac55e0fd42af36f494",
+    "parent": "8d43f1a6553e469ba592fbf160cbf7e7f2fbebfb",
+    "path": "verification/experiments/optical_circular_polarization_log/oracle.py",
+    "sha": "0376880a73b1303a92c5d70688afe904ecfb3f94"
+  },
+  {
+    "track": "G8T14",
+    "commit": "1a0d12bcde8ba2c42df02ad86ac4af854db15266",
+    "tree": "82e924ee97171eddca1d06ac55e0fd42af36f494",
+    "parent": "8d43f1a6553e469ba592fbf160cbf7e7f2fbebfb",
+    "path": "verification/experiments/optical_circular_polarization_log/run.sh",
+    "sha": "923ef82c1e45da62b46371f141d6a39ba1a146e0"
+  },
+  {
+    "track": "G8T15",
+    "commit": "f2c15143453ed694d02097b4837584e7e760b6fa",
+    "tree": "1467f54858f7d56e9da033320625e9d4d690befc",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "CMakeLists.txt",
+    "sha": "4974dbcaad8080dc13b7a1ec1344296fcac1ab45"
+  },
+  {
+    "track": "G8T15",
+    "commit": "f2c15143453ed694d02097b4837584e7e760b6fa",
+    "tree": "1467f54858f7d56e9da033320625e9d4d690befc",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "include/toxal/fem/mesh_refinement_2d.hpp",
+    "sha": "b9c46339ceb67d437022a303fbe2191516ec09db"
+  },
+  {
+    "track": "G8T15",
+    "commit": "f2c15143453ed694d02097b4837584e7e760b6fa",
+    "tree": "1467f54858f7d56e9da033320625e9d4d690befc",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "include/toxal/fem/mesh_refinement_3d.hpp",
+    "sha": "4e9e85215155525b07d77ec07141b920e3659c9e"
+  },
+  {
+    "track": "G8T15",
+    "commit": "f2c15143453ed694d02097b4837584e7e760b6fa",
+    "tree": "1467f54858f7d56e9da033320625e9d4d690befc",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "include/toxal/fem/refined_p1_dual_transfer.hpp",
+    "sha": "8b867d43b138faed54c6a7a40f966858e36acfb6"
+  },
+  {
+    "track": "G8T15",
+    "commit": "f2c15143453ed694d02097b4837584e7e760b6fa",
+    "tree": "1467f54858f7d56e9da033320625e9d4d690befc",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "src/fem/mesh_refinement_2d.cpp",
+    "sha": "541d75a87c7fcadc49333c8871d9c38134e07e00"
+  },
+  {
+    "track": "G8T15",
+    "commit": "f2c15143453ed694d02097b4837584e7e760b6fa",
+    "tree": "1467f54858f7d56e9da033320625e9d4d690befc",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "src/fem/mesh_refinement_3d.cpp",
+    "sha": "31d3a69bb8b94a53747fcdcf4e1853ec6928a4d9"
+  },
+  {
+    "track": "G8T15",
+    "commit": "f2c15143453ed694d02097b4837584e7e760b6fa",
+    "tree": "1467f54858f7d56e9da033320625e9d4d690befc",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "src/fem/refined_p1_dual_transfer.cpp",
+    "sha": "f6fa869e59aab26ad598f033df726df3c785a2fa"
+  },
+  {
+    "track": "G8T15",
+    "commit": "f2c15143453ed694d02097b4837584e7e760b6fa",
+    "tree": "1467f54858f7d56e9da033320625e9d4d690befc",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "tests/test_refined_p1_dual_transfer.cpp",
+    "sha": "1229b493f3432220f3cd6571cb5e878b5fd66bf4"
+  },
+  {
+    "track": "G8T15",
+    "commit": "f2c15143453ed694d02097b4837584e7e760b6fa",
+    "tree": "1467f54858f7d56e9da033320625e9d4d690befc",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/refined_p1_dual_transfer/README.md",
+    "sha": "e11714b5647cf17c975f7eff5dee8cf805bd06af"
+  },
+  {
+    "track": "G8T15",
+    "commit": "f2c15143453ed694d02097b4837584e7e760b6fa",
+    "tree": "1467f54858f7d56e9da033320625e9d4d690befc",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/refined_p1_dual_transfer/benchmark.cpp",
+    "sha": "2eb915f817fe4f3bee89514ef0c7994d5e57bc20"
+  },
+  {
+    "track": "G8T15",
+    "commit": "f2c15143453ed694d02097b4837584e7e760b6fa",
+    "tree": "1467f54858f7d56e9da033320625e9d4d690befc",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/refined_p1_dual_transfer/benchmark.sh",
+    "sha": "6212249ab872db56cdb342474da77de2ffd355ff"
+  },
+  {
+    "track": "G8T15",
+    "commit": "f2c15143453ed694d02097b4837584e7e760b6fa",
+    "tree": "1467f54858f7d56e9da033320625e9d4d690befc",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/refined_p1_dual_transfer/controls.cpp",
+    "sha": "d29d3f07082b94b7ea74d9c8b5da0a422c093165"
+  },
+  {
+    "track": "G8T15",
+    "commit": "f2c15143453ed694d02097b4837584e7e760b6fa",
+    "tree": "1467f54858f7d56e9da033320625e9d4d690befc",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/refined_p1_dual_transfer/data/baseline.csv",
+    "sha": "1193ca0cd9799dce11f6d9410adfc10068afcb58"
+  },
+  {
+    "track": "G8T15",
+    "commit": "f2c15143453ed694d02097b4837584e7e760b6fa",
+    "tree": "1467f54858f7d56e9da033320625e9d4d690befc",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/refined_p1_dual_transfer/data/benchmark_host.csv",
+    "sha": "6b741d2a0102d920afa50699eb21825d0f6c2577"
+  },
+  {
+    "track": "G8T15",
+    "commit": "f2c15143453ed694d02097b4837584e7e760b6fa",
+    "tree": "1467f54858f7d56e9da033320625e9d4d690befc",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/refined_p1_dual_transfer/data/controls.csv",
+    "sha": "02d6469bcb8f539e10ea29b0a697c176abb15311"
+  },
+  {
+    "track": "G8T15",
+    "commit": "f2c15143453ed694d02097b4837584e7e760b6fa",
+    "tree": "1467f54858f7d56e9da033320625e9d4d690befc",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/refined_p1_dual_transfer/data/native.csv",
+    "sha": "b24063bdda1f07169db84019387b6472b96eceff"
+  },
+  {
+    "track": "G8T15",
+    "commit": "f2c15143453ed694d02097b4837584e7e760b6fa",
+    "tree": "1467f54858f7d56e9da033320625e9d4d690befc",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/refined_p1_dual_transfer/data/reference.csv",
+    "sha": "09db820cdf37d877116f7891d4399776461b7731"
+  },
+  {
+    "track": "G8T15",
+    "commit": "f2c15143453ed694d02097b4837584e7e760b6fa",
+    "tree": "1467f54858f7d56e9da033320625e9d4d690befc",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/refined_p1_dual_transfer/data/summary.txt",
+    "sha": "79bdf942d6df2a479c0f285480360a16abbddfab"
+  },
+  {
+    "track": "G8T15",
+    "commit": "f2c15143453ed694d02097b4837584e7e760b6fa",
+    "tree": "1467f54858f7d56e9da033320625e9d4d690befc",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/refined_p1_dual_transfer/driver.cpp",
+    "sha": "871fefee0595ce5e81f7ff12474d10ad37aa3c3f"
+  },
+  {
+    "track": "G8T15",
+    "commit": "f2c15143453ed694d02097b4837584e7e760b6fa",
+    "tree": "1467f54858f7d56e9da033320625e9d4d690befc",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/refined_p1_dual_transfer/mutations.sh",
+    "sha": "66e9946d01e0ed668dbcc6777fd103457a69b12a"
+  },
+  {
+    "track": "G8T15",
+    "commit": "f2c15143453ed694d02097b4837584e7e760b6fa",
+    "tree": "1467f54858f7d56e9da033320625e9d4d690befc",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/refined_p1_dual_transfer/oracle.py",
+    "sha": "cb0f226c5d30148562949397b39b37388d817034"
+  },
+  {
+    "track": "G8T15",
+    "commit": "f2c15143453ed694d02097b4837584e7e760b6fa",
+    "tree": "1467f54858f7d56e9da033320625e9d4d690befc",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/refined_p1_dual_transfer/run.sh",
+    "sha": "76b5fb1ae1b43cb97f3b014205e785b9e37f6331"
+  },
+  {
+    "track": "G8T16",
+    "commit": "b6e56ea05428b8b69dc029b1d7414cac47cda58e",
+    "tree": "af99baeb869dd1eae5fc07154329a609d2e8163a",
+    "parent": "1a0d12bcde8ba2c42df02ad86ac4af854db15266",
+    "path": "CMakeLists.txt",
+    "sha": "565ef47ec6424d90234b3fda78ab23989b2df183"
+  },
+  {
+    "track": "G8T16",
+    "commit": "b6e56ea05428b8b69dc029b1d7414cac47cda58e",
+    "tree": "af99baeb869dd1eae5fc07154329a609d2e8163a",
+    "parent": "1a0d12bcde8ba2c42df02ad86ac4af854db15266",
+    "path": "docs/OPTICAL_ROTATED_BIREFRINGENT_LOG.md",
+    "sha": "d1a21415f02fd606cfbc6f39fd8bf8aa9e0c2dd9"
+  },
+  {
+    "track": "G8T16",
+    "commit": "b6e56ea05428b8b69dc029b1d7414cac47cda58e",
+    "tree": "af99baeb869dd1eae5fc07154329a609d2e8163a",
+    "parent": "1a0d12bcde8ba2c42df02ad86ac4af854db15266",
+    "path": "include/toxal/physics/optical_rotated_birefringent_log.hpp",
+    "sha": "1f48c871cfcbdfa1994bab2495d4b979e378ff98"
+  },
+  {
+    "track": "G8T16",
+    "commit": "b6e56ea05428b8b69dc029b1d7414cac47cda58e",
+    "tree": "af99baeb869dd1eae5fc07154329a609d2e8163a",
+    "parent": "1a0d12bcde8ba2c42df02ad86ac4af854db15266",
+    "path": "src/physics/optical_rotated_birefringent_log.cpp",
+    "sha": "ac58aa5cebff8e820cfed727ef90783985736823"
+  },
+  {
+    "track": "G8T16",
+    "commit": "b6e56ea05428b8b69dc029b1d7414cac47cda58e",
+    "tree": "af99baeb869dd1eae5fc07154329a609d2e8163a",
+    "parent": "1a0d12bcde8ba2c42df02ad86ac4af854db15266",
+    "path": "tests/test_optical_rotated_birefringent_log.cpp",
+    "sha": "72088d15323e20345a2861b9878f2f1bf0f725a8"
+  },
+  {
+    "track": "G8T16",
+    "commit": "b6e56ea05428b8b69dc029b1d7414cac47cda58e",
+    "tree": "af99baeb869dd1eae5fc07154329a609d2e8163a",
+    "parent": "1a0d12bcde8ba2c42df02ad86ac4af854db15266",
+    "path": "verification/experiments/optical_rotated_birefringent_log/driver.cpp",
+    "sha": "83af75626e360c829578c6e95b3f2ca1c6117fa9"
+  },
+  {
+    "track": "G8T16",
+    "commit": "b6e56ea05428b8b69dc029b1d7414cac47cda58e",
+    "tree": "af99baeb869dd1eae5fc07154329a609d2e8163a",
+    "parent": "1a0d12bcde8ba2c42df02ad86ac4af854db15266",
+    "path": "verification/experiments/optical_rotated_birefringent_log/oracle.py",
+    "sha": "1634738d99ce71c64021f446645c99fc1fe64160"
+  },
+  {
+    "track": "G8T16",
+    "commit": "b6e56ea05428b8b69dc029b1d7414cac47cda58e",
+    "tree": "af99baeb869dd1eae5fc07154329a609d2e8163a",
+    "parent": "1a0d12bcde8ba2c42df02ad86ac4af854db15266",
+    "path": "verification/experiments/optical_rotated_birefringent_log/run.sh",
+    "sha": "5add74c6f5aa1ff6939c0d654a8093f090528e5e"
+  },
+  {
+    "track": "G8T17",
+    "commit": "3d5d757a7abc80370c0ab7ac1e2ded3fc04ee489",
+    "tree": "71db81f939715f1dfefc8e673dac489ab91c53a0",
+    "parent": "6c8fcaa565373715b7b66348d10d0c35c66ca42c",
+    "path": "CMakeLists.txt",
+    "sha": "2560dcebdf3c7055a15cd8f5988b206186503131"
+  },
+  {
+    "track": "G8T17",
+    "commit": "3d5d757a7abc80370c0ab7ac1e2ded3fc04ee489",
+    "tree": "71db81f939715f1dfefc8e673dac489ab91c53a0",
+    "parent": "6c8fcaa565373715b7b66348d10d0c35c66ca42c",
+    "path": "docs/PASSIVE_GRAPH_ENERGY_GAP.md",
+    "sha": "9a43e0da5d6ed5b162fa9b392393eaf56b9546c4"
+  },
+  {
+    "track": "G8T17",
+    "commit": "3d5d757a7abc80370c0ab7ac1e2ded3fc04ee489",
+    "tree": "71db81f939715f1dfefc8e673dac489ab91c53a0",
+    "parent": "6c8fcaa565373715b7b66348d10d0c35c66ca42c",
+    "path": "include/toxal/linalg/passive_graph_energy_gap.hpp",
+    "sha": "afde3cbb220fd859745d70e71c436d52f40cc6a3"
+  },
+  {
+    "track": "G8T17",
+    "commit": "3d5d757a7abc80370c0ab7ac1e2ded3fc04ee489",
+    "tree": "71db81f939715f1dfefc8e673dac489ab91c53a0",
+    "parent": "6c8fcaa565373715b7b66348d10d0c35c66ca42c",
+    "path": "src/linalg/passive_graph_energy_gap.cpp",
+    "sha": "b9fdc010106ed8bd21ee88d012f110ccc4cedeb4"
+  },
+  {
+    "track": "G8T17",
+    "commit": "3d5d757a7abc80370c0ab7ac1e2ded3fc04ee489",
+    "tree": "71db81f939715f1dfefc8e673dac489ab91c53a0",
+    "parent": "6c8fcaa565373715b7b66348d10d0c35c66ca42c",
+    "path": "tests/test_passive_graph_energy_gap.cpp",
+    "sha": "f075abbaa624ddf19840c517c073774c38d95f0b"
+  },
+  {
+    "track": "G8T17",
+    "commit": "3d5d757a7abc80370c0ab7ac1e2ded3fc04ee489",
+    "tree": "71db81f939715f1dfefc8e673dac489ab91c53a0",
+    "parent": "6c8fcaa565373715b7b66348d10d0c35c66ca42c",
+    "path": "verification/experiments/passive_graph_energy_gap/driver.cpp",
+    "sha": "b3c5bbfd2bebf3d20e74232ba9302f2adcf5131d"
+  },
+  {
+    "track": "G8T17",
+    "commit": "3d5d757a7abc80370c0ab7ac1e2ded3fc04ee489",
+    "tree": "71db81f939715f1dfefc8e673dac489ab91c53a0",
+    "parent": "6c8fcaa565373715b7b66348d10d0c35c66ca42c",
+    "path": "verification/experiments/passive_graph_energy_gap/oracle.py",
+    "sha": "5a59c32c182207d4e8907ed0b8c265d9c9336e4c"
+  },
+  {
+    "track": "G8T17",
+    "commit": "3d5d757a7abc80370c0ab7ac1e2ded3fc04ee489",
+    "tree": "71db81f939715f1dfefc8e673dac489ab91c53a0",
+    "parent": "6c8fcaa565373715b7b66348d10d0c35c66ca42c",
+    "path": "verification/experiments/passive_graph_energy_gap/run.sh",
+    "sha": "042f70ae081915ad2c7c211b2d95e306a6090bf6"
+  },
+  {
+    "track": "G8T19",
+    "commit": "a3264b050c2de0f0b82795840371a5015e7b4a61",
+    "tree": "32d1126abfdd4f5c899da4ae485070390d9949cd",
+    "parent": "8d43f1a6553e469ba592fbf160cbf7e7f2fbebfb",
+    "path": "CMakeLists.txt",
+    "sha": "629f693ae63872f9414da80b310c120204cfbf6a"
+  },
+  {
+    "track": "G8T19",
+    "commit": "a3264b050c2de0f0b82795840371a5015e7b4a61",
+    "tree": "32d1126abfdd4f5c899da4ae485070390d9949cd",
+    "parent": "8d43f1a6553e469ba592fbf160cbf7e7f2fbebfb",
+    "path": "docs/optical_spectral_band.md",
+    "sha": "dee63e1094718f9e5d0a9fa793dcf0ed9a394a3e"
+  },
+  {
+    "track": "G8T19",
+    "commit": "a3264b050c2de0f0b82795840371a5015e7b4a61",
+    "tree": "32d1126abfdd4f5c899da4ae485070390d9949cd",
+    "parent": "8d43f1a6553e469ba592fbf160cbf7e7f2fbebfb",
+    "path": "include/toxal/physics/optical_spectral_band.hpp",
+    "sha": "2eaadc144b1f565997128d37ffa34a6142fba10f"
+  },
+  {
+    "track": "G8T19",
+    "commit": "a3264b050c2de0f0b82795840371a5015e7b4a61",
+    "tree": "32d1126abfdd4f5c899da4ae485070390d9949cd",
+    "parent": "8d43f1a6553e469ba592fbf160cbf7e7f2fbebfb",
+    "path": "src/physics/optical_spectral_band.cpp",
+    "sha": "bbb8ac488a1df4d9c6fee714699b5ca261cfc68a"
+  },
+  {
+    "track": "G8T19",
+    "commit": "a3264b050c2de0f0b82795840371a5015e7b4a61",
+    "tree": "32d1126abfdd4f5c899da4ae485070390d9949cd",
+    "parent": "8d43f1a6553e469ba592fbf160cbf7e7f2fbebfb",
+    "path": "tests/test_optical_spectral_band.cpp",
+    "sha": "fccee5a2ec0413fe79cf5c5e48e71f36df914717"
+  },
+  {
+    "track": "G8T19",
+    "commit": "a3264b050c2de0f0b82795840371a5015e7b4a61",
+    "tree": "32d1126abfdd4f5c899da4ae485070390d9949cd",
+    "parent": "8d43f1a6553e469ba592fbf160cbf7e7f2fbebfb",
+    "path": "verification/experiments/optical_spectral_band/driver.cpp",
+    "sha": "5f9810f3b10e936082ae750af2f9a6a76d9809e0"
+  },
+  {
+    "track": "G8T19",
+    "commit": "a3264b050c2de0f0b82795840371a5015e7b4a61",
+    "tree": "32d1126abfdd4f5c899da4ae485070390d9949cd",
+    "parent": "8d43f1a6553e469ba592fbf160cbf7e7f2fbebfb",
+    "path": "verification/experiments/optical_spectral_band/oracle.py",
+    "sha": "9db7367e1bf5b8e694ddefa90b77b2fb8ac6580a"
+  },
+  {
+    "track": "G8T19",
+    "commit": "a3264b050c2de0f0b82795840371a5015e7b4a61",
+    "tree": "32d1126abfdd4f5c899da4ae485070390d9949cd",
+    "parent": "8d43f1a6553e469ba592fbf160cbf7e7f2fbebfb",
+    "path": "verification/experiments/optical_spectral_band/run.sh",
+    "sha": "29a6bc9973b4508d7999398a063869edfcaad6d7"
+  },
+  {
+    "track": "G8T18",
+    "commit": "478223c27c7b1354867ea85460ad8af83b9ce313",
+    "tree": "54edc827b0acf9ebc15935ef3e3ecbe7b6e6c2ae",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "CMakeLists.txt",
+    "sha": "f55ca6a4e8a3bf2c9498f3152f20f8688fddd2a3"
+  },
+  {
+    "track": "G8T18",
+    "commit": "478223c27c7b1354867ea85460ad8af83b9ce313",
+    "tree": "54edc827b0acf9ebc15935ef3e3ecbe7b6e6c2ae",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "include/toxal/fem/transient_heat_3d.hpp",
+    "sha": "eec6ff27777fa20092110571f7014105c5f750c2"
+  },
+  {
+    "track": "G8T18",
+    "commit": "478223c27c7b1354867ea85460ad8af83b9ce313",
+    "tree": "54edc827b0acf9ebc15935ef3e3ecbe7b6e6c2ae",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "src/fem/nonlinear_heat_step_3d.cpp",
+    "sha": "22a25e525134f4b8d3f3627ed30a8700f2cf1d8d"
+  },
+  {
+    "track": "G8T18",
+    "commit": "478223c27c7b1354867ea85460ad8af83b9ce313",
+    "tree": "54edc827b0acf9ebc15935ef3e3ecbe7b6e6c2ae",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "src/fem/transient_heat_3d.cpp",
+    "sha": "9c0aa1eecf7f51e50f313184ef7724b04ca8ef6c"
+  },
+  {
+    "track": "G8T18",
+    "commit": "478223c27c7b1354867ea85460ad8af83b9ce313",
+    "tree": "54edc827b0acf9ebc15935ef3e3ecbe7b6e6c2ae",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "tests/test_transient_cell_affine_capacity_3d.cpp",
+    "sha": "cef8a8a582891437380ecfd710b40b8ba6630cb7"
+  },
+  {
+    "track": "G8T18",
+    "commit": "478223c27c7b1354867ea85460ad8af83b9ce313",
+    "tree": "54edc827b0acf9ebc15935ef3e3ecbe7b6e6c2ae",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/transient_cell_affine_capacity_3d/README.md",
+    "sha": "cad24d3ab7dddc8c809a59df73a6a251ab64fe39"
+  },
+  {
+    "track": "G8T18",
+    "commit": "478223c27c7b1354867ea85460ad8af83b9ce313",
+    "tree": "54edc827b0acf9ebc15935ef3e3ecbe7b6e6c2ae",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/transient_cell_affine_capacity_3d/build.sh",
+    "sha": "58dcd79b9e3c09efa946ab10b92872094f45f13a"
+  },
+  {
+    "track": "G8T18",
+    "commit": "478223c27c7b1354867ea85460ad8af83b9ce313",
+    "tree": "54edc827b0acf9ebc15935ef3e3ecbe7b6e6c2ae",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/transient_cell_affine_capacity_3d/data/cells.csv",
+    "sha": "6e4ae3502fb7adc183446e4849743d04726ae9ec"
+  },
+  {
+    "track": "G8T18",
+    "commit": "478223c27c7b1354867ea85460ad8af83b9ce313",
+    "tree": "54edc827b0acf9ebc15935ef3e3ecbe7b6e6c2ae",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/transient_cell_affine_capacity_3d/data/field.csv",
+    "sha": "37b460a2e8c97f68788c50dcf464b1feca16f1d7"
+  },
+  {
+    "track": "G8T18",
+    "commit": "478223c27c7b1354867ea85460ad8af83b9ce313",
+    "tree": "54edc827b0acf9ebc15935ef3e3ecbe7b6e6c2ae",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/transient_cell_affine_capacity_3d/data/ledger.csv",
+    "sha": "de115049deb3a9c5bda2946574ae9702e5f7f20f"
+  },
+  {
+    "track": "G8T18",
+    "commit": "478223c27c7b1354867ea85460ad8af83b9ce313",
+    "tree": "54edc827b0acf9ebc15935ef3e3ecbe7b6e6c2ae",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/transient_cell_affine_capacity_3d/data/mass.csv",
+    "sha": "a0ac153ca3ae536461b2e221a9126b295755c170"
+  },
+  {
+    "track": "G8T18",
+    "commit": "478223c27c7b1354867ea85460ad8af83b9ce313",
+    "tree": "54edc827b0acf9ebc15935ef3e3ecbe7b6e6c2ae",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/transient_cell_affine_capacity_3d/data/nodes.csv",
+    "sha": "b5a9a288139f3fce9754bee10d29f26ae5d0a696"
+  },
+  {
+    "track": "G8T18",
+    "commit": "478223c27c7b1354867ea85460ad8af83b9ce313",
+    "tree": "54edc827b0acf9ebc15935ef3e3ecbe7b6e6c2ae",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/transient_cell_affine_capacity_3d/data/reference_summary.csv",
+    "sha": "270b27a198b9b275a56ddec5aff340f429e7b1f1"
+  },
+  {
+    "track": "G8T18",
+    "commit": "478223c27c7b1354867ea85460ad8af83b9ce313",
+    "tree": "54edc827b0acf9ebc15935ef3e3ecbe7b6e6c2ae",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/transient_cell_affine_capacity_3d/data/stiffness.csv",
+    "sha": "fc5dde2a9200e6333dda240615bee57ff4ea2bea"
+  },
+  {
+    "track": "G8T18",
+    "commit": "478223c27c7b1354867ea85460ad8af83b9ce313",
+    "tree": "54edc827b0acf9ebc15935ef3e3ecbe7b6e6c2ae",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/transient_cell_affine_capacity_3d/data/summary.txt",
+    "sha": "bc1f0aeef70d7cf685fbe88c459005459d1ae66b"
+  },
+  {
+    "track": "G8T18",
+    "commit": "478223c27c7b1354867ea85460ad8af83b9ce313",
+    "tree": "54edc827b0acf9ebc15935ef3e3ecbe7b6e6c2ae",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/transient_cell_affine_capacity_3d/driver.cpp",
+    "sha": "ed5f0d7516e41c1de02b57166e515a96a1090d57"
+  },
+  {
+    "track": "G8T18",
+    "commit": "478223c27c7b1354867ea85460ad8af83b9ce313",
+    "tree": "54edc827b0acf9ebc15935ef3e3ecbe7b6e6c2ae",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/transient_cell_affine_capacity_3d/mutations.sh",
+    "sha": "f156e264e2a2dc1fde3d22b6f459c5848873d844"
+  },
+  {
+    "track": "G8T18",
+    "commit": "478223c27c7b1354867ea85460ad8af83b9ce313",
+    "tree": "54edc827b0acf9ebc15935ef3e3ecbe7b6e6c2ae",
+    "parent": "3021cc33df11022c67dd56206a267809451baad6",
+    "path": "verification/experiments/transient_cell_affine_capacity_3d/oracle.py",
+    "sha": "369689e0dcea662a6644a7757afcc4585f5c5774"
+  },
+  {
+    "track": "G8T20",
+    "commit": "f4fc63101b7a805a65872199b13972280f06a7f5",
+    "tree": "d004bc5e430a728bd65cf7e6d6ead38169e76373",
+    "parent": "8d43f1a6553e469ba592fbf160cbf7e7f2fbebfb",
+    "path": "CMakeLists.txt",
+    "sha": "a0d4c8da8a5febf04d10f2c24d651f49b4638509"
+  },
+  {
+    "track": "G8T20",
+    "commit": "f4fc63101b7a805a65872199b13972280f06a7f5",
+    "tree": "d004bc5e430a728bd65cf7e6d6ead38169e76373",
+    "parent": "8d43f1a6553e469ba592fbf160cbf7e7f2fbebfb",
+    "path": "docs/anisotropic_laminate_static.md",
+    "sha": "31873d36612e85f67d36cc0f69ba2cd81361504d"
+  },
+  {
+    "track": "G8T20",
+    "commit": "f4fc63101b7a805a65872199b13972280f06a7f5",
+    "tree": "d004bc5e430a728bd65cf7e6d6ead38169e76373",
+    "parent": "8d43f1a6553e469ba592fbf160cbf7e7f2fbebfb",
+    "path": "include/toxal/physics/anisotropic_laminate_static.hpp",
+    "sha": "33da9cee51d308df416a099919b3795718158729"
+  },
+  {
+    "track": "G8T20",
+    "commit": "f4fc63101b7a805a65872199b13972280f06a7f5",
+    "tree": "d004bc5e430a728bd65cf7e6d6ead38169e76373",
+    "parent": "8d43f1a6553e469ba592fbf160cbf7e7f2fbebfb",
+    "path": "src/physics/anisotropic_laminate_static.cpp",
+    "sha": "3d79c08b39d09b59c833ac6d0e91ac541b88b8dc"
+  },
+  {
+    "track": "G8T20",
+    "commit": "f4fc63101b7a805a65872199b13972280f06a7f5",
+    "tree": "d004bc5e430a728bd65cf7e6d6ead38169e76373",
+    "parent": "8d43f1a6553e469ba592fbf160cbf7e7f2fbebfb",
+    "path": "tests/test_anisotropic_laminate_static.cpp",
+    "sha": "3e1a73a8041d9e96ead9cf5d7e44909f5e1d2897"
+  },
+  {
+    "track": "G8T20",
+    "commit": "f4fc63101b7a805a65872199b13972280f06a7f5",
+    "tree": "d004bc5e430a728bd65cf7e6d6ead38169e76373",
+    "parent": "8d43f1a6553e469ba592fbf160cbf7e7f2fbebfb",
+    "path": "verification/experiments/anisotropic_laminate_static/driver.cpp",
+    "sha": "e4e6655cbbbe493a30ed86d6cfca3c16b504f345"
+  },
+  {
+    "track": "G8T20",
+    "commit": "f4fc63101b7a805a65872199b13972280f06a7f5",
+    "tree": "d004bc5e430a728bd65cf7e6d6ead38169e76373",
+    "parent": "8d43f1a6553e469ba592fbf160cbf7e7f2fbebfb",
+    "path": "verification/experiments/anisotropic_laminate_static/oracle.py",
+    "sha": "99b935050e2dc0e3bc2b4cc8d3bd1ed98b53c19e"
+  },
+  {
+    "track": "G8T20",
+    "commit": "f4fc63101b7a805a65872199b13972280f06a7f5",
+    "tree": "d004bc5e430a728bd65cf7e6d6ead38169e76373",
+    "parent": "8d43f1a6553e469ba592fbf160cbf7e7f2fbebfb",
+    "path": "verification/experiments/anisotropic_laminate_static/run.sh",
+    "sha": "b90be1c28787b97f2ff3b656e0996d733e2820f3"
+  }
+]

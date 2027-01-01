@@ -8,7 +8,8 @@
 namespace toxal::fem {
 
 // Global balance of the *assembled weak form*, evaluated with the same
-// P1 tetrahedral/triangular quadrature as solve_scalar_diffusion_3d.
+// P1 tetrahedral and selected Robin triangular quadrature as
+// solve_scalar_diffusion_3d (Neumann remains degree two).
 // SI units are W when coordinates and input fields use SI.
 // Positive outward rates mean heat leaves the modeled solids.
 struct DiffusionEnergyBalance3D {

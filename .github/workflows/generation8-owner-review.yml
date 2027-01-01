@@ -1,0 +1,64 @@
+name: Generation 8 research owner-review qualification
+# Manual workflow only. Local evidence does not establish a hosted result.
+"on":
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: generation8-research-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  linux-generation8:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Numerical reference dependencies
+        run: python -m pip install --requirement verification/ci/generation8_requirements.txt
+      - name: Record toolchain and prepare evidence
+        run: |
+          mkdir -p '${{ runner.temp }}/g8-evidence'
+          { c++ --version; cmake --version; python --version; python -m pip freeze; } | tee '${{ runner.temp }}/g8-evidence/toolchain.log'
+      - name: Clean Release build and native regression
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DTOXAL_BUILD_TESTS=ON 2>&1 | tee '${{ runner.temp }}/g8-evidence/configure.log'
+          cmake --build build --parallel 2 2>&1 | tee '${{ runner.temp }}/g8-evidence/build.log'
+          ctest --test-dir build --output-on-failure -j 2 2>&1 | tee '${{ runner.temp }}/g8-evidence/ctest.log'
+      - name: Installed SDK consumers
+        run: |
+          cmake --install build --config Release --prefix '${{ runner.temp }}/g8-sdk'
+          cmake -S tests/package_consumer -B sdk-consumer -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH='${{ runner.temp }}/g8-sdk'
+          cmake --build sdk-consumer --parallel 2
+          ctest --test-dir sdk-consumer --output-on-failure 2>&1 | tee '${{ runner.temp }}/g8-evidence/sdk-existing.log'
+          cmake -S verification/ci/generation8_sdk_consumer -B sdk-g8 -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH='${{ runner.temp }}/g8-sdk'
+          cmake --build sdk-g8 --parallel 2
+          ctest --test-dir sdk-g8 --output-on-failure 2>&1 | tee '${{ runner.temp }}/g8-evidence/sdk-g8.log'
+      - name: Independent integrated numerical gates, two replays
+        run: bash verification/ci/generation8_scientific_gate.sh . build/libtoxal_core.a '${{ runner.temp }}/g8-evidence/science' 2>&1 | tee '${{ runner.temp }}/g8-evidence/science.log'
+      - name: Compare deterministic artifacts with qualified references
+        run: python verification/ci/generation8_scientific_compare.py '${{ runner.temp }}/g8-evidence/science' verification/ci/generation8_expected_science.json 2>&1 | tee '${{ runner.temp }}/g8-evidence/compare.log'
+      - name: Integrated exact marking plus primal and dual transfer
+        run: |
+          c++ -std=c++20 -O2 -ffp-contract=off -Iinclude verification/ci/generation8_cross.cpp build/libtoxal_core.a -pthread -o cross-driver
+          for r in 1 2; do
+            ./cross-driver > '${{ runner.temp }}/g8-evidence/cross-'${r}.csv
+            python verification/ci/generation8_cross_oracle.py '${{ runner.temp }}/g8-evidence/cross-'${r}.csv
+          done
+          cmp '${{ runner.temp }}/g8-evidence/cross-1.csv' '${{ runner.temp }}/g8-evidence/cross-2.csv'
+      - name: Preserve evidence irrespective of outcome
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: generation8-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/g8-evidence/

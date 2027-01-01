@@ -5,6 +5,7 @@
 #include <cmath>
 #include <limits>
 #include <map>
+#include <numeric>
 #include <set>
 #include <stdexcept>
 #include <utility>
@@ -149,8 +150,8 @@ RefinedTriangleMesh2D refine_triangles_uniformly_2d(
         static_cast<void>(count);
         const Point2D& a = mesh.nodes[edge.first];
         const Point2D& b = mesh.nodes[edge.second];
-        const double x = 0.5 * a.x + 0.5 * b.x;
-        const double y = 0.5 * a.y + 0.5 * b.y;
+        const double x = std::midpoint(a.x, b.x);
+        const double y = std::midpoint(a.y, b.y);
         if (!std::isfinite(x) || !std::isfinite(y)) {
             throw std::overflow_error("Refined mesh midpoint is non-finite.");
         }
@@ -214,7 +215,7 @@ std::vector<double> prolongate_p1_uniform_2d(
             throw std::out_of_range("Prolongation references a missing coarse DOF.");
         }
         const double midpoint_value =
-            0.5 * values[edge[0]] + 0.5 * values[edge[1]];
+            std::midpoint(values[edge[0]], values[edge[1]]);
         if (!std::isfinite(midpoint_value)) {
             throw std::overflow_error("Prolongated P1 value is non-finite.");
         }

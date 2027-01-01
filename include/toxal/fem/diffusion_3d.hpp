@@ -2,6 +2,7 @@
 
 #include "toxal/fem/conductivity_3d.hpp"
 #include "toxal/fem/h1_space_3d.hpp"
+#include "toxal/fem/simplex_quadrature.hpp"
 #include "toxal/linalg/conjugate_gradient.hpp"
 
 #include <cstddef>
@@ -60,6 +61,11 @@ struct ScalarDiffusion3DProblem {
     // Refuse arbitrary temperature references on disconnected, floating solids.
     // Default false preserves compatible pure-Neumann gauge behavior.
     bool require_anchored_components{};
+    // Opt-in positive higher-order stationary Robin integration. Default
+    // preserves historical degree-two callback sampling and outputs.
+    // DegreeFourPositive integrates affine h and ambient P1 cubic
+    // products exactly on planar faces, not arbitrary spatial callbacks.
+    RobinFaceQuadrature3D robin_quadrature{RobinFaceQuadrature3D::DegreeTwo};
 };
 
 struct ScalarDiffusion3DResult {

@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.20)
+project(G8InstalledConsumer LANGUAGES CXX)
+find_package(TOXAL 0.8 CONFIG REQUIRED)
+add_executable(g8_consumer main.cpp)
+target_link_libraries(g8_consumer PRIVATE TOXAL::Core)
+enable_testing()
+add_test(NAME installed_g8_graph_and_laminate COMMAND g8_consumer)

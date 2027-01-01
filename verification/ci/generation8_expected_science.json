@@ -1,0 +1,177 @@
+{
+  "01": {
+    "archive": "Toxal_G8T01_Stationary_Robin_High_Order.zip",
+    "files": {
+      "nodes.csv": "6234a1b2cc7faf58e9351ba545b3f648eaa2be68c56708b2b7c07cea2fc375e4",
+      "cells.csv": "03a7781f7bb17769219f00f74edcf81363b45f091d1b10737c1c72797df0ac79",
+      "faces.csv": "1ccf8f6cefa792e7a652694ca71a8d85a58e2183e609d61a7386eb4f0cb962aa",
+      "summary.csv": "9859bb91739f867dc61874757b110cd8e32e4324752384c3b482f4cdc3964aaf",
+      "independent-nodes.csv": "3f81dda65317b53ffaae9d7e9e0c919ab875365638205f3212562048a118d709",
+      "independent-summary.csv": "82759147e612e5f1a9c33e755a866c3754d0e0d0158414ddb59f8fab3b2a9df4"
+    }
+  },
+  "02": {
+    "archive": "Toxal_G8T02_Certified_Affine_Envelope.zip",
+    "files": {
+      "independent.csv": "1ef7a6210c5d06f1ed8bf0b55eaaea715005bda0edb0ae236a283f0b0219af1c",
+      "lines.csv": "4ccd6fa3f13188ae1566fe26734bddd78d11672cdbc4a76249630e5542efac7b",
+      "results.csv": "7d669c0c9085168611031d1e2ef8083d96761d2f2ed3b213ef5671cdf17e2a0b"
+    }
+  },
+  "03": {
+    "archive": "Toxal_G8T03_Optical_Uniaxial_Log_Stack.zip",
+    "files": {
+      "independent.csv": "e1a002582b835ee462e2e84d4d8ed447fc802cbe1376a4ef4752607bf5b717e6",
+      "layers.csv": "ea37cf0298ff27fa7a5155f1adb27f6f07af9c3a29eb0cdcfd94060460467486",
+      "summary.csv": "4d53a6e94f5f999e0bfee5d098d4997820cfe0382864b4019be57bbff7c2fd91"
+    }
+  },
+  "04": {
+    "archive": "Toxal_G8T04_Harmonic_Band_Enclosure.zip",
+    "files": {
+      "results.csv": "726fcc4e50ee9c1a7ad64b9e6df4ce2f6e11c068606d0366d272f7d05dd41857"
+    }
+  },
+  "05": {
+    "archive": "Toxal_G8T05_Optical_Graded_Stack_CF4.zip",
+    "files": {
+      "independent.csv": "a3cec7b51bdfefcc1490c450c8596f6f3456707bb9ee0efb03f58c4d589abb99",
+      "profiles.csv": "0e168a58114522e87aa07cff5858e390d2128436472336218caf96d794de8e39",
+      "summary.csv": "62aadc1ff472dbd33e0d7178b05b24a6c3345a793d74d51ba29e966c366517eb"
+    }
+  },
+  "06": {
+    "archive": "Toxal_G8T06_Harmonic_Adjoint_Goal.zip",
+    "files": {
+      "results.csv": "6a20f16fc198d31fec3cbc5716ebd124dc5952701f647b77f891e7906a79629a"
+    }
+  },
+  "07": {
+    "archive": "Toxal_G8T07_Quadratic_Defect_3D.zip",
+    "files": {
+      "native.csv": "67932d345a89058b91b64e9de7e0f20fb8404192b6fffdbb41bba62f9c354b7b",
+      "reference.csv": "445c223fd826aafc5f622d2ced1d711c4933cf22e1d4b461dc42df605536a5c4",
+      "convergence.csv": "e5cf4e543e3e6b980a10dba22639662c5d1b76af31517eda5dfaa4c08066a90d"
+    }
+  },
+  "08": {
+    "archive": "Toxal_G8T08_Optical_Diffuse_Angular_Transport.zip",
+    "files": {
+      "independent.csv": "48204ebdb244c29f1b3e311041b8c592cf47e3766ebdf7b6f6facd3eb62854f7",
+      "layers.csv": "f87d3fe6c6e259f2f4c49fc80ca633c21545f9fe791d30572445a7b9444b2504",
+      "summary.csv": "2cf66c4c0e34437c930da7df5c798e77a456e0d574a803539af8ee76f07def7f"
+    }
+  },
+  "09": {
+    "archive": "Toxal_G8T09_Certified_Nonlinear_Time_Residual.zip",
+    "files": {
+      "audit.csv": "279795d58e88551b32a9a84f218ecbfa0b5b88a817e84472ab52ae4ce4011707",
+      "certificates.csv": "ee77d3c3ffdf8fe215cb9147c7a01edd8ee28caa941882123befbf4a654eb7f8",
+      "certified_independent.csv": "254e872dd6b8ed522e5e3e12ef64445710befbcd70a58f83543493f565150409",
+      "certified_steps.csv": "96174199cc86fd3c4ca93c9407b50799c3377e42e12d7bce837743c82f2c4e4c",
+      "edges.csv": "d2f89baeaa3a77b1ad902c6ddb40f3801cc4713fb209cceb72bf6dcf6dd85b57",
+      "independent.csv": "fc826a13c2149dce5ddb71dc98368534d1bbed74a8d8ef9fa64a24b1a2d01f06",
+      "nodes.csv": "51f6416929ff323af34565dce172bfd84b1bf5e29ee5d408ae4e3bca1b73cebd",
+      "summary.csv": "90351a4d4fe240b8949df7d5c50d2e7f7f64dc98bc2abffc58ca61dba2ee6db7",
+      "trajectory.csv": "3ffe7324e6a60960797b5b6d3c1533d968b92237b31df48e6ed4bb341cd2c43d"
+    }
+  },
+  "10": {
+    "archive": "Toxal_G8T10_Exact_P1_Gradient_Mean_Flux.zip",
+    "files": {
+      "native.csv": "d1b053025899a99654bf86c33bb15c685e970dc24f563557de24b63430bac5d2",
+      "reference.csv": "3843edbaf0f90f79040215cfa1edad6d1c48d095dfcd05f8463fd2682add0bb4",
+      "controls.csv": "3da0ed09e754af2c78e2df53fbdd2274ede508045e8c29009b69c925ebc0f34b"
+    }
+  },
+  "11": {
+    "archive": "Toxal_G8T11_Optical_Conductive_Sheet_Stack.zip",
+    "files": {
+      "elements.csv": "102f5b1df9cf8795b0925d901678d8411b56a2d2d2d61ca025d413816a1d61e4",
+      "independent.csv": "ff0e01a2a3396d426fd6d609a685c87a749f79297cb3b889632242849214e47d",
+      "summary.csv": "0af624a3ac86806f2476faf257ca59b00d9801a9b3c0ddf75c93741a56f10897"
+    }
+  },
+  "12": {
+    "archive": "Toxal_G8T12_Exact_Dorfler_Marking.zip",
+    "files": {
+      "native.csv": "4fd831ca3a21eccc8ede508d6596f012484142bf2f5fd3080d4d802f7e6c1b65",
+      "reference.csv": "16903eb9a8000d7c272efd0e8379d3b3c76f13cc90056683712abc456ae6dda2",
+      "controls.csv": "0c258f738fa032ab6da098793fbe54a36e9d36bddf9fddb270740d9b5754ca01"
+    }
+  },
+  "13": {
+    "archive": "Toxal_G8T13_Nonlinear_Source_Response.zip",
+    "files": {
+      "bounds.csv": "eb056a6ee7565c970f2f12c8e0eee331e30fe6c2e250758c5f47d12d657a0dc6",
+      "edges.csv": "d75fafa17e21562085e1d54d9f3072671e9813652e9a1bce039d8c4241f5cbcd",
+      "independent.csv": "f14a7cf5fa59a08c53e864d455b1957204c40f7b19c4a6e9429707a6ad00dd88",
+      "nodes.csv": "0bd373d14243354b73e0affa9e8b4598a2fa7534e4fecc895cee43fef830e9f1",
+      "summary.csv": "8e63d1f855471fc6f63614147008ed47dfa1471b6648c88ad80d8d80e6cb4849"
+    }
+  },
+  "14": {
+    "archive": "Toxal_G8T14_Optical_Circular_Polarization_Log.zip",
+    "files": {
+      "independent.csv": "052f9b9874bfa15519c409982913fde4b559dc1d199bbe66e3167bbd4730c06f",
+      "layers.csv": "e7dc400392d6e046f6dcf6797c31f6a9d65ba450a7b32b5d9a2e186eeed19c67",
+      "summary.csv": "e74d8bd8222dddc33605c7ef1e52c0ad949c1c366e44c7caa6e0adf086f9fc6e"
+    }
+  },
+  "15": {
+    "archive": "Toxal_G8T15_Refined_P1_Dual_Transfer.zip",
+    "files": {
+      "native.csv": "38200feee5056afd18776710a5670a62efbca3e8dd48d6dcaa8fb8fa118f108e",
+      "reference.csv": "6c5f4ade6b026df3269ff1d1bdb680c9f3d9cfff39a64f259d5442f59b3d26b1",
+      "controls.csv": "bd51eb3f0eb159ee82572c579816c37f7ed12891dfa364ff3651d1844edadcbb"
+    }
+  },
+  "16": {
+    "archive": "Toxal_G8T16_Optical_Rotated_Birefringent_Log.zip",
+    "files": {
+      "independent.csv": "00f64d67f464f5807c2bc6939ce9acaafbc89dfac022a96e353aba82b7e6de57",
+      "layers.csv": "94082c8e5fe81cb700b78f695bb8cb046eb5343d8409f856291697c504c7b8cf",
+      "summary.csv": "b5bc81dfc003634abb39afa574fe7cf73b8cbe7554b44cb27b09e04b47ba543c"
+    }
+  },
+  "17": {
+    "archive": "Toxal_G8T17_Primal_Dual_Energy_Gap.zip",
+    "files": {
+      "edges.csv": "79ca1820d3ecd39a6fcd426a75ec2925d21d32f34241217bbce7b3ea528bfe0e",
+      "independent.csv": "b86b530363e4b7a232d0e9127bafe872898b3b527ec6630b7bbd94359a8bc756",
+      "nodes.csv": "ab3a39fabe465d93456d1dc904483954e4097eb24c15a2d6d655ecac27ac3485",
+      "summary.csv": "b542b75e39913dcf23ad6be839633b031cb47445351cf9ebe9af8b976d20c97f"
+    }
+  },
+  "18": {
+    "archive": "Toxal_G8T18_Transient_Cell_Affine_Capacity.zip",
+    "files": {
+      "nodes.csv": "37faa197719246a62dd48dbde4497e49ee5c4c3052728e929cdadcbc813de2ed",
+      "cells.csv": "aebf11f5c0b8b0641cd192d7189f1cdc1419b186c26d61ed7604ef63a531219d",
+      "mass.csv": "20f1099bef69968d6e8c3a398cf5cb018eec47613f98d44f3abc2bee66471b47",
+      "stiffness.csv": "7bd040e4bf11dc0e933a5f3aab1bd20db00472b2a974a50a4d307a640854d1e0",
+      "field.csv": "5974e49e36e96621445323f0d5a602374a14d6d37c6ab286648b81205e36c32f",
+      "ledger.csv": "6fcdeb0011a1d2c29c9af88b121ce40277d59385c5b4311bea7a636010079b1f",
+      "reference_summary.csv": "27072453a0ab7ce40906d3d834eb6bae16d86859cbd9fa611623b58b4860d280"
+    }
+  },
+  "19": {
+    "archive": "Toxal_G8T19_Optical_Spectral_Band.zip",
+    "files": {
+      "channels.csv": "34257720b6050f3da5bdf7699c5a94f29a4e7af32226beb67a5a97976351fb6c",
+      "independent.csv": "7a1df8801a17c1981dbd60eeaca56ac34e07331832319921f85c78b6bf9c3fdd",
+      "knots.csv": "91277574790133d03597960c557f7b65a9060477aea4e13afea5e0fe03f52af7",
+      "layers.csv": "59e717ac1886623707e7bcade92d8ad246aca18ba707eb153c732031676fe11f",
+      "summary.csv": "9bd03ec5962264789b46ab330417897b839fee6a8c43e83688c1b9b6f02fed72"
+    }
+  },
+  "20": {
+    "archive": "Toxal_G8T20_Anisotropic_Laminate_Static.zip",
+    "files": {
+      "independent.csv": "c609a3d04e6c7ce700306f424c9299bc1b8d7be2e3461949b14cb589127bd2a8",
+      "local.csv": "7e46dbe5ce73f325e773491d3bb7ef43f27533f5dc0ae788debcfb3bbda35502",
+      "phases.csv": "d163ea16bb4b6b9181417fb941f34b8007ddd071ed56b1b90e38344029b67568",
+      "summary.csv": "e435d48b6b7cc5abf7413c13b7005f0337d517aea157c24a2742e10511ac1990"
+    }
+  }
+}

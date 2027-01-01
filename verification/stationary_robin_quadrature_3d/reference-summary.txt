@@ -1,0 +1,1 @@
+PASS meshes=4 nodes=889 exact_and_sparse_comparisons=8001 max_load_error=4.440892e-16 max_solution_error=2.828848e-13 max_exact_residual=2.263976e-13 max_small_exact_vs_sparse=1.332268e-15 low_bias_1=8.668304e-03 low_bias_final=3.470064e-05

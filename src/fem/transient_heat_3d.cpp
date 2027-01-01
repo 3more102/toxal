@@ -245,18 +245,20 @@ PreparedTransientHeat3D prepare_transient_heat_3d(
     const bool spatial_capacity = static_cast<bool>(problem.volumetric_capacity);
     const bool cell_capacity = !problem.cell_volumetric_capacity.empty();
     const bool nodal_capacity = !problem.nodal_volumetric_capacity.empty();
+    const bool cell_affine_capacity = !problem.cell_affine_volumetric_capacity.empty();
     const bool interior_capacity = static_cast<bool>(sampled_capacity);
     if (affine_capacity && !interior_capacity)
         throw std::invalid_argument("Certified affine capacity requires an interior fallback.");
     const bool time_dependent_capacity =
         static_cast<bool>(problem.time_dependent_volumetric_capacity);
     if (time_dependent_capacity) {
-        if (spatial_capacity || cell_capacity || nodal_capacity || interior_capacity) {
+        if (spatial_capacity || cell_capacity || nodal_capacity || cell_affine_capacity || interior_capacity) {
             throw std::invalid_argument(
                 "Time-dependent capacity cannot be combined with static capacity.");
         }
     } else if (static_cast<int>(spatial_capacity) + static_cast<int>(cell_capacity) +
-                   static_cast<int>(nodal_capacity) + static_cast<int>(interior_capacity) != 1) {
+                   static_cast<int>(nodal_capacity) + static_cast<int>(cell_affine_capacity) +
+                   static_cast<int>(interior_capacity) != 1) {
         throw std::invalid_argument("Choose exactly one transient 3D capacity representation.");
     }
     if (cell_capacity && problem.cell_volumetric_capacity.size() != mesh.elements.size()) {
@@ -264,6 +266,9 @@ PreparedTransientHeat3D prepare_transient_heat_3d(
     }
     if (nodal_capacity && problem.nodal_volumetric_capacity.size() != n) {
         throw std::invalid_argument("Transient 3D nodal capacity length mismatch.");
+    }
+    if (cell_affine_capacity && problem.cell_affine_volumetric_capacity.size()!=mesh.elements.size()) {
+        throw std::invalid_argument("Transient 3D cell-affine capacity length mismatch.");
     }
     const bool time_dependent_scalar_conductivity =
         static_cast<bool>(problem.time_dependent_diffusivity);
@@ -316,6 +321,9 @@ PreparedTransientHeat3D prepare_transient_heat_3d(
     }
     for (const double capacity : problem.nodal_volumetric_capacity) {
         (void)positive(capacity, "Nodal volumetric heat capacity");
+    }
+    for (const auto& values : problem.cell_affine_volumetric_capacity) {
+        for(double capacity:values)(void)positive(capacity,"Cell-affine volumetric heat capacity");
     }
     for (const double source : diffusion.cell_source) {
         if (!std::isfinite(source)) {
@@ -497,10 +505,17 @@ PreparedTransientHeat3D prepare_transient_heat_3d(
             prepared.element_jacobians.append(jacobian);
         }
         std::array<std::array<double, 4>, 4> local_mass{};
-        if (nodal_capacity) {
+        if (nodal_capacity || cell_affine_capacity) {
             local_mass=exact_nodal_capacity_mass(
-                [&](std::size_t i) { return problem.nodal_volumetric_capacity[cell[i]]; },
+                [&](std::size_t i) { return cell_affine_capacity ?
+                    problem.cell_affine_volumetric_capacity[element][i] :
+                    problem.nodal_volumetric_capacity[cell[i]]; },
                 basis.signed_jacobian_determinant);
+            if(cell_affine_capacity){
+                for(const auto& row:local_mass)for(double value:row)
+                    if(!(value>0.0))
+                        throw std::underflow_error("Cell-affine thermal mass entry underflowed.");
+            }
         } else if (interior_capacity) {
             const auto sample_begin = now();
             const auto affine=affine_capacity ? affine_capacity(element) : std::nullopt;
@@ -563,7 +578,7 @@ PreparedTransientHeat3D prepare_transient_heat_3d(
             const auto local_stiffness = integrate_p1_volume_3d(
                 mesh, cell, basis, static_materials->on_cell(element),
                 [&](const Point3D& point, const auto& shape, double weight) {
-                    if (!time_dependent_capacity && !nodal_capacity && !interior_capacity) {
+                    if (!time_dependent_capacity && !nodal_capacity && !cell_affine_capacity && !interior_capacity) {
                         const double capacity = cell_capacity
                             ? problem.cell_volumetric_capacity[element]
                             : positive(problem.volumetric_capacity(
@@ -612,7 +627,7 @@ PreparedTransientHeat3D prepare_transient_heat_3d(
             for (const auto& quadrature : tetrahedron_degree_two_quadrature) {
                 const auto point = simplex_point(mesh, cell, quadrature.shape);
                 const double weight = jacobian * quadrature.weight;
-                if (!time_dependent_capacity && !nodal_capacity && !interior_capacity) {
+                if (!time_dependent_capacity && !nodal_capacity && !cell_affine_capacity && !interior_capacity) {
                     const double capacity = cell_capacity
                         ? problem.cell_volumetric_capacity[element]
                         : positive(problem.volumetric_capacity(

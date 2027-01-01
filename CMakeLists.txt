@@ -78,6 +78,22 @@ add_library(toxal_core
     src/linalg/passive_graph_harmonic.cpp
     src/linalg/affine_residual_envelope.cpp
     src/physics/optical_repeated_stack_log.cpp
+    src/linalg/certified_affine_envelope.cpp
+    src/physics/optical_uniaxial_log_stack.cpp
+    src/linalg/passive_graph_harmonic_band.cpp
+    src/physics/optical_graded_stack.cpp
+    src/linalg/passive_graph_harmonic_goal.cpp
+    src/fem/quadratic_defect_3d.cpp
+    src/physics/optical_diffuse_angular_transport.cpp
+    src/linalg/certified_nonlinear_time_residual.cpp
+    src/physics/optical_conductive_sheet_stack.cpp
+    src/linalg/passive_graph_source_response.cpp
+    src/physics/optical_circular_polarization_log.cpp
+    src/fem/refined_p1_dual_transfer.cpp
+    src/physics/optical_rotated_birefringent_log.cpp
+    src/linalg/passive_graph_energy_gap.cpp
+    src/physics/optical_spectral_band.cpp
+    src/physics/anisotropic_laminate_static.cpp
     src/fem/mesh3d.cpp
     src/fem/tetrahedron_h1.cpp
     src/fem/nedelec_tetrahedron_3d.cpp
@@ -439,6 +455,18 @@ if(TOXAL_BUILD_TESTS)
         tests/test_affine_robin_operator_3d.cpp
         tests/test_passive_graph_harmonic.cpp
         tests/test_affine_residual_envelope.cpp
+        tests/test_stationary_robin_quadrature_3d.cpp
+        tests/test_certified_affine_envelope.cpp
+        tests/test_passive_graph_harmonic_band.cpp
+        tests/test_passive_graph_harmonic_goal.cpp
+        tests/test_quadratic_defect_3d.cpp
+        tests/test_certified_nonlinear_time_residual.cpp
+        tests/test_p1_exact_flux_3d.cpp
+        tests/test_exact_dorfler_3d.cpp
+        tests/test_passive_graph_source_response.cpp
+        tests/test_refined_p1_dual_transfer.cpp
+        tests/test_passive_graph_energy_gap.cpp
+        tests/test_transient_cell_affine_capacity_3d.cpp
         tests/test_affine_tensor_residual_3d.cpp
         tests/test_h1_space_3d.cpp
         tests/test_maxwell_3d.cpp
@@ -1037,6 +1065,54 @@ if(TOXAL_BUILD_TESTS)
     toxal_enable_warnings(toxal_optical_repeated_stack_log_tests)
     toxal_assert_unique_target_sources(toxal_optical_repeated_stack_log_tests)
     add_test(NAME toxal_optical_repeated_stack_log_tests COMMAND toxal_optical_repeated_stack_log_tests)
+
+    add_executable(toxal_optical_uniaxial_log_stack_tests tests/test_optical_uniaxial_log_stack.cpp)
+    target_link_libraries(toxal_optical_uniaxial_log_stack_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_optical_uniaxial_log_stack_tests)
+    toxal_assert_unique_target_sources(toxal_optical_uniaxial_log_stack_tests)
+    add_test(NAME toxal_optical_uniaxial_log_stack_tests COMMAND toxal_optical_uniaxial_log_stack_tests)
+
+    add_executable(toxal_optical_graded_stack_tests tests/test_optical_graded_stack.cpp)
+    target_link_libraries(toxal_optical_graded_stack_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_optical_graded_stack_tests)
+    toxal_assert_unique_target_sources(toxal_optical_graded_stack_tests)
+    add_test(NAME toxal_optical_graded_stack_tests COMMAND toxal_optical_graded_stack_tests)
+
+    add_executable(toxal_optical_diffuse_angular_transport_tests tests/test_optical_diffuse_angular_transport.cpp)
+    target_link_libraries(toxal_optical_diffuse_angular_transport_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_optical_diffuse_angular_transport_tests)
+    toxal_assert_unique_target_sources(toxal_optical_diffuse_angular_transport_tests)
+    add_test(NAME toxal_optical_diffuse_angular_transport_tests COMMAND toxal_optical_diffuse_angular_transport_tests)
+
+    add_executable(toxal_optical_conductive_sheet_stack_tests tests/test_optical_conductive_sheet_stack.cpp)
+    target_link_libraries(toxal_optical_conductive_sheet_stack_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_optical_conductive_sheet_stack_tests)
+    toxal_assert_unique_target_sources(toxal_optical_conductive_sheet_stack_tests)
+    add_test(NAME toxal_optical_conductive_sheet_stack_tests COMMAND toxal_optical_conductive_sheet_stack_tests)
+
+    add_executable(toxal_optical_circular_polarization_log_tests tests/test_optical_circular_polarization_log.cpp)
+    target_link_libraries(toxal_optical_circular_polarization_log_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_optical_circular_polarization_log_tests)
+    toxal_assert_unique_target_sources(toxal_optical_circular_polarization_log_tests)
+    add_test(NAME toxal_optical_circular_polarization_log_tests COMMAND toxal_optical_circular_polarization_log_tests)
+
+    add_executable(toxal_optical_rotated_birefringent_log_tests tests/test_optical_rotated_birefringent_log.cpp)
+    target_link_libraries(toxal_optical_rotated_birefringent_log_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_optical_rotated_birefringent_log_tests)
+    toxal_assert_unique_target_sources(toxal_optical_rotated_birefringent_log_tests)
+    add_test(NAME toxal_optical_rotated_birefringent_log_tests COMMAND toxal_optical_rotated_birefringent_log_tests)
+
+    add_executable(toxal_optical_spectral_band_tests tests/test_optical_spectral_band.cpp)
+    target_link_libraries(toxal_optical_spectral_band_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_optical_spectral_band_tests)
+    toxal_assert_unique_target_sources(toxal_optical_spectral_band_tests)
+    add_test(NAME toxal_optical_spectral_band_tests COMMAND toxal_optical_spectral_band_tests)
+
+    add_executable(toxal_anisotropic_laminate_static_tests tests/test_anisotropic_laminate_static.cpp)
+    target_link_libraries(toxal_anisotropic_laminate_static_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_anisotropic_laminate_static_tests)
+    toxal_assert_unique_target_sources(toxal_anisotropic_laminate_static_tests)
+    add_test(NAME toxal_anisotropic_laminate_static_tests COMMAND toxal_anisotropic_laminate_static_tests)
 
     add_executable(toxal_optical_complex_bloch_log_tests tests/test_optical_complex_bloch_log.cpp)
     target_link_libraries(toxal_optical_complex_bloch_log_tests PRIVATE TOXAL::Core)

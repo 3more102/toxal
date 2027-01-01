@@ -43,6 +43,8 @@ struct RefinedTetrahedralMesh3D {
 // nonnegative; theta must lie in (0,1]. Returns the smallest descending-
 // indicator prefix whose squared sum reaches theta times the global sum.
 // Ties are resolved by ascending element index; an all-zero field marks none.
+// The bulk comparison is exact for the supplied finite binary64 indicators
+// and theta, including squared subnormal quantities and hidden small terms.
 [[nodiscard]] std::vector<std::size_t> mark_dorfler_elements_3d(
     std::span<const double> element_indicators,
     double theta
@@ -87,7 +89,8 @@ struct IndicatorRefinementResult3D {
 );
 
 // Exact P1 interpolation at the coarse nodes and new edge midpoints for any
-// RefinedTetrahedralMesh3D result (uniform or local).
+// RefinedTetrahedralMesh3D result (uniform or local). Midpoint evaluation
+// avoids separately rounded halves.
 [[nodiscard]] std::vector<double> prolongate_p1_refined_3d(
     const RefinedTetrahedralMesh3D& refined,
     std::span<const double> coarse_nodal_values

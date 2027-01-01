@@ -97,3 +97,7 @@ tensor conductivity and a represented P1 field, see
 For exact polynomial affine Robin local face matrices and boundary heat
 assembly, see [affine Robin operator](docs/AFFINE_ROBIN_OPERATOR_3D.md).
 It is opt-in and leaves existing solver quadrature unchanged.
+
+Stationary 3D diffusion now supports an opt-in positive degree-four
+Robin face rule; see [stationary Robin quadrature](docs/STATIONARY_ROBIN_QUADRATURE_3D.md).
+The degree-two default and transient/Neumann rules are preserved.

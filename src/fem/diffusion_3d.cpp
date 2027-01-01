@@ -256,6 +256,7 @@ ScalarDiffusionSensitivity3DResult solve_diffusion_direct_or_adjoint(
              [](double value) { return std::isfinite(value); }))) {
         throw std::invalid_argument("Assembled 3D source needs one finite load per node.");
     }
+    const auto robin_rule=robin_face_quadrature_3d(problem.robin_quadrature);
     detail::ExteriorFaceAssignments3D exterior(problem.mesh);
     const std::size_t node_count = problem.mesh.nodes.size();
     detail::DiffusionNullspace nullspace(node_count, problem.mesh.elements.size(),
@@ -355,7 +356,7 @@ ScalarDiffusionSensitivity3DResult solve_diffusion_direct_or_adjoint(
             if (!prescribed[node]) add_count(volume_entry_count,local_dof_count);
     if(!matrix_free_result)for (const auto& condition:problem.robin_faces)
         for (const auto node:condition.face)
-            if (!prescribed[node]) add_count(robin_entry_count,3U*3U);
+            if (!prescribed[node]) add_count(robin_entry_count,3U*robin_rule.size());
     if (robin_entry_count > capacity-volume_entry_count) {
         throw std::length_error("3D Robin boundary matrix is too large.");
     }
@@ -463,7 +464,7 @@ ScalarDiffusionSensitivity3DResult solve_diffusion_direct_or_adjoint(
         const ScalarField3D& ambient_value
     ) {
         const double area_scale = detail::face_jacobian(problem.mesh, face);
-        for (const auto& quadrature : triangle_face_degree_two_quadrature) {
+        for (const auto& quadrature : robin_rule) {
             const auto point = detail::simplex_point(problem.mesh, face, quadrature.shape);
             const double transfer = transfer_coefficient(
                 point.x, point.y, point.z

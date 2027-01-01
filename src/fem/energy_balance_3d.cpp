@@ -77,6 +77,7 @@ DiffusionEnergyBalance3D evaluate_diffusion_energy_balance_3d_with_assembled_loa
              [](double value) { return std::isfinite(value); }))) {
         throw std::invalid_argument("Energy balance needs one finite assembled source load per node.");
     }
+    const auto robin_rule=robin_face_quadrature_3d(problem.robin_quadrature);
     detail::ExteriorFaceAssignments3D exterior(problem.mesh);
     const auto& mesh = problem.mesh;
     const std::size_t n = mesh.nodes.size();
@@ -223,7 +224,7 @@ DiffusionEnergyBalance3D evaluate_diffusion_energy_balance_3d_with_assembled_loa
     for (const auto& condition : problem.robin_faces) {
         const auto& face = condition.face;
         const double jacobian = detail::face_jacobian(mesh, face);
-        for (const auto& q : triangle_face_degree_two_quadrature) {
+        for (const auto& q : robin_rule) {
             const auto point = detail::simplex_point(mesh, face, q.shape);
             const double h = condition.transfer_coefficient(point.x, point.y, point.z);
             const double ambient = condition.ambient_value(point.x, point.y, point.z);
