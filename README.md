@@ -79,3 +79,7 @@ Set `CMAKE_PREFIX_PATH` to the install prefix when configuring your project. [SD
 ---
 
 **Development SDK · Not production-qualified.** Verify results independently before relying on them for engineering decisions. The project is pre-1.0 with no stable API/ABI guarantee. A public repository does not grant redistribution rights; project-wide licensing and commercial distribution terms are not finalized. [Readiness and limits](docs/COMMERCIAL_READINESS.md)
+
+For exact integration of the anisotropic constitutive gap of represented
+RT1 flux and nodal P1 fields, see [RT1 constitutive gap](docs/RT1_CONSTITUTIVE_GAP_3D.md).
+This diagnostic does not establish equilibration or continuum error bounds.

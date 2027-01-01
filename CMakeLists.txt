@@ -106,6 +106,7 @@ add_library(toxal_core
     src/physics/scalar_cavity_tracking_2d.cpp
     src/fem/equilibrated_flux_3d.cpp
     src/fem/rt1_flux_3d.cpp
+    src/fem/rt1_constitutive_gap_3d.cpp
     src/physics/maxwell_closed_response_3d.cpp
     src/physics/maxwell_closed_error_bound_3d.cpp
     src/physics/optical_kerr_helmholtz_1d.cpp
@@ -345,6 +346,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_scalar_cavity_tracking_2d.cpp
         tests/test_equilibrated_flux_3d.cpp
         tests/test_rt1_flux_3d.cpp
+        tests/test_rt1_constitutive_gap_3d.cpp
         tests/test_recycled_coarse_cg.cpp
         tests/test_partitioned_csr.cpp
         tests/test_scalar_model_uncertainty_1d.cpp

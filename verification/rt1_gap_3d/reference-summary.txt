@@ -1,0 +1,1 @@
+PASS exact_fraction_cases=130 rejected_controls=4 comparisons=390 max_relative_error=1.224163e-16
