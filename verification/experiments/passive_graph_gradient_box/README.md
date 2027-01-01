@@ -1,0 +1,11 @@
+# G7T07 — certified simultaneous graph response gradients
+
+For a finite passive grounded conductance graph Lx=q and fixed real linear functional J=cᵀx, the adjoint is Lλ=c. The exact point derivatives are −(x_i−x_j)(λ_i−λ_j) for each edge conductance, −x_iλ_i for each sink coefficient, and λ_i for each independent source component. These derivatives exist throughout the SPD domain (at a zero conductance, interpreted through the smooth matrix extension / feasible one-sided directions).
+
+The method certifies both primal and adjoint state boxes for every simultaneous parameter choice using the exact nonlinear-box machinery with zero activation, optionally proposed by the T17 robust state-tightening algorithm. It then constructs interval differences and products with the exact binary64 product accumulator. For each exact sum/product, the nearest binary64 value is compared against its exact accumulated value, and an adjacent outward endpoint is used only on the needed side. This preserves exact zero and handles subnormal nonzero products without falsely rounding them to zero. A finite directed enclosure that cannot be represented is withheld; no gradient is returned for an uncertified primal/adjoint.
+
+These simultaneous gradient intervals are rigorous on the declared binary64 finite mathematical parameter box, but can be conservative because primal-adjoint dependencies are not retained. They are not exact extrema, optimized gradients, noisy-data confidence intervals, or physical calibration. The functional vector is fixed, signed, and exact as supplied.
+
+## Reproduction
+
+Run `bash verification/experiments/passive_graph_gradient_box/run.sh . /tmp/g7t07 O2` with C++20, NumPy/SciPy. The driver exercises 108 native gradient-box cases across graph families, sizes, widths and common scales. Independent Python checks exact rational primal/adjoint row signs, every derivative algebraic box extremizer, exhaustively enumerates parameter corners on certified two-node cases and selected three-node corners by exact rational solves, and compares continuous samples by dense SPD reference solves. Tests explicitly exercise exact scalar gradients, signed/full intervals, subnormal derivative products, overflow withholding, invalid state witness and verification budget.

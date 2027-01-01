@@ -58,6 +58,26 @@ add_library(toxal_core
     src/linalg/gmres.cpp
     src/nonlinear/newton_solver.cpp
     src/fem/mesh2d.cpp
+    src/physics/optical_oblique_layer_absorption_log.cpp
+    src/fem/p1_discrepancy_3d.cpp
+    src/physics/optical_oblique_log_sensitivity.cpp
+    src/linalg/passive_graph_interval_schedule.cpp
+    src/fvm/capacity_projection_error_3d.cpp
+    src/physics/optical_log_frequency_sensitivity.cpp
+    src/linalg/passive_graph_gradient_box.cpp
+    src/fvm/weighted_cell_operator_3d.cpp
+    src/fem/rt1_constitutive_gap_3d.cpp
+    src/physics/optical_coherent_absorption.cpp
+    src/linalg/nonlinear_graph_time_residual.cpp
+    src/linalg/passive_graph_relaxation.cpp
+    src/fem/affine_tensor_residual_3d.cpp
+    src/physics/optical_complex_bloch_log.cpp
+    src/linalg/passive_graph_spectrum.cpp
+    src/physics/optical_incoherent_transport.cpp
+    src/fem/affine_robin_operator_3d.cpp
+    src/linalg/passive_graph_harmonic.cpp
+    src/linalg/affine_residual_envelope.cpp
+    src/physics/optical_repeated_stack_log.cpp
     src/fem/mesh3d.cpp
     src/fem/tetrahedron_h1.cpp
     src/fem/nedelec_tetrahedron_3d.cpp
@@ -367,6 +387,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_passive_graph_nonlinear_tightening.cpp
         tests/test_passive_graph_nonlinear_schedule.cpp
         tests/test_generation6_wave3_interactions.cpp
+        tests/test_generation7_wave2_interactions.cpp
         tests/test_generation6_wave2_interactions.cpp
         tests/test_incomplete_cholesky.cpp
         tests/test_incomplete_lu.cpp
@@ -406,6 +427,19 @@ if(TOXAL_BUILD_TESTS)
         tests/test_fvm_transient_heat_3d.cpp
         tests/test_fvm_sdirk2_heat_3d.cpp
         tests/test_mesh_topology_3d.cpp
+        tests/test_p1_discrepancy_3d.cpp
+        tests/test_passive_graph_interval_schedule.cpp
+        tests/test_fvm_capacity_projection_error_3d.cpp
+        tests/test_passive_graph_gradient_box.cpp
+        tests/test_fvm_weighted_cell_operator_3d.cpp
+        tests/test_rt1_constitutive_gap_3d.cpp
+        tests/test_nonlinear_graph_time_residual.cpp
+        tests/test_passive_graph_relaxation.cpp
+        tests/test_passive_graph_spectrum.cpp
+        tests/test_affine_robin_operator_3d.cpp
+        tests/test_passive_graph_harmonic.cpp
+        tests/test_affine_residual_envelope.cpp
+        tests/test_affine_tensor_residual_3d.cpp
         tests/test_h1_space_3d.cpp
         tests/test_maxwell_3d.cpp
         tests/test_nedelec_scale_covariance.cpp
@@ -972,6 +1006,43 @@ if(TOXAL_BUILD_TESTS)
     toxal_enable_warnings(toxal_optical_log_stack_tests)
     toxal_assert_unique_target_sources(toxal_optical_log_stack_tests)
     add_test(NAME toxal_optical_log_stack_tests COMMAND toxal_optical_log_stack_tests)
+    add_executable(toxal_optical_oblique_layer_absorption_log_tests tests/test_optical_oblique_layer_absorption_log.cpp)
+    target_link_libraries(toxal_optical_oblique_layer_absorption_log_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_optical_oblique_layer_absorption_log_tests)
+    toxal_assert_unique_target_sources(toxal_optical_oblique_layer_absorption_log_tests)
+    add_test(NAME toxal_optical_oblique_layer_absorption_log_tests COMMAND toxal_optical_oblique_layer_absorption_log_tests)
+    add_executable(toxal_optical_oblique_log_sensitivity_tests tests/test_optical_oblique_log_sensitivity.cpp)
+    target_link_libraries(toxal_optical_oblique_log_sensitivity_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_optical_oblique_log_sensitivity_tests)
+    toxal_assert_unique_target_sources(toxal_optical_oblique_log_sensitivity_tests)
+    add_test(NAME toxal_optical_oblique_log_sensitivity_tests COMMAND toxal_optical_oblique_log_sensitivity_tests)
+    add_executable(toxal_optical_log_frequency_sensitivity_tests tests/test_optical_log_frequency_sensitivity.cpp)
+    target_link_libraries(toxal_optical_log_frequency_sensitivity_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_optical_log_frequency_sensitivity_tests)
+    toxal_assert_unique_target_sources(toxal_optical_log_frequency_sensitivity_tests)
+    add_test(NAME toxal_optical_log_frequency_sensitivity_tests COMMAND toxal_optical_log_frequency_sensitivity_tests)
+    add_executable(toxal_optical_coherent_absorption_tests tests/test_optical_coherent_absorption.cpp)
+    target_link_libraries(toxal_optical_coherent_absorption_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_optical_coherent_absorption_tests)
+    toxal_assert_unique_target_sources(toxal_optical_coherent_absorption_tests)
+    add_test(NAME toxal_optical_coherent_absorption_tests COMMAND toxal_optical_coherent_absorption_tests)
+    add_executable(toxal_optical_incoherent_transport_tests tests/test_optical_incoherent_transport.cpp)
+    target_link_libraries(toxal_optical_incoherent_transport_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_optical_incoherent_transport_tests)
+    toxal_assert_unique_target_sources(toxal_optical_incoherent_transport_tests)
+    add_test(NAME toxal_optical_incoherent_transport_tests COMMAND toxal_optical_incoherent_transport_tests)
+
+    add_executable(toxal_optical_repeated_stack_log_tests tests/test_optical_repeated_stack_log.cpp)
+    target_link_libraries(toxal_optical_repeated_stack_log_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_optical_repeated_stack_log_tests)
+    toxal_assert_unique_target_sources(toxal_optical_repeated_stack_log_tests)
+    add_test(NAME toxal_optical_repeated_stack_log_tests COMMAND toxal_optical_repeated_stack_log_tests)
+
+    add_executable(toxal_optical_complex_bloch_log_tests tests/test_optical_complex_bloch_log.cpp)
+    target_link_libraries(toxal_optical_complex_bloch_log_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_optical_complex_bloch_log_tests)
+    toxal_assert_unique_target_sources(toxal_optical_complex_bloch_log_tests)
+    add_test(NAME toxal_optical_complex_bloch_log_tests COMMAND toxal_optical_complex_bloch_log_tests)
 
     add_executable(toxal_optical_oblique_log_stack_tests tests/test_optical_oblique_log_stack.cpp)
     target_link_libraries(toxal_optical_oblique_log_stack_tests PRIVATE TOXAL::Core)

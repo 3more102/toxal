@@ -1,0 +1,5 @@
+PASS exact_fraction_cases=156 rejected_controls=4 comparisons=1248
+l2_max_relative_error=9.640534e-17
+weighted_l2_max_relative_error=9.854138e-17
+gradient_l2_max_relative_error=9.991762e-17
+conductivity_energy_max_relative_error=1.207674e-16

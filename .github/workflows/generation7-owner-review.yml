@@ -1,0 +1,53 @@
+name: Generation 7 research owner-review qualification
+# Manual owner-review only. No hosted result is implied by adding this file.
+"on":
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: generation7-research-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  linux-generation7:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned numerical references
+        run: python -m pip install --requirement verification/ci/generation7_requirements.txt
+      - name: Record toolchain and prepare evidence
+        run: |
+          mkdir -p '${{ runner.temp }}/g7-evidence'
+          { c++ --version; cmake --version; python --version; python -m pip freeze; } | tee '${{ runner.temp }}/g7-evidence/toolchain.log'
+      - name: Clean Release configure and native build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DTOXAL_BUILD_TESTS=ON 2>&1 | tee '${{ runner.temp }}/g7-evidence/configure.log'
+          cmake --build build --parallel 3 2>&1 | tee '${{ runner.temp }}/g7-evidence/build.log'
+      - name: Native full regression
+        run: ctest --test-dir build --output-on-failure -j 3 2>&1 | tee '${{ runner.temp }}/g7-evidence/ctest.log'
+      - name: Installed SDK package consumer
+        run: |
+          cmake --install build --config Release --prefix '${{ runner.temp }}/g7-sdk' 2>&1 | tee '${{ runner.temp }}/g7-evidence/sdk-install.log'
+          cmake -S tests/package_consumer -B sdk-consumer -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH='${{ runner.temp }}/g7-sdk' 2>&1 | tee '${{ runner.temp }}/g7-evidence/sdk-configure.log'
+          cmake --build sdk-consumer --parallel 2 2>&1 | tee '${{ runner.temp }}/g7-evidence/sdk-build.log'
+          ctest --test-dir sdk-consumer --output-on-failure 2>&1 | tee '${{ runner.temp }}/g7-evidence/sdk-ctest.log'
+      - name: Actual integrated library scientific gate, two replays
+        run: bash verification/ci/generation7_scientific_gate.sh . build/libtoxal_core.a '${{ runner.temp }}/g7-evidence/science' 2>&1 | tee '${{ runner.temp }}/g7-evidence/science.log'
+      - name: Compare deterministic science to qualified reference artifacts
+        run: python verification/ci/generation7_scientific_compare.py verification/ci/generation7_expected_science.json '${{ runner.temp }}/g7-evidence/science' 2>&1 | tee '${{ runner.temp }}/g7-evidence/compare.log'
+      - name: Preserve evidence regardless of outcome
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: generation7-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/g7-evidence
+          if-no-files-found: warn
+          retention-days: 30

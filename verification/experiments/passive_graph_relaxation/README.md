@@ -1,0 +1,14 @@
+# G7T12 — certified generalized slow relaxation rate of a passive graph
+
+For finite grounded conductance L and positive diagonal capacities C, the source-free homogeneous transient has rates given by the symmetric generalized eigenproblem Lx=λCx. The smallest eigenvalue controls the longest represented modal time constant τ=1/λ_min. This is a spectral certificate for a declared graph, not a fitted thermal/device measurement; it does not certify steady error, continuum PDE spectra, or a fabricated system.
+
+Every connected component with a positive sink is irreducibly grounded. Its lowest generalized mode has a strictly positive eigenvector z (inverse positivity, or Perron-Frobenius after a scalar shift). For any positive binary64 witness w,
+min_i (Lw)_i/(C_i w_i) ≤ λ_min ≤ max_i (Lw)_i/(C_i w_i),
+because left multiplication by z makes λ_min a positive weighted average of these ratios. Clamp the lower bound to zero (known positive definiteness). For disconnected graphs independently certify each component and take the minimum of their lower and upper bounds.
+
+The numerator is accumulated exactly as s_i*w_i plus separate g*w_i and −g*w_j products, and the denominator as an exact C_i*w_i product. Directed binary64 endpoint conversion compares the exact accumulation to its rounded value; then outward quotient bounds on the enclosing numerator and positive denominator give a rigorous interval. If an intermediate numerator, denominator, quotient or reciprocal cannot be finitely enclosed, the method explicitly withholds that certificate. A prior valid rate enclosure may still be preserved as WideCertified.
+
+A reusable positive star-mesh factor from the steady solver supports inverse iteration; componentwise normalization avoids suppressing fast disconnected components. Each positive iterate is only a witness proposal; the exact ratio gate certifies it independently, and intersections can only tighten. A finite positive lower bound is required to return a finite reciprocal time-constant interval. WideCertified is valid but misses the requested relative width. Ungrounded components have a zero mode and no finite longest relaxation time. No general convergence, performance or physical claim is made.
+
+## Reproduce
+Run `bash verification/experiments/passive_graph_relaxation/run.sh . /tmp/g7t12 O2` using C++20, Python NumPy/SciPy. The driver studies 144 native graph cases including connected paths, stars, cross-links and disconnected groups, three capacity contrasts and three common coefficient/capacity scales. The independent oracle verifies every witness ratio with exact rational arithmetic, every component and intersection, and reciprocal enclosure. Two-node lowest eigenvalues are independently checked with exact characteristic polynomial signs; all available cases are cross-checked by SciPy generalized symmetric eigenanalysis. Scope tests include tiny hidden cancellation, ungrounded, work-budget and wide certificates.

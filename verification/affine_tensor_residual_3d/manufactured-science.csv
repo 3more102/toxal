@@ -1,0 +1,5 @@
+subdivisions,cells,faces,global,max_strong,max_jump,max_natural,max_divergence_error
+1,6,18,0,0,0,0,0
+2,48,120,0,0,0,0,0
+4,384,864,0,0,0,0,0
+8,3072,6528,0,0,0,0,0

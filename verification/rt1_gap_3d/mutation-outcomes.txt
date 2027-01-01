@@ -1,0 +1,3 @@
+EXPECTED_REJECT omit-quadratic-rt1-correction case=perm0 output=0
+EXPECTED_REJECT omit-inverse-conductivity case=perm0 output=0
+EXPECTED_REJECT omit-cross-basis-mass case=perm0 output=0

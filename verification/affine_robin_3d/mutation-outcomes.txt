@@ -1,0 +1,4 @@
+EXPECTED_REJECT rounded-matrix-before-signed-sums case=sweep79 output=11
+EXPECTED_REJECT wrong-cubic-factorial case=perm0 output=5
+EXPECTED_REJECT wrong-net-moment-denominator case=perm0 output=16
+EXPECTED_REJECT omit-gap-cross-basis case=perm0 output=17

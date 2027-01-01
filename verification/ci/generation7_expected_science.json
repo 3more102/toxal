@@ -1,0 +1,327 @@
+[
+  {
+    "track": 1,
+    "path": "raw/independent.csv",
+    "sha256": "ec30012894d7e25a2d341bd35ea88d4c0418762fed225f300e079ac3eeec8df5"
+  },
+  {
+    "track": 1,
+    "path": "raw/layers.csv",
+    "sha256": "ed5cf50c3d10e2518b712d0dbf9fe83605cd0f2a301becf5a4e83274bbcc9cb1"
+  },
+  {
+    "track": 1,
+    "path": "raw/summary.csv",
+    "sha256": "62f2a17d48ff0af56789a24cfa930b88c998dfc60e9485984b88c4cdd146a1f7"
+  },
+  {
+    "track": 2,
+    "path": "reference/native.csv",
+    "sha256": "99708e163a501d7f6df6ba873933c96fbc7ce99cc735564cb061314028c30065"
+  },
+  {
+    "track": 2,
+    "path": "reference/reference.csv",
+    "sha256": "d9ef8b572ca04c513b4047f14b744c9afc53c2b2de126c985ae54df306c66140"
+  },
+  {
+    "track": 3,
+    "path": "raw/independent.csv",
+    "sha256": "3ddb13f69909316eb57af1568211ab5d7009e3ba0295e0a6b3281c212ce24aca"
+  },
+  {
+    "track": 3,
+    "path": "raw/layers.csv",
+    "sha256": "9e60c4d24867a7c3e69bfb835328bbedd54aab226985257e1e665026143b0cee"
+  },
+  {
+    "track": 3,
+    "path": "raw/summary.csv",
+    "sha256": "3fb9b2ac19297e11e91d6ac5f58cd618e6bdc8692a62a277f67b5c9d147400ce"
+  },
+  {
+    "track": 4,
+    "path": "results.csv",
+    "sha256": "4844caf88ee3b385f5ae1df5abad78eeee6e057f8553f4fae91d4b63ce2e0a1a"
+  },
+  {
+    "track": 5,
+    "path": "raw/destination.csv",
+    "sha256": "4cf52e8acb1a77f9e97a7f53ff73fc5860df8d4b79bfb29f12414182e9533938"
+  },
+  {
+    "track": 5,
+    "path": "raw/faces.csv",
+    "sha256": "00f1341d0ccbe5a0ff69aeef58abd547eb9a19d43ce40f7f2a540af00de0c521"
+  },
+  {
+    "track": 5,
+    "path": "raw/independent.csv",
+    "sha256": "86bac30b95102e3f9ae5a50538a8a4267cfd3fcbda579acc542ac2ea44cbd1b5"
+  },
+  {
+    "track": 5,
+    "path": "raw/source.csv",
+    "sha256": "1caaf74d208f638bcea59083e56d8207b6170684f58ca994d116b9c5de0870e7"
+  },
+  {
+    "track": 5,
+    "path": "raw/summary.csv",
+    "sha256": "00029c2583af48cd3c2858808111365da439937a837857990ecb06bf1359390a"
+  },
+  {
+    "track": 6,
+    "path": "raw/independent.csv",
+    "sha256": "05caabc6730a32c0ddae3cde23a23a23b4b3b5cb53ff48cb5e56f1afc956c54a"
+  },
+  {
+    "track": 6,
+    "path": "raw/layers.csv",
+    "sha256": "8ee4de5347dd4baf7ba5734e372325e7a139290c1306076766e607e598942ed1"
+  },
+  {
+    "track": 6,
+    "path": "raw/summary.csv",
+    "sha256": "4aab4be7ba44c573f7cd0ac74c90bf79b11e3fc677e152779645d57aac626d37"
+  },
+  {
+    "track": 7,
+    "path": "results.csv",
+    "sha256": "ed861ec38d76f9327eaf026cb613754c513bdd9ded6ab45b5291098a467e8a44"
+  },
+  {
+    "track": 8,
+    "path": "raw/destination.csv",
+    "sha256": "7cdfbe40c6772d5af0ac68e9b4936391ef378970b8591cc7c46f013481cbc700"
+  },
+  {
+    "track": 8,
+    "path": "raw/faces.csv",
+    "sha256": "4ea0d341ea8a7c7a89b1a3080341d80a9ff8105bb8cb5536a0db1e5a2e3d47a6"
+  },
+  {
+    "track": 8,
+    "path": "raw/independent.csv",
+    "sha256": "953f8a0aa0202d891f86de5985fd5f671e5e7e09584980e868f703e9b37b3fd5"
+  },
+  {
+    "track": 8,
+    "path": "raw/source.csv",
+    "sha256": "f0a806fab78175d6edf2989e4154a25139937cd090eff6dc5b36ba9593d2f9b0"
+  },
+  {
+    "track": 8,
+    "path": "raw/summary.csv",
+    "sha256": "f2a50f9586599e48af1c6e89458560492367b6ec0a30f7b117f2111963a7625f"
+  },
+  {
+    "track": 9,
+    "path": "reference/native.csv",
+    "sha256": "92763dcd12ba6cd9222b775a926928cb827de127b71ccd05a948e0d2ffb208ca"
+  },
+  {
+    "track": 9,
+    "path": "reference/reference.csv",
+    "sha256": "b09a526dacd2d561f4056713925cea59e4a85b6e8f75f133f2ad997aef91b2f0"
+  },
+  {
+    "track": 10,
+    "path": "raw/independent.csv",
+    "sha256": "3d214f9f59ce5199045ee0deecec530511cb92667340b707e6048ebd210cecec"
+  },
+  {
+    "track": 10,
+    "path": "raw/layers.csv",
+    "sha256": "27dd767062c915980919c6a419473a8fa882be7fbfafcc9ea1e5494d8bcb9aee"
+  },
+  {
+    "track": 10,
+    "path": "raw/summary.csv",
+    "sha256": "dcb78efdd7a7c5d0682dd9560478c7c223c870fe6505cb672e4899dee14fd48d"
+  },
+  {
+    "track": 11,
+    "path": "raw/audit.csv",
+    "sha256": "279795d58e88551b32a9a84f218ecbfa0b5b88a817e84472ab52ae4ce4011707"
+  },
+  {
+    "track": 11,
+    "path": "raw/edges.csv",
+    "sha256": "d2f89baeaa3a77b1ad902c6ddb40f3801cc4713fb209cceb72bf6dcf6dd85b57"
+  },
+  {
+    "track": 11,
+    "path": "raw/independent.csv",
+    "sha256": "fc826a13c2149dce5ddb71dc98368534d1bbed74a8d8ef9fa64a24b1a2d01f06"
+  },
+  {
+    "track": 11,
+    "path": "raw/nodes.csv",
+    "sha256": "51f6416929ff323af34565dce172bfd84b1bf5e29ee5d408ae4e3bca1b73cebd"
+  },
+  {
+    "track": 11,
+    "path": "raw/summary.csv",
+    "sha256": "90351a4d4fe240b8949df7d5c50d2e7f7f64dc98bc2abffc58ca61dba2ee6db7"
+  },
+  {
+    "track": 11,
+    "path": "raw/trajectory.csv",
+    "sha256": "3ffe7324e6a60960797b5b6d3c1533d968b92237b31df48e6ed4bb341cd2c43d"
+  },
+  {
+    "track": 12,
+    "path": "results.csv",
+    "sha256": "2c5d431dd3f30abcb92e12ba254d03d95b4ac5dc9bee9f63386394c30a10d17b"
+  },
+  {
+    "track": 13,
+    "path": "reference/native.csv",
+    "sha256": "d5cd32fcab74204ee07717367c02b444ff0669f4c7a60238ab621f10d4d82d4c"
+  },
+  {
+    "track": 13,
+    "path": "reference/reference.csv",
+    "sha256": "b134d191fabd512f05e2023c6a402c8d7eadee0685bc528d71a569313ffab376"
+  },
+  {
+    "track": 14,
+    "path": "raw/independent.csv",
+    "sha256": "d92bc8daa9749f6f5dc141717703759d636809d04b1f5d9faa4460bdf4c16245"
+  },
+  {
+    "track": 14,
+    "path": "raw/layers.csv",
+    "sha256": "d1a1cacbadb71a3fab3945d15a7811a1c664bd0725b30ad50b6092430ba17f90"
+  },
+  {
+    "track": 14,
+    "path": "raw/summary.csv",
+    "sha256": "5d95524050dda737681baf7ee06db56611c08711abdd38ae2497013e6f9ae1df"
+  },
+  {
+    "track": 15,
+    "path": "raw/audit.csv",
+    "sha256": "279795d58e88551b32a9a84f218ecbfa0b5b88a817e84472ab52ae4ce4011707"
+  },
+  {
+    "track": 15,
+    "path": "raw/cn.csv",
+    "sha256": "cbeeba315731135078de72d978b97f0ddc4a0790943a363d928848d13c57ccc3"
+  },
+  {
+    "track": 15,
+    "path": "raw/cn_independent.csv",
+    "sha256": "34f907118567fa3992fc683bc97ca57a45297d9ddeb18f67c996944f14889ab9"
+  },
+  {
+    "track": 15,
+    "path": "raw/edges.csv",
+    "sha256": "d2f89baeaa3a77b1ad902c6ddb40f3801cc4713fb209cceb72bf6dcf6dd85b57"
+  },
+  {
+    "track": 15,
+    "path": "raw/envelope.csv",
+    "sha256": "b97ea7c4d1ad15b63d6ce656332aa446e8c26f30214ccf92add0578b2533c18f"
+  },
+  {
+    "track": 15,
+    "path": "raw/generic_independent.csv",
+    "sha256": "cbfde74eb1026b2b235bc0b3a3966f78e2f060b88923e1a9bdfc5d9f45cf3352"
+  },
+  {
+    "track": 15,
+    "path": "raw/graph_independent.csv",
+    "sha256": "1261363ad0689a58c729422c33eeaca322cf3c1656602e7037e83d704a3075a6"
+  },
+  {
+    "track": 15,
+    "path": "raw/hull_steps.csv",
+    "sha256": "1714d04b20d727037fb6b05ddb44bfb5078d60ff7161612553c357bb36909749"
+  },
+  {
+    "track": 15,
+    "path": "raw/independent.csv",
+    "sha256": "fc826a13c2149dce5ddb71dc98368534d1bbed74a8d8ef9fa64a24b1a2d01f06"
+  },
+  {
+    "track": 15,
+    "path": "raw/lines.csv",
+    "sha256": "91221f422d3d287e396fd319172940b8a1de61474aafaa644565580190376568"
+  },
+  {
+    "track": 15,
+    "path": "raw/nodes.csv",
+    "sha256": "51f6416929ff323af34565dce172bfd84b1bf5e29ee5d408ae4e3bca1b73cebd"
+  },
+  {
+    "track": 15,
+    "path": "raw/summary.csv",
+    "sha256": "90351a4d4fe240b8949df7d5c50d2e7f7f64dc98bc2abffc58ca61dba2ee6db7"
+  },
+  {
+    "track": 15,
+    "path": "raw/trajectory.csv",
+    "sha256": "3ffe7324e6a60960797b5b6d3c1533d968b92237b31df48e6ed4bb341cd2c43d"
+  },
+  {
+    "track": 16,
+    "path": "results.csv",
+    "sha256": "a603c7bb51b8b7f431d922794b281335cd003ec2e196c43b8197921a46a45f1e"
+  },
+  {
+    "track": 17,
+    "path": "raw/independent.csv",
+    "sha256": "5df247dde7f984b2da5fdf589fe75f9092826114ea643b34c043c8dc390c55d0"
+  },
+  {
+    "track": 17,
+    "path": "raw/layers.csv",
+    "sha256": "08432fd1a090793b217680584a3f6687a5ca468b4a7c50911d1a317256349439"
+  },
+  {
+    "track": 17,
+    "path": "raw/sections.csv",
+    "sha256": "8fa593f68ef752c83a4eeff84cacd2b6146bd924086d4082ed9d4d521958f222"
+  },
+  {
+    "track": 17,
+    "path": "raw/summary.csv",
+    "sha256": "94b96523325f2b04d1f4b2955060207d12efbc64f7bdcc468b5fdadf5be86d52"
+  },
+  {
+    "track": 18,
+    "path": "boundary-science.csv",
+    "sha256": "8d4d93f427ea77e12f19b87a2c713d1cebee954093ebecf6a059560990b56ebe"
+  },
+  {
+    "track": 18,
+    "path": "reference/native.csv",
+    "sha256": "b9bcdc98ea9b7dcffb8d6b1ee7d761c9efe2f0a700290d7dac3fe36b25e105f3"
+  },
+  {
+    "track": 18,
+    "path": "reference/reference.csv",
+    "sha256": "da0f33750d24f3b9847ef074bfd7e77bf5f3978c9776a630e78559c12ca537d7"
+  },
+  {
+    "track": 19,
+    "path": "results.csv",
+    "sha256": "aa762961916524e467e81cf7ca27bff22cb36851485a0e80034305da7358b940"
+  },
+  {
+    "track": 20,
+    "path": "raw/independent.csv",
+    "sha256": "c72cb8f483a3df2b0b046ec57e6cf577c803c638b70a26bbe402a0398bd9c6a5"
+  },
+  {
+    "track": 20,
+    "path": "raw/layers.csv",
+    "sha256": "2a14be04951a8b083ff03152bc27dd57ea4ce17a860507b6ae72198eddd02ec5"
+  },
+  {
+    "track": 20,
+    "path": "raw/summary.csv",
+    "sha256": "e79af00987ee19872a5444a0c06f4e81ed35d346b71ff029050ec084645a2c79"
+  }
+]

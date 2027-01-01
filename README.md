@@ -79,3 +79,21 @@ Set `CMAKE_PREFIX_PATH` to the install prefix when configuring your project. [SD
 ---
 
 **Development SDK · Not production-qualified.** Verify results independently before relying on them for engineering decisions. The project is pre-1.0 with no stable API/ABI guarantee. A public repository does not grant redistribution rights; project-wide licensing and commercial distribution terms are not finalized. [Readiness and limits](docs/COMMERCIAL_READINESS.md)
+
+
+For exact polynomial integration of differences between two nodal P1 fields
+on the same tetrahedral mesh, see [P1 discrepancy norms](docs/P1_DISCREPANCY_3D.md).
+This is an optional finite-dimensional verification tool, not a continuum
+error certificate.
+
+For exact integration of the anisotropic constitutive gap of represented
+RT1 flux and nodal P1 fields, see [RT1 constitutive gap](docs/RT1_CONSTITUTIVE_GAP_3D.md).
+This diagnostic does not establish equilibration or continuum error bounds.
+
+For the exact finite polynomial strong/face residual of piecewise-affine SPD
+tensor conductivity and a represented P1 field, see
+[affine tensor residuals](docs/AFFINE_TENSOR_RESIDUAL_3D.md).
+
+For exact polynomial affine Robin local face matrices and boundary heat
+assembly, see [affine Robin operator](docs/AFFINE_ROBIN_OPERATOR_3D.md).
+It is opt-in and leaves existing solver quadrature unchanged.
