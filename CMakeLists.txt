@@ -86,6 +86,7 @@ add_library(toxal_core
     src/physics/optical_oblique_layer_absorption_log.cpp
     src/physics/optical_oblique_log_sensitivity.cpp
     src/physics/optical_stack_batch.cpp
+    src/physics/anisotropic_laminate_static.cpp
     src/physics/laminate_effective_medium.cpp
     src/physics/optical_helmholtz_1d.cpp
     src/physics/optical_inverse_design.cpp
@@ -951,6 +952,12 @@ if(TOXAL_BUILD_TESTS)
     toxal_enable_warnings(toxal_semiconductor_terminal_response_1d_tests)
     toxal_assert_unique_target_sources(toxal_semiconductor_terminal_response_1d_tests)
     add_test(NAME toxal_semiconductor_terminal_response_1d_tests COMMAND toxal_semiconductor_terminal_response_1d_tests)
+    add_executable(toxal_anisotropic_laminate_static_tests tests/test_anisotropic_laminate_static.cpp)
+    target_link_libraries(toxal_anisotropic_laminate_static_tests PRIVATE TOXAL::Core)
+    toxal_enable_warnings(toxal_anisotropic_laminate_static_tests)
+    toxal_assert_unique_target_sources(toxal_anisotropic_laminate_static_tests)
+    add_test(NAME toxal_anisotropic_laminate_static_tests COMMAND toxal_anisotropic_laminate_static_tests)
+
     add_executable(toxal_laminate_effective_medium_tests tests/test_laminate_effective_medium.cpp)
     target_link_libraries(toxal_laminate_effective_medium_tests PRIVATE TOXAL::Core)
     toxal_enable_warnings(toxal_laminate_effective_medium_tests)
