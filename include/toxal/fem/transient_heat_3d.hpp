@@ -109,6 +109,12 @@ struct TransientHeat3DProblem {
     // independent. DegreeTwo retains the original material sampling.
     TransientHeatCapacityQuadrature3D capacity_quadrature{
         TransientHeatCapacityQuadrature3D::DegreeTwo};
+    // Optional static piecewise-affine heat capacity, four positive vertex
+    // values per tetrahedron in local connectivity order (J/(m^3 K)).
+    // Values may differ across shared vertices. Consistent mass moments
+    // are integrated analytically, without material sampling callbacks.
+    // Mutually exclusive with every other capacity representation.
+    std::vector<std::array<double,4>> cell_affine_volumetric_capacity;
 };
 
 enum class TransientHeat3DScheme {

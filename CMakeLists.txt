@@ -417,6 +417,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_floating_conductor_schur_3d.cpp
         tests/test_floating_schur_convergence_3d.cpp
         tests/test_transient_heat_3d.cpp
+        tests/test_transient_cell_affine_capacity_3d.cpp
         tests/test_adaptive_heat_3d.cpp
         tests/test_adaptive_nonlinear_heat_controller_3d.cpp
         tests/test_transient_heat_3d_restart.cpp

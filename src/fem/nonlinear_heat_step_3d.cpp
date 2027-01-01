@@ -118,6 +118,7 @@ NonlinearHeatStep3DResult solve_from_field(
     const auto& mesh = base.diffusion.mesh;
     if (!material.conductivity || !material.enthalpy_secant || base.volumetric_capacity ||
         !base.cell_volumetric_capacity.empty() || !base.nodal_volumetric_capacity.empty() ||
+        !base.cell_affine_volumetric_capacity.empty() ||
         base.time_dependent_volumetric_capacity || base.diffusion.diffusivity ||
         base.diffusion.diffusivity_tensor || !base.diffusion.cell_diffusivity.empty() ||
         !base.diffusion.cell_diffusivity_tensors.empty() ||

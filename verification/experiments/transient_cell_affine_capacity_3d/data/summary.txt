@@ -1,0 +1,1 @@
+Mass 1602 max 2.775558e-17; stiffness 1602 max 8.881784e-16; temperature 2560 max 1.261213e-13; ledger 108 max 3.552714e-14; exact small-step 96 max 2.220446e-15
