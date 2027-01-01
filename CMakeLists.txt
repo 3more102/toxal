@@ -288,6 +288,7 @@ if(TOXAL_BUILD_EXAMPLES)
 
     add_executable(toxal_gmsh_diffusion_3d examples/gmsh_diffusion_3d/main.cpp)
     target_link_libraries(toxal_gmsh_diffusion_3d PRIVATE TOXAL::Core)
+    set_target_properties(toxal_gmsh_diffusion_3d PROPERTIES EXPORT_NAME GmshDiffusion3D)
     toxal_enable_warnings(toxal_gmsh_diffusion_3d)
 
     add_executable(toxal_transient_heat_3d examples/transient_heat_3d/main.cpp)
@@ -1761,6 +1762,8 @@ set(TOXAL_INSTALL_CMAKE_DIR "${CMAKE_INSTALL_LIBDIR}/cmake/TOXAL")
 install(TARGETS toxal-run EXPORT TOXALTargets RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 if(TOXAL_BUILD_EXAMPLES)
     install(TARGETS toxal_fvm_heat_pulses_3d toxal_cartesian_photothermal_3d RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+    install(TARGETS toxal_gmsh_diffusion_3d EXPORT TOXALTargets
+        RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 endif()
 install(FILES examples/projects/convecting_wall.toxal examples/projects/internally_heated_cube.toxal
     examples/projects/anisotropic_wall.toxal
@@ -1771,7 +1774,17 @@ install(FILES schemas/laminate_sensitivity_v1.json
     DESTINATION "${CMAKE_INSTALL_DATADIR}/toxal/schemas")
 install(FILES docs/CLI_LAMINATE_SENSITIVITY.md
     docs/anisotropic_laminate_static.md docs/anisotropic_laminate_energy_sensitivity.md
+    docs/GMSH_INTERIOR_INTERFACES.md
     DESTINATION "${CMAKE_INSTALL_DATADIR}/toxal/docs")
+install(FILES examples/gmsh_diffusion_3d/tagged_interface_wall.msh
+    examples/gmsh_diffusion_3d/gmsh_interface_wall.geo
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/toxal/meshes")
+install(FILES docs/verification/gmsh-interior-interfaces/layered-reference.csv
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/toxal/docs/verification/gmsh-interior-interfaces")
+install(FILES verification/verify_gmsh_interior_interfaces.py
+    verification/verify_tagged_conduction_3d.py
+    verification/verify_installed_gmsh_sdk.py
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/toxal/verification")
 
 install(TARGETS toxal_core EXPORT TOXALTargets
     ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
