@@ -33,8 +33,16 @@ add_library(toxal_core
     src/linalg/compatible_graph_laplacian.cpp
     src/linalg/passive_graph_uniformization.cpp
     src/linalg/driven_graph_uniformization.cpp
+    src/linalg/scheduled_driven_graph.cpp
+    src/linalg/passive_graph_kron.cpp
+    src/linalg/passive_graph_sensitivity.cpp
+    src/linalg/passive_graph_box.cpp
+    src/linalg/passive_graph_box_partition.cpp
     src/linalg/csr_condition_bounds.cpp
     src/linalg/reliable_cg_refinement.cpp
+    src/linalg/csr_goal_certificate.cpp
+    src/linalg/csr_goal_adaptive.cpp
+    src/linalg/csr_block_response.cpp
     src/linalg/incomplete_cholesky.cpp
     src/linalg/incomplete_lu.cpp
     src/linalg/additive_schwarz.cpp
@@ -329,8 +337,16 @@ if(TOXAL_BUILD_TESTS)
         tests/test_compatible_graph_laplacian.cpp
         tests/test_passive_graph_uniformization.cpp
         tests/test_driven_graph_uniformization.cpp
+        tests/test_scheduled_driven_graph.cpp
+        tests/test_passive_graph_kron.cpp
+        tests/test_passive_graph_sensitivity.cpp
+        tests/test_passive_graph_box.cpp
+        tests/test_passive_graph_box_partition.cpp
         tests/test_csr_condition_bounds.cpp
         tests/test_reliable_cg_refinement.cpp
+        tests/test_csr_goal_certificate.cpp
+        tests/test_csr_goal_adaptive.cpp
+        tests/test_csr_block_response.cpp
         tests/test_incomplete_cholesky.cpp
         tests/test_incomplete_lu.cpp
         tests/test_additive_schwarz.cpp
