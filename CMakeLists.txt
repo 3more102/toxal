@@ -395,6 +395,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_diffusion_3d_reduced_constraints.cpp
         tests/test_cell_conduction_3d.cpp
         tests/test_p1_flux_3d.cpp
+        tests/test_p1_exact_flux_3d.cpp
         tests/test_interior_flux_jumps_3d.cpp
         tests/test_residual_error_estimator_3d.cpp
         tests/test_adaptive_diffusion_3d.cpp

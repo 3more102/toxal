@@ -16,6 +16,11 @@ struct P1TetrahedralFlux3D {
     Point3D flux;
 };
 
+// Finite binary64 gradient products are accumulated exactly around the
+// reference vertex, then rounded once. Flux uses exact products of that
+// rounded gradient and material samples, rounded once after their equal-weight
+// mean. The exact accumulation requires round-to-nearest mode. Geometry and
+// material callback evaluations remain floating-point, not interval arithmetic.
 // No solver is run. The caller supplies its P1 nodal field (e.g. a stationary
 // diffusion result). Uses the same conductivity selection as the solve.
 // Throws on invalid topology, nonfinite nodal data or invalid conductivity.
