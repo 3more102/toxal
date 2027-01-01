@@ -45,6 +45,7 @@ add_library(toxal_core
     src/linalg/nonlinear_graph_time_residual.cpp
     src/linalg/affine_residual_envelope.cpp
     src/linalg/certified_affine_envelope.cpp
+    src/linalg/certified_nonlinear_time_residual.cpp
     src/linalg/incomplete_cholesky.cpp
     src/linalg/incomplete_lu.cpp
     src/linalg/additive_schwarz.cpp
@@ -327,6 +328,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_nonlinear_graph_time_residual.cpp
         tests/test_affine_residual_envelope.cpp
         tests/test_certified_affine_envelope.cpp
+        tests/test_certified_nonlinear_time_residual.cpp
         tests/test_incomplete_cholesky.cpp
         tests/test_incomplete_lu.cpp
         tests/test_additive_schwarz.cpp
