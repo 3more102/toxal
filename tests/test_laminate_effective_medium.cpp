@@ -63,6 +63,37 @@ int main(){
         close(r.transmission,2./(E+H/yi),2e-12,"internal critical T amplitude");
         close(r.reflectance+r.transmittance,1.,2e-12,"internal critical lossless balance");checks+=3;
       }
+      // Near-axis and full-range tensor controls. The tiny transverse
+      // weight must be multiplied by the large permittivity before it can
+      // disappear; the expected terms follow from the exact two-component
+      // outer product, not from subtracting 1 - n_x^2.
+      LaminateEffectiveMedium high{{1e20,2e20},{1.,.5}};
+      for(int axis=0;axis<3;++axis){
+        const int transverse=(axis+1)%3;
+        std::array<double,3> direction{};
+        direction[axis]=1.;direction[transverse]=1e-10;
+        const auto rotated=laminate_permittivity_tensor(high,direction);
+        close(rotated[axis],Complex{2.,2.5},1e-13,"near-axis high contrast diagonal");
+        const int off=axis==2?4:axis==1?5:3;
+        close(rotated[off]/1e10,Complex{-1.,-2.},1e-13,"near-axis off diagonal");
+        direction[transverse]*=-1.;
+        const auto flipped=laminate_permittivity_tensor(high,direction);
+        close(flipped[axis],rotated[axis],1e-14,"normal sign diagonal invariant");
+        close(flipped[off]/1e10,-rotated[off]/1e10,1e-14,"normal sign off diagonal");
+        for(double& v:direction)v=std::ldexp(v,900);
+        const auto rescaled=laminate_permittivity_tensor(high,direction);
+        close(rescaled[axis],flipped[axis],1e-14,"normal scale diagonal invariant");
+        close(rescaled[off]/1e10,flipped[off]/1e10,1e-14,"normal scale off diagonal");checks+=6;
+      }
+      LaminateEffectiveMedium range{{1e308,0.},{1.,0.}};
+      auto wide=laminate_permittivity_tensor(range,{1e308,1e-308,0.});
+      close(wide[3]/1e-308,-1.,1e-13,"weighted product recovered from underflowed normal ratio");
+      close(wide[0],1.,1e-14,"full-range near-axis diagonal");
+      const auto exact_iso=laminate_permittivity_tensor({{1e308,1e300},{1e308,1e300}},
+                                                        {1e308,1e-308,0.});
+      require(exact_iso[0]==Complex{1e308,1e300}&&exact_iso[1]==exact_iso[0]&&exact_iso[2]==exact_iso[0]
+              &&exact_iso[3]==Complex{}&&exact_iso[4]==Complex{}&&exact_iso[5]==Complex{},
+              "exact isotropic tensor control");checks+=3;
       // Extreme but finite mathematical mixture controls, not material data.
       std::array<LaminateConstituent,2> extreme{{{{1e-250,0.},.5},{{1e250,0.},.5}}};
       auto ex=laminate_effective_permittivity(extreme);

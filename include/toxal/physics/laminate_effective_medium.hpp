@@ -20,7 +20,8 @@ struct LaminateEffectiveMedium {
     std::span<const LaminateConstituent> constituents);
 
 // Symmetric complex relative permittivity, order xx, yy, zz, xy, xz, yz.
-// The finite nonzero layer-normal vector is normalized internally.
+// Finite nonzero layer-normal; directly weighted transverse components and
+// exponent-safe products preserve high-contrast terms near principal axes.
 [[nodiscard]] std::array<Complex,6> laminate_permittivity_tensor(
     const LaminateEffectiveMedium& medium, std::array<double,3> layer_normal);
 

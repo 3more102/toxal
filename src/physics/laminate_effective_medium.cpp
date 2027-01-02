@@ -33,6 +33,36 @@ Complex outgoing_root(Complex z){
     if(q.imag()<0.)q=-q;
     return q;
 }
+// Keep the exponent of each weighted tensor term separate until its
+// magnitude is formed. The normal components can span the entire binary64
+// range, so forming n_i*n_j or a normalized square first can underflow even
+// when multiplying by epsilon yields a representable contribution.
+struct ScaledTerm {
+    long double mantissa{};
+    int exponent{};
+};
+ScaledTerm weighted_term(long double epsilon,double ni,double nj,double scale,
+                          long double denominator){
+    if(epsilon==0.L||ni==0.||nj==0.)return {};
+    int ee,ei,ej,es;
+    const auto me=std::frexp(epsilon,&ee);
+    const auto mi=std::frexp(static_cast<long double>(ni),&ei);
+    const auto mj=std::frexp(static_cast<long double>(nj),&ej);
+    const auto ms=std::frexp(static_cast<long double>(scale),&es);
+    return {(me*mi*mj)/(ms*ms*denominator),ee+ei+ej-2*es};
+}
+long double evaluate(ScaledTerm term){
+    return std::scalbn(term.mantissa,term.exponent);
+}
+long double sum_positive_terms(const std::array<ScaledTerm,3>& terms){
+    int largest=std::numeric_limits<int>::min();
+    for(auto t:terms)if(t.mantissa!=0.L)largest=std::max(largest,t.exponent);
+    if(largest==std::numeric_limits<int>::min())return 0.L;
+    long double sum=0.L;
+    for(auto t:terms)if(t.mantissa!=0.L)
+        sum+=std::scalbn(t.mantissa,t.exponent-largest);
+    return std::scalbn(sum,largest);
+}
 Complex small_expm1_over_z(Complex z){
     Complex sum=1.,term=1.;
     for(int j=1;j<=8;j++){term*=z/static_cast<double>(j+1);sum+=term;}
@@ -79,17 +109,44 @@ std::array<Complex,6> laminate_permittivity_tensor(
     for(double v:n)if(!std::isfinite(v))throw std::invalid_argument("nonfinite laminate normal");
     const double scale=std::max({std::abs(n[0]),std::abs(n[1]),std::abs(n[2])});
     positive(scale);
-    for(double& v:n)v/=scale;
-    const double length=std::hypot(n[0],n[1],n[2]);
-    for(double& v:n)v/=length;
+    // The squared-norm denominator is well scaled (1 <= d <= 3);
+    // tiny normalized components need not be represented for this step.
+    // Do not compute the transverse weight as 1-n_i^2: near a principal
+    // axis this loses a small but physically dominant high-contrast term.
+    std::array<long double,3> q{};
+    long double d=0.L;
+    for(std::size_t i=0;i<q.size();++i){
+        q[i]=static_cast<long double>(n[i])/scale;
+        d+=q[i]*q[i];
+    }
+    // The smallest possible nonzero binary64 normal ratio is >2^-2098.
+    // Its square times a binary64 subnormal is >2^-5270. On a genuinely
+    // wide exponent format we can evaluate products directly and retain
+    // that entire range; otherwise use the separate exponent fallback.
+    constexpr bool wide_exponent=std::numeric_limits<long double>::min_exponent<=-5300
+        && std::numeric_limits<long double>::max_exponent>=1028;
+
     const Wide ep{medium.epsilon_parallel.real(),medium.epsilon_parallel.imag()};
     const Wide en{medium.epsilon_normal.real(),medium.epsilon_normal.imag()};
     std::array<Complex,6> t;
     const std::array<std::array<int,2>,6> pairs{{{{0,0}},{{1,1}},{{2,2}},{{0,1}},{{0,2}},{{1,2}}}};
-    for(std::size_t k=0;k<pairs.size();k++){
+    for(std::size_t k=0;k<t.size();k++){
         const auto i=pairs[k][0],j=pairs[k][1];
-        const long double a=static_cast<long double>(n[i])*n[j];
-        t[k]=checked(i==j?(1.L-a)*ep+a*en:a*(en-ep));
+        auto component=[&](long double parallel,long double normal){
+            if(i==j&&parallel==normal)return parallel; // exact isotropic control
+            if constexpr(wide_exponent){
+                if(i!=j)return (normal-parallel)*(q[i]*q[j]/d);
+                const auto a=(i+1)%3,b=(i+2)%3;
+                return parallel*((q[a]*q[a]+q[b]*q[b])/d)+normal*(q[i]*q[i]/d);
+            }else{
+                if(i!=j)return evaluate(weighted_term(normal-parallel,n[i],n[j],scale,d));
+                std::array<ScaledTerm,3> terms;
+                for(int axis=0;axis<3;++axis)
+                    terms[axis]=weighted_term(axis==i?normal:parallel,n[axis],n[axis],scale,d);
+                return sum_positive_terms(terms);
+            }
+        };
+        t[k]=checked(Wide{component(ep.real(),en.real()),component(ep.imag(),en.imag())});
     }
     return t;
 }
