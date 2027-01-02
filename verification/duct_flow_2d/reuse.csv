@@ -1,0 +1,9 @@
+repeat,first,rebuild_ns,reuse_ns,agreement
+0,rebuild,253388499,24407124,exact
+1,reuse,125458211,20572132,exact
+2,rebuild,60596172,4399906,exact
+3,reuse,90700992,4389191,exact
+4,rebuild,97115317,22428478,exact
+5,reuse,115545814,17959209,exact
+6,rebuild,145595632,18746076,exact
+7,reuse,215518689,19121991,exact

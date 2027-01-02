@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.20)
+project(DuctRateConsumer LANGUAGES CXX)
+find_package(TOXAL CONFIG REQUIRED)
+add_executable(duct-rate-consumer reuse.cpp)
+target_link_libraries(duct-rate-consumer PRIVATE TOXAL::Core)
+enable_testing()
+add_test(NAME duct-rate-reuse COMMAND duct-rate-consumer)
