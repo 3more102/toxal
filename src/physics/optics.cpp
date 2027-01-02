@@ -106,10 +106,61 @@ Complex passive_index(Complex eps) {
     // Normalize signed zero for the passive branch on the negative real axis.
     return std::sqrt(Complex{eps.real(), std::abs(eps.imag())});
 }
+namespace {
+// Normalized signed binary fraction; keep exponent separate until narrowing.
+struct DrudeScaled { long double fraction{}; int exponent{}; };
+DrudeScaled drude_normalize(long double fraction, int exponent = 0) {
+    if (fraction == 0.0L) return {};
+    int shift{};
+    const long double f = std::frexp(fraction, &shift);
+    return {f, exponent + shift};
+}
+DrudeScaled drude_mul(DrudeScaled a, DrudeScaled b) {
+    return drude_normalize(a.fraction*b.fraction, a.exponent+b.exponent);
+}
+DrudeScaled drude_div(DrudeScaled a, DrudeScaled b) {
+    return drude_normalize(a.fraction/b.fraction, a.exponent-b.exponent);
+}
+DrudeScaled drude_add(DrudeScaled a, DrudeScaled b) {
+    if (a.fraction == 0.0L) return b;
+    if (b.fraction == 0.0L) return a;
+    const int e = std::max(a.exponent,b.exponent);
+    return drude_normalize(std::scalbn(a.fraction,a.exponent-e) +
+                           std::scalbn(b.fraction,b.exponent-e),e);
+}
+DrudeScaled drude_square(DrudeScaled a) { return drude_mul(a,a); }
+double drude_narrow(DrudeScaled a) {
+    return static_cast<double>(std::scalbn(a.fraction,a.exponent));
+}
+}
 Complex drude_permittivity(double omega, double eps_inf, double wp, double gamma) {
     positive(omega); positive(eps_inf); nonnegative(wp); nonnegative(gamma);
-    const double p = wp / omega;
-    const Complex eps = eps_inf - (p * p) / Complex{1.0, gamma / omega};
+    if (wp == 0.0) return {eps_inf,0.0};
+    // Preserve ordinary evaluation away from ratio extremes and cancellation.
+    const double p = wp/omega, g = gamma/omega;
+    if (p >= 0x1p-200 && p <= 0x1p200 &&
+        (gamma == 0.0 || (g >= 0x1p-200 && g <= 0x1p200))) {
+        const Complex correction = (p*p)/Complex{1.0,g};
+        const Complex ordinary = eps_inf-correction;
+        if (finite(ordinary) &&
+            std::abs(ordinary.real()) >
+                1e-8*std::max(eps_inf,std::abs(correction.real()))) {
+            return {ordinary.real(),std::abs(ordinary.imag())};
+        }
+    }
+    const auto high = drude_normalize(std::max(omega,gamma));
+    const auto low = drude_normalize(std::min(omega,gamma));
+    const auto background = drude_normalize(eps_inf);
+    const auto ratio2 = drude_square(drude_div(low,high));
+    const auto den = drude_add(drude_normalize(1.0L),ratio2);
+    const auto plasma2 = drude_square(drude_div(drude_normalize(wp),high));
+    // Subtract dominant terms before the small background*ratio^2 remainder.
+    const auto cancellation = drude_add(background,
+                                        {-plasma2.fraction,plasma2.exponent});
+    const auto real = drude_div(drude_add(cancellation,drude_mul(background,ratio2)),den);
+    const auto imag = drude_div(drude_mul(plasma2,drude_div(
+        drude_normalize(gamma),drude_normalize(omega))),den);
+    const Complex eps{drude_narrow(real),drude_narrow(imag)};
     check(eps);
     return eps;
 }

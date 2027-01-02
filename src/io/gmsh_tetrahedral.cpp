@@ -165,6 +165,9 @@ void parse_entities(
     bool has_entities = false, has_names = false, has_nodes = false, has_elements = false;
     std::map<std::pair<int, std::uint64_t>, int> physical;
     std::ostringstream names, nodes, elements;
+    names.imbue(std::locale::classic());
+    nodes.imbue(std::locale::classic());
+    elements.imbue(std::locale::classic());
     std::size_t total_nodes = 0, total_elements = 0;
 
     std::string section;
@@ -290,6 +293,7 @@ void parse_entities(
         throw std::invalid_argument("Gmsh MSH 4.1 requires both $Nodes and $Elements.");
     }
     std::ostringstream normalized;
+    normalized.imbue(std::locale::classic());
     normalized << "$MeshFormat\n2.2 0 8\n$EndMeshFormat\n" << names.str()
                << "$Nodes\n" << total_nodes << '\n' << nodes.str()
                << "$EndNodes\n$Elements\n" << total_elements << '\n'
@@ -303,11 +307,11 @@ namespace {
 GmshTetrahedralMesh3D import_gmsh(
     std::istream& input, std::vector<GmshInteriorInterface3D>* interfaces) {
     std::string marker, format;
-    if (!std::getline(input, marker)) {
+    if (!std::getline(input, marker, '\n')) {
         throw std::invalid_argument("Truncated Gmsh MSH input.");
     }
     const bool marker_newline = !input.eof();
-    const bool has_format = static_cast<bool>(std::getline(input, format));
+    const bool has_format = static_cast<bool>(std::getline(input, format, '\n'));
     const bool format_newline = has_format && !input.eof();
     if (input.bad()) {
         throw std::invalid_argument("Could not read Gmsh mesh stream.");
@@ -324,6 +328,7 @@ GmshTetrahedralMesh3D import_gmsh(
     }
     // Preserve flexible token-based 4.1 preamble parsing and normalization.
     std::ostringstream bytes;
+    bytes.imbue(std::locale::classic());
     bytes << marker;
     if (marker_newline) bytes << '\n';
     if (has_format) bytes << format;
@@ -333,17 +338,21 @@ GmshTetrahedralMesh3D import_gmsh(
     }
     const std::string content = bytes.str();
     std::istringstream probe(content);
+    probe.imbue(std::locale::classic());
     if (token(probe) != "$MeshFormat") {
         throw std::invalid_argument("Expected Gmsh $MeshFormat.");
     }
     const std::string version = token(probe);
     if (version == "2.2") {
         std::istringstream original(content);
+        original.imbue(std::locale::classic());
         return interfaces ? read_gmsh22_tetrahedra(original, *interfaces) : read_gmsh22_tetrahedra(original);
     }
     if (version == "4.1") {
         std::istringstream original(content);
+        original.imbue(std::locale::classic());
         std::istringstream normalized(convert_msh41(original));
+        normalized.imbue(std::locale::classic());
         return interfaces ? read_gmsh22_tetrahedra(normalized, *interfaces) : read_gmsh22_tetrahedra(normalized);
     }
     throw std::invalid_argument("Only Gmsh MSH 2.2 and 4.1 ASCII are supported.");

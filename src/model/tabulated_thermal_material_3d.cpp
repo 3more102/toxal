@@ -27,6 +27,33 @@ constexpr std::string_view header = "TOXAL_THERMAL_MATERIAL_V1 K J/(m3*K) W/(m*K
 constexpr std::size_t max_rows = 4096;
 constexpr std::size_t grouped_min_crossings = 16;
 
+// Positive convex capacity mean. The usual lerp both rounds the weight to
+// 0/1 at extreme spans and can cancel a tiny surviving contribution when
+// the endpoints have very different magnitudes. Keep the original arithmetic
+// when its output is comparable to the largest capacity (absolute rounding
+// errors are then small relative to the output). Otherwise form both
+// weighted products in mantissa/exponent representation, combine them
+// before scaling into the original units, and never form 1-w.
+double weighted_capacity(double a,double b,double left_width,double right_width,double total) {
+    if(left_width==0 || a==b) return b;
+    if(right_width==0) return a;
+    const auto maximum=std::max(a,b),minimum=std::min(a,b);
+    const double ordinary=std::lerp(a,b,right_width/total);
+    // The old result is retained for well-scaled means, including ordinary
+    // thermal material tables. The 1/8 threshold is a conservative numerical
+    // heuristic, not an interval-arithmetic error certificate.
+    if(ordinary>=maximum*0.125)return ordinary;
+    int ea,eb,el,er,et;
+    const double ma=std::frexp(a,&ea),mb=std::frexp(b,&eb);
+    const double ml=std::frexp(left_width,&el),mr=std::frexp(right_width,&er);
+    const double mt=std::frexp(total,&et);
+    const int e=std::max(ea+el,eb+er);
+    const double scaled=std::scalbn(ma*ml,ea+el-e)+std::scalbn(mb*mr,eb+er-e);
+    // Rounding near the extrema may overshoot by an ulp or produce infinity
+    // at the largest finite double; the mathematical result is convex.
+    return std::clamp(std::scalbn(scaled/mt,e-et),minimum,maximum);
+}
+
 // Each level stores means over aligned dyadic ranges of complete segments.
 // Store averages, not cumulative integrals: the latter can overflow even
 // when every capacity and the desired normalized secant are finite.
@@ -39,8 +66,10 @@ BlockMeans make_block_means(const Table& table) {
         auto& next=blocks.emplace_back();
         const auto& old=blocks[blocks.size()-2];
         for (std::size_t i=0;i+width<table.size();i+=width) {
-            const auto w=(table[i+width].t-table[i+width/2].t)/(table[i+width].t-table[i].t);
-            next.push_back(std::lerp(old[2*(i/width)],old[2*(i/width)+1],w));
+            const auto left=table[i+width/2].t-table[i].t;
+            const auto right=table[i+width].t-table[i+width/2].t;
+            next.push_back(weighted_capacity(old[2*(i/width)],old[2*(i/width)+1],
+                                             left,right,table[i+width].t-table[i].t));
         }
     }
     return blocks;
@@ -69,7 +98,7 @@ Sample sample(const Table& table, double t) {
     const auto& a = *std::prev(b);
     if (b == table.end() || a.t == t) return a;
     const double w = (t - a.t) / (b->t - a.t);
-    return {t, std::lerp(a.c, b->c, w),
+    return {t, weighted_capacity(a.c,b->c,b->t-t,t-a.t,b->t-a.t),
         {std::lerp(a.k.xx, b->k.xx, w), std::lerp(a.k.yy, b->k.yy, w),
          std::lerp(a.k.zz, b->k.zz, w), std::lerp(a.k.xy, b->k.xy, w),
          std::lerp(a.k.xz, b->k.xz, w), std::lerp(a.k.yz, b->k.yz, w)}};
@@ -78,8 +107,7 @@ Sample sample(const Table& table, double t) {
 double capacity_at(const Table& table, Table::const_iterator right, double t) {
     const auto& left = *std::prev(right);
     if (right == table.end() || left.t == t) return left.c;
-    const double w = (t - left.t) / (right->t - left.t);
-    return std::lerp(left.c, right->c, w);
+    return weighted_capacity(left.c,right->c,right->t-t,t-left.t,right->t-left.t);
 }
 
 template<bool Grouped>
@@ -94,8 +122,7 @@ double secant(const Table& table, double a, double b, const BlockMeans* blocks) 
     const auto append_average = [&](double right, double mean) {
         // A normalized weighted average avoids H(b)-H(a) subtraction and
         // possible overflow of capacity times interval length.
-        const double w = (right - previous) / (right - a);
-        average = std::lerp(average, mean, w);
+        average = weighted_capacity(average,mean,previous-a,right-previous,right-a);
         previous = right;
     };
     const auto append = [&](double right, double capacity) {
