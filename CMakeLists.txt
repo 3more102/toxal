@@ -119,6 +119,7 @@ add_library(toxal_core
     src/fem/diffusion_3d.cpp
     src/fem/thermal_layout_optimization_3d.cpp
     src/fvm/steady_heat_2d.cpp
+    src/fvm/steady_scalar_transport_1d.cpp
     src/fvm/radiative_continuation_2d.cpp
     src/fvm/steady_heat_3d.cpp
     src/fvm/conservative_cell_transfer_3d.cpp
@@ -438,6 +439,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_poisson_1d_p2.cpp
         tests/test_diffusion_2d.cpp
         tests/test_fvm_steady_heat_2d.cpp
+        tests/test_steady_scalar_transport_1d.cpp
         tests/test_radiative_steady_heat_2d.cpp
         tests/test_radiative_continuation_2d.cpp
         tests/test_fvm_steady_heat_3d.cpp
@@ -890,6 +892,14 @@ if(TOXAL_BUILD_TESTS)
 
     find_package(Python3 COMPONENTS Interpreter QUIET)
     if(Python3_Interpreter_FOUND)
+        add_executable(toxal_scalar_transport_1d_probe tests/verification/scalar_transport_1d_probe.cpp)
+        target_link_libraries(toxal_scalar_transport_1d_probe PRIVATE TOXAL::Core)
+        toxal_enable_warnings(toxal_scalar_transport_1d_probe)
+        add_test(NAME toxal_scalar_transport_1d_oracle
+            COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/verification/scalar_transport_1d_oracle.py"
+                $<TARGET_FILE:toxal_scalar_transport_1d_probe>
+                "${CMAKE_CURRENT_BINARY_DIR}/scalar_transport_1d_oracle")
         if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
             add_test(NAME toxal_thermal_m1_preflight_only
                 COMMAND "${Python3_EXECUTABLE}" -B
