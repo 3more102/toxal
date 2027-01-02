@@ -59,6 +59,59 @@ class SheetTests(unittest.TestCase):
         data = Path(__file__).with_name('demo.pcb1').read_text()
         self.assertEqual(solve(data), solve(data, '--rebuild'))
 
+    def test_affine_ambient_and_multiple_traces(self):
+        # Different temperature coefficients and non-reference ambient.
+        data = SINGLE.replace('25 20', '55 20').replace(
+            '1\nFOIL', '2\nFOIL .000035 400 1.7e-8 .002\nFOIL').replace(
+            '1\nTRACE', '2\nTRACE 1 0 0 .04 .03 .0005 2\nTRACE')
+        result = solve(data, '--affine')
+        cold = 1.7e-8 * .05 / (.0005 * .000035)
+        slope = cold * (.002 + 4 * .0039)
+        rise = (.1 + 5 * cold + 35 * slope) / (.024 - slope)
+        self.assertAlmostEqual(result['temperature_C'][0], 55 + rise, places=10)
+        self.assertAlmostEqual(result['joule_W'], 5 * cold + slope * (35 + rise), places=12)
+        self.assertLess(abs(result['balance_W']), 1e-12)
+
+    def test_strong_stable_feedback(self):
+        data = (SINGLE.replace('25 20', '0 20').replace('.0039', '.01')
+                .replace('.0005 1', '.0005 6.16').replace('.015 .1', '.015 0'))
+        result = solve(data, '--affine')
+        cold = 1.7e-8 * .05 * 6.16**2 / (.0005 * .000035)
+        self.assertAlmostEqual(result['temperature_C'][0], .8*cold/(.024-.01*cold), places=9)
+        self.assertEqual(len(result['coupled_residual_W']), 1)
+
+    def test_affine_scaled_dominance(self):
+        # On this grid the local Joule slope exceeds the air sink on
+        # trace cells. Lateral diffusion keeps the entire sheet stable.
+        data = Path(__file__).with_name('demo.pcb1').read_text().replace('48 32', '96 64')
+        affine = solve(data, '--affine')
+        reference = solve(data)
+        self.assertEqual(set(affine), set(reference))
+        self.assertEqual(len(affine['coupled_residual_W']), 1)
+        self.assertLess(affine['coupled_residual_W'][0], 1e-10)
+        self.assertLess(abs(affine['balance_W']), 1e-9)
+        self.assertLess(max(abs(x-y) for x, y in zip(
+            affine['temperature_C'], reference['temperature_C'], strict=True)), 1e-6)
+
+    def test_affine_zero_load_and_zero_feedback(self):
+        case = SINGLE.replace('.0039', '0')
+        self.assertEqual(solve(case), solve(case, '--affine'))
+        zero = case.replace('.0005 1', '.0005 0').replace('.015 .1', '.015 0')
+        self.assertEqual(solve(zero, '--affine')['temperature_C'], [25])
+
+    def test_affine_fail_closed(self):
+        solve(SINGLE, '--affine', '--rebuild', valid=False)
+        solve(SINGLE, '--unknown', valid=False)
+        # Excessive feedback, excessive temperature and malformed input.
+        for change in ('.0005 15', '.0005 10', '.0005 nan'):
+            with self.subTest(change=change):
+                solve(SINGLE.replace('.0005 1', change), '--affine', valid=False)
+        # Positive diagonal entries alone cannot protect against an
+        # unstable global mode. Use a high in-plane conductance.
+        unstable = (SINGLE.replace('1 1 25', '2 1 25').replace('.0016 .4', '.01 100')
+                    .replace('.0005 1', '.0005 15'))
+        solve(unstable, '--affine', valid=False)
+
     def test_fail_closed(self):
         for original, change in [('END',''), ('END','END extra'), ('CORE','core'), ('1 1 25','257 1 25'),
                                  ('TRACE 0','TRACE 1'), ('.0039','nan'), ('.0005 1','.0005 100'),

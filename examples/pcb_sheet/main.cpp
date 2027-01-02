@@ -1,11 +1,13 @@
 // Steady, through-thickness isothermal PCB screening model. SI exchange v1.
 #include "toxal/linalg/conjugate_gradient.hpp"
+#include "toxal/linalg/csr_goal_certificate.hpp"
 #include <algorithm>
 #include <cmath>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
 #include <numeric>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -35,7 +37,35 @@ struct Input {
 };
 struct Foil {double thickness,k,rho,alpha;};
 struct Piece {size_t cell; double watts20,alpha;};
-void run(Input r, bool reuse) {
+enum class Mode { Cached, Rebuild, Affine };
+
+// For the represented symmetric Z-matrix B = A - diag(dP/dT), a positive
+// w with Bw > 0 makes diag(w) B diag(w) strictly diagonally dominant.
+// Damped Jacobi only proposes weights. The outward-rounded CSR certificate
+// checks their validity *before* CG, including when local feedback exceeds
+// the cell's own air sink but neighbouring cells remove enough heat.
+void verify_feedback(const CsrMatrix& b) {
+    const auto diagonal = b.diagonal();
+    for (double d : diagonal)
+        require(d > 0, "nonpositive affine thermal diagonal");
+    Array w(b.rows(), 1.0);
+    for (int sweep = 0; sweep <= 128; ++sweep) {
+        const auto margin = b.multiply(w);
+        if (*std::min_element(margin.begin(), margin.end()) > 0) {
+            const Array zero(b.rows());
+            const auto proof = certify_csr_goal(b, zero, zero, zero, zero, w);
+            if (proof.status == GoalCertificateStatus::Certified) return;
+        }
+        if (sweep == 128) break;
+        for (size_t i = 0; i < w.size(); ++i) {
+            w[i] -= 0.5 * margin[i] / diagonal[i];
+            require(std::isfinite(w[i]) && w[i] > 0, "affine weight outside range");
+        }
+    }
+    throw std::runtime_error("affine thermal stability unverified");
+}
+
+void run(Input r, Mode mode) {
     r.token("PCB_SHEET_1");
     const double w=r.number(1e-4,2), h=r.number(1e-4,2);
     const auto nx=r.count(1,256), ny=r.count(1,256), n=nx*ny;
@@ -109,6 +139,18 @@ void run(Input r, bool reuse) {
         if(i+nx<n) connect(i,i+nx,dx/dy);
     }
     auto matrix=CsrMatrix::from_triplets(n,n,entries);
+    std::optional<CsrMatrix> coupled;
+    if (mode == Mode::Affine) {
+        // At zero rise load() below includes the ambient offset. Collect
+        // slopes per cell before subtraction to avoid losing small pieces.
+        Array slope(n);
+        for (auto p : pieces) slope[p.cell] += p.watts20 * p.alpha;
+        for (size_t i = 0; i < n; ++i)
+            if (slope[i] > 0) entries.push_back({i, i, -slope[i]});
+        coupled = CsrMatrix::from_triplets(n, n, entries);
+        verify_feedback(*coupled);
+    }
+    const auto& system = coupled ? *coupled : matrix;
     CachedConjugateGradient cache;
     SolverOptions opts{4000,1e-11,1e-16,PreconditionerType::IncompleteCholesky0};
     auto load=[&](){
@@ -120,15 +162,19 @@ void run(Input r, bool reuse) {
     const double component=std::accumulate(source.begin(),source.end(),0.);
     size_t iterations=0;
     Array history;
-    for(int step=0;step<80;++step){
+    const int max_steps = coupled ? 1 : 80;
+    for(int step=0;step<max_steps;++step){
         auto rhs=load();
         // Warm starts shrink the initial residual. Scale the floor against the physical load.
         opts.absolute_tolerance=1e-16+1e-12*std::accumulate(rhs.begin(),rhs.end(),0.);
-        auto result=reuse ? cache.solve(matrix,rhs,opts,rise) : solve_conjugate_gradient(matrix,rhs,opts,rise);
+        auto result = mode == Mode::Cached ? cache.solve(system,rhs,opts,rise)
+                                          : solve_conjugate_gradient(system,rhs,opts,rise);
         if(!result.converged) throw std::runtime_error(result.message+" at step "+std::to_string(step));
         iterations+=result.iterations;
         rise=std::move(result.solution);
         for(double t:rise) require(std::isfinite(t) && t>=-1e-7 && air+t<=300,"temperature outside model range");
+        // Check the original unshifted operator with Joule heating
+        // recomputed from the candidate temperatures in every mode.
         rhs=load();
         auto ax=matrix.multiply(rise);
         double residual=0;
@@ -155,10 +201,13 @@ void run(Input r, bool reuse) {
 }
 }
 int main(int argc,char** argv) try {
-    require(argc==2 || (argc==3 && std::string(argv[2])=="--rebuild"),"usage: toxal-pcb FILE [--rebuild]");
+    Mode mode = Mode::Cached;
+    if (argc == 3 && std::string(argv[2]) == "--affine") mode = Mode::Affine;
+    else if (argc == 3 && std::string(argv[2]) == "--rebuild") mode = Mode::Rebuild;
+    else require(argc == 2, "usage: toxal-pcb FILE [--rebuild|--affine]");
     std::ifstream f(argv[1]);
     require(bool(f),"cannot open exchange file");
-    run({f},argc==2);
+    run({f},mode);
     return std::cout ? 0 : 1;
 } catch(const std::exception& e) {
     std::cerr<<"PCB sheet: "<<e.what()<<"\n";
