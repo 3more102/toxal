@@ -95,7 +95,10 @@ The sweep used the Release linalg objects linked to the updated CLI.
 Local implementation commit `2bde42ee2a294718b2cb11218c0a9a2fe93d24f2`
 has tree `0a3301f8718cdecac5051354f9ef5af12e96ca38` on base
 `7873e39bf8dc81e38c58fd595e79c7291ac774e1`. The source commit in the
-CSV refers to that local implementation before integration.
+CSV refers to that local implementation before integration. The corresponding
+GitHub implementation is [4114f53](https://github.com/3more102/toxal/commit/4114f53e313fc43b5da7071bb643fb7f89c91244).
+The subsequent token validation changes are described in the
+[exchange specification](../../examples/pcb_sheet/README.md).
 The Git blob for `examples/pcb_sheet/main.cpp` is
 `1882043daf3eeec0a7864519a0f24493f45f6553`, SHA-256
 `a3f8b7d9c16e5a9ff43e8b699fa7da71c55e644d99c308d087dd23219f4214ea`.
@@ -116,3 +119,16 @@ g++ -std=c++20 -O1 -g -fno-pie -no-pie -fsanitize=address,undefined \
 ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 \
   python3 examples/pcb_sheet/test.py build/sheet-sanitize
 ```
+
+## Exchange parser follow-up
+
+The original formatted extractions accepted merged tokens such as
+`.04.03`, `1+1`, `20CORE` and `1POWER`. They also admitted a nonzero
+`1e-4000` load as zero and a count of `1.000000000000000000001` as one.
+The complete-token parser rejected these inputs and preserved exact
+integer decimal and exponent forms. All 13 updated tests passed on
+Release and under the same ASan and UBSan setup. All 240 archived
+runs reproduced their peaks, maximum errors, power metrics, iteration
+counts and coupled residual histories exactly after this change.
+The updated CLI source SHA-256 is
+`109aa41bb0db57475feb633998cab1141577433e11c65b48709f66c8afae5e33`.

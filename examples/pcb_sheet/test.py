@@ -114,6 +114,42 @@ class SheetTests(unittest.TestCase):
                     .replace('.0005 1', '.0005 15'))
         solve(unstable, '--affine', valid=False)
 
+    def test_reference_pair(self):
+        case = Path(__file__).with_name('reference.pcb1').read_text()
+        joule20 = 2**2 * 1.7e-8 * .02 / (35e-6 * .0005)
+        sink = 20 * .02**2
+        g = .0016 * .4 + 400 * 35e-6 * .0005/.02
+        effective = sink - joule20*.0039
+        total = (.025 + 2*joule20*(1+.0039*5)) / effective
+        difference = .025 / (effective + 2*g)
+        for mode in ([], ['--rebuild'], ['--affine']):
+            with self.subTest(mode=mode):
+                result = solve(case, *mode)
+                a, b = result['temperature_C']
+                self.assertAlmostEqual(a+b-50, total, places=7)
+                self.assertAlmostEqual(a-b, difference, places=7)
+                self.assertAlmostEqual(result['joule_W'], total*sink-.025, places=9)
+
+    def test_numeric_token_boundaries(self):
+        # Each missing separator below used to admit a different deck.
+        for old, new in [('.04 .03', '.04.03'), ('1 1 25', '1+1 25'),
+                         ('20\nCORE', '20CORE'), ('1\nPOWER', '1POWER'),
+                         ('.015 .1', '.015 1e-4000'),
+                         ('1 1 25', '1.000000000000000000001 1 25'),
+                         ('1 1 25', '9999999999999999999999e-22 1 25'),
+                         ('1 1 25', '0'*128 + '1 1 25'),
+                         ('25 20', '+-0 20'), ('25 20', '0\x00 20'),
+                         ('END', 'END ' + 'X'*4096)]:
+            with self.subTest(old=old, new=new[:24]):
+                solve(SINGLE.replace(old, new), valid=False)
+
+    def test_decimal_integer_compatibility(self):
+        expected = solve(SINGLE)
+        for count in ['1.', '+1', '0'*127+'1', '10.0e-1', '.001E+3', '001.00']:
+            with self.subTest(count=count):
+                case = SINGLE.replace('1 1 25', f'{count} 1 +25').rstrip()
+                self.assertEqual(solve(case), expected)
+
     def test_fail_closed(self):
         for original, change in [('END',''), ('END','END extra'), ('CORE','core'), ('1 1 25','257 1 25'),
                                  ('TRACE 0','TRACE 1'), ('.0039','nan'), ('.0005 1','.0005 100'),

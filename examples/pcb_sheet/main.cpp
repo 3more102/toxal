@@ -2,6 +2,7 @@
 #include "toxal/linalg/conjugate_gradient.hpp"
 #include "toxal/linalg/csr_goal_certificate.hpp"
 #include <algorithm>
+#include <charconv>
 #include <cmath>
 #include <fstream>
 #include <iomanip>
@@ -10,6 +11,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace {
@@ -20,19 +22,63 @@ void require(bool ok, const char* why) {
 }
 struct Input {
     std::istream& in;
+    std::string word{};
+
+    void read() {
+        require(bool(in >> std::setw(129) >> word), "missing token");
+        require(word.size() <= 128, "token exceeds 128 bytes");
+    }
+
     double number(double lo, double hi) {
+        read();
+        std::string_view text(word);
+        if (text.front() == '+') {
+            text.remove_prefix(1);
+            require(!text.empty() && text.front() != '-', "invalid scalar sign");
+        }
         double x{};
-        require(bool(in >> x) && std::isfinite(x) && x >= lo && x <= hi, "missing or out-of-range scalar");
+        const auto end = text.data() + text.size();
+        const auto parsed = std::from_chars(text.data(), end, x);
+        require(parsed.ec == std::errc{} && parsed.ptr == end && std::isfinite(x)
+                && x >= lo && x <= hi, "invalid or out-of-range scalar");
         return x;
     }
+
     size_t count(size_t lo, size_t hi) {
-        const double n=number(double(lo),double(hi));
-        require(n==std::floor(n), "expected integer");
+        const double n = number(double(lo), double(hi));
+        require(n == std::floor(n), "expected integer");
+        // Guard against a nonintegral decimal rounding onto a binary64
+        // integer. Preserve exact integer spellings such as 10.0e-1.
+        if (n != 0 && word.find_first_of(".eE") != std::string::npos) {
+            const auto e = word.find_first_of("eE");
+            int scale = 0;
+            if (e != std::string::npos) {
+                const auto first = word.data() + e + 1;
+                const auto end = word.data() + word.size();
+                const auto exponent = std::from_chars(first + (*first == '+'), end, scale);
+                // A nonzero count in range cannot need a larger shift
+                // with a 128-byte token. Bound it before arithmetic.
+                require(exponent.ec == std::errc{} && exponent.ptr == end
+                        && scale >= -128 && scale <= 128, "invalid integer exponent");
+            }
+            auto digits = word.substr(0, e);
+            const auto dot = digits.find('.');
+            if (dot != std::string::npos) {
+                scale -= static_cast<int>(digits.size() - dot - 1);
+                digits.erase(dot, 1);
+            }
+            while (scale < 0 && !digits.empty() && digits.back() == '0') {
+                digits.pop_back();
+                ++scale;
+            }
+            require(scale >= 0, "expected exact integer");
+        }
         return size_t(n);
     }
+
     void token(const char* expected) {
-        std::string s;
-        require(bool(in>>s) && s==expected, expected);
+        read();
+        require(word == expected, expected);
     }
 };
 struct Foil {double thickness,k,rho,alpha;};
@@ -125,8 +171,8 @@ void run(Input r, Mode mode) {
         source[cell(x,y)]+=r.number(0,1e4);
     }
     r.token("END");
-    std::string extra;
-    require(!(r.in>>extra) && r.in.eof(),"trailing input or read error");
+    r.in >> std::ws;
+    require(r.in.eof() && !r.in.bad(), "trailing input or read error");
     std::vector<Triplet> entries;
     entries.reserve(9*n);
     auto connect=[&](size_t a,size_t b,double aspect){
@@ -205,7 +251,7 @@ int main(int argc,char** argv) try {
     if (argc == 3 && std::string(argv[2]) == "--affine") mode = Mode::Affine;
     else if (argc == 3 && std::string(argv[2]) == "--rebuild") mode = Mode::Rebuild;
     else require(argc == 2, "usage: toxal-pcb FILE [--rebuild|--affine]");
-    std::ifstream f(argv[1]);
+    std::ifstream f(argv[1], std::ios::binary);
     require(bool(f),"cannot open exchange file");
     run({f},mode);
     return std::cout ? 0 : 1;
