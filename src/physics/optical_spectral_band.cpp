@@ -47,7 +47,17 @@ struct Context {
         ++evaluations;
         const W lw=std::log(rho)+std::log(b-a),lk=std::log(k);
         Logs out(2*channels(),N);
-        out[0]=r.response.reflectance==0?N:std::log(static_cast<W>(r.response.reflectance))+lw;
+        // The layer response exposes a representable complex amplitude
+        // even when its squared magnitude rounds to a subnormal or zero
+        // binary64 power. Recover the log from the amplitude in that regime;
+        // do not turn an underflowed power into an absent spectral channel.
+        if(r.response.reflectance>=std::numeric_limits<double>::min())
+            out[0]=std::log(static_cast<W>(r.response.reflectance))+lw;
+        else{
+            const W amplitude=std::hypot(static_cast<W>(r.response.reflection.real()),
+                                         static_cast<W>(r.response.reflection.imag()));
+            if(amplitude>0)out[0]=2*std::log(amplitude)+lw;
+        }
         out[1]=static_cast<W>(r.response.log_transmittance)+lw;
         for(std::size_t j=0;j<layers.size();++j)out[j+2]=r.layers[j].log_absorbed_fraction+lw;
         for(std::size_t j=0;j<channels();++j)out[channels()+j]=out[j]+lk;

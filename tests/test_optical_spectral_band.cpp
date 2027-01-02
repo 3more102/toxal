@@ -2,6 +2,7 @@
 #include <array>
 #include <cmath>
 #include <iostream>
+#include <numbers>
 #include <stdexcept>
 using namespace toxal::optics;
 void check(bool ok){if(!ok)throw std::runtime_error("spectral band check failed");}
@@ -30,5 +31,22 @@ int main(){
  const std::array<Layer,1> thick{{{{1,1},.001}}};
  auto t=integrate_optical_spectral_band(1,1,thick,narrow);
  check(t.transmission.fraction==0&&std::isfinite(t.transmission.log_fraction)&&t.transmission.conditional_mean_inverse_wavelength>1e6);
- std::cout<<"9 spectral band groups passed\n";
+ // Thin lossless dielectric film in identical exterior media:
+ // R(k) = pi² (n²-1)² d² k² + O((kd)^4).
+ // In this range the omitted term is far below binary64 precision.
+ const std::array<SpectralKnot,2> uniform{{{1.,1.},{2.,1.}}};
+ for(double d:{1e-160,1e-200,1e-300}){
+     const std::array<Layer,1> film{{{{2.,0.},d}}};
+     auto q=integrate_optical_spectral_band(1.,1.,film,uniform);
+     const double expected_log=2*(std::log(std::numbers::pi)+std::log(3.)+std::log(d))+std::log(7./3.);
+     check(std::isfinite(q.reflection.log_fraction)&&std::abs(q.reflection.log_fraction-expected_log)<1e-11);
+     check(std::abs(q.reflection.conditional_mean_inverse_wavelength-45./28.)<1e-12);
+     check(std::abs(q.transmission.fraction-1.)<1e-14);
+     if(d<1e-180)check(q.reflection.fraction==0.);
+     const std::array<SpectralKnot,2> ramp{{{1.,0.},{2.,1.}}};
+     auto p=integrate_optical_spectral_band(1.,1.,film,ramp);
+     check(std::abs(p.reflection.log_fraction-expected_log-std::log((17./6.)/(7./3.)))<1e-11);
+     check(std::abs(p.reflection.conditional_mean_inverse_wavelength-147./85.)<1e-12);
+ }
+ std::cout<<"10 spectral band groups passed (including thin-film subnormal/log moment controls)\n";
 }
