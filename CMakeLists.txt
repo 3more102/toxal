@@ -121,6 +121,7 @@ add_library(toxal_core
     src/fvm/steady_heat_2d.cpp
     src/fvm/steady_scalar_transport_1d.cpp
     src/fvm/transient_scalar_transport_1d.cpp
+    src/fvm/transient_scalar_transport_2d.cpp
     src/fvm/radiative_continuation_2d.cpp
     src/fvm/steady_heat_3d.cpp
     src/fvm/conservative_cell_transfer_3d.cpp
@@ -442,6 +443,7 @@ if(TOXAL_BUILD_TESTS)
         tests/test_fvm_steady_heat_2d.cpp
         tests/test_steady_scalar_transport_1d.cpp
         tests/test_transient_scalar_transport_1d.cpp
+        tests/test_transient_scalar_transport_2d.cpp
         tests/test_radiative_steady_heat_2d.cpp
         tests/test_radiative_continuation_2d.cpp
         tests/test_fvm_steady_heat_3d.cpp
@@ -894,6 +896,14 @@ if(TOXAL_BUILD_TESTS)
 
     find_package(Python3 COMPONENTS Interpreter QUIET)
     if(Python3_Interpreter_FOUND)
+        add_executable(toxal_transient_scalar_transport_2d_probe tests/verification/transient_scalar_transport_2d_probe.cpp)
+        target_link_libraries(toxal_transient_scalar_transport_2d_probe PRIVATE TOXAL::Core)
+        toxal_enable_warnings(toxal_transient_scalar_transport_2d_probe)
+        add_test(NAME toxal_transient_scalar_transport_2d_oracle
+            COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/verification/transient_scalar_transport_2d_oracle.py"
+                $<TARGET_FILE:toxal_transient_scalar_transport_2d_probe>
+                "${CMAKE_CURRENT_BINARY_DIR}/transient_scalar_transport_2d_oracle")
         add_executable(toxal_transient_scalar_transport_1d_probe tests/verification/transient_scalar_transport_1d_probe.cpp)
         target_link_libraries(toxal_transient_scalar_transport_1d_probe PRIVATE TOXAL::Core)
         toxal_enable_warnings(toxal_transient_scalar_transport_1d_probe)
