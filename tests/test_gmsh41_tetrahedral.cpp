@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <sstream>
+#include <locale>
 #include <stdexcept>
 #include <string>
 
@@ -214,4 +215,92 @@ $EndElements
     TOXAL_REQUIRE(std::count(imported.exterior_physical_tags.begin(),
                             imported.exterior_physical_tags.end(), 77) == 0);
     TOXAL_REQUIRE(imported.physical_names.at({2,77}) == "interface");
+}
+
+namespace {
+class GroupedPunctuation : public std::numpunct<char> {
+    char sep_;
+public:
+    explicit GroupedPunctuation(char sep): sep_(sep) {}
+private:
+    char do_decimal_point() const override { return ','; }
+    char do_thousands_sep() const override { return sep_; }
+    std::string do_grouping() const override { return "\3"; }
+};
+class NewlineFacet : public std::ctype<char> {
+protected:
+    char do_widen(char c) const override { return c=='\n'?'~':c; }
+    const char* do_widen(const char* a,const char* b,char* out) const override {
+        while (a!=b) *out++=do_widen(*a++);
+        return b;
+    }
+};
+struct LocaleRestore {
+    std::locale old=std::locale();
+    ~LocaleRestore(){ std::locale::global(old); }
+};
+const std::string sparse41=R"msh($MeshFormat
+4.1 0 8
+$EndMeshFormat
+$Nodes
+1 4 1010 4090
+3 9 0 4
+1010 2030 3050 4090
+0 0 0 1.25 0 0 0 1 0 0 0 1
+$EndNodes
+$Elements
+1 1 1200 1200
+3 9 4 1
+1200 1010 2030 3050 4090
+$EndElements
+)msh";
+const std::string sparse22=R"msh($MeshFormat
+2.2 0 8
+$EndMeshFormat
+$Nodes
+4
+1010 0 0 0
+2030 1.25 0 0
+3050 0 1 0
+4090 0 0 1
+$EndNodes
+$Elements
+1
+1200 4 2 0 9 1010 2030 3050 4090
+$EndElements
+)msh";
+void same_mesh(const toxal::io::GmshTetrahedralMesh3D& a,
+               const toxal::io::GmshTetrahedralMesh3D& b) {
+    TOXAL_REQUIRE(a.mesh.nodes.size()==b.mesh.nodes.size());
+    TOXAL_REQUIRE(a.mesh.elements==b.mesh.elements);
+    TOXAL_REQUIRE(a.exterior_faces==b.exterior_faces);
+    TOXAL_REQUIRE(a.exterior_physical_tags==b.exterior_physical_tags);
+    TOXAL_REQUIRE(a.volume_physical_tags==b.volume_physical_tags);
+    for (std::size_t i=0;i<a.mesh.nodes.size();++i)
+        { TOXAL_REQUIRE(a.mesh.nodes[i].x==b.mesh.nodes[i].x); TOXAL_REQUIRE(a.mesh.nodes[i].y==b.mesh.nodes[i].y); TOXAL_REQUIRE(a.mesh.nodes[i].z==b.mesh.nodes[i].z); }
+}
+}
+TOXAL_TEST(gmsh_locale_stable_sparse_identifiers) {
+    LocaleRestore restore;
+    std::locale::global(std::locale::classic());
+    const auto a=parse(sparse41), b=parse(sparse22);
+    for (char sep : {'.',' ','\''}) {
+        const auto locale=std::locale(std::locale::classic(),new GroupedPunctuation(sep));
+        std::locale::global(locale);
+        same_mesh(a,parse(sparse41));
+        same_mesh(b,parse(sparse22));
+        reject(replace(sparse41,"1010 2030 3050 4090","1,010 2030 3050 4090"));
+        reject(replace(sparse41,"1.25 0 0","1,25 0 0"));
+        TOXAL_REQUIRE(std::locale()==locale);
+    }
+}
+TOXAL_TEST(gmsh_caller_newline_facet_is_not_file_format) {
+    const auto locale=std::locale(std::locale::classic(),new NewlineFacet);
+    for(const auto& text : {sparse22,sparse41}) {
+        const auto baseline=parse(text);
+        std::istringstream in(text);
+        in.imbue(locale);
+        same_mesh(baseline,toxal::io::read_gmsh_tetrahedra(in));
+        TOXAL_REQUIRE(in.getloc()==locale);
+    }
 }

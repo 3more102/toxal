@@ -24,7 +24,7 @@ namespace {
 using FaceKey = std::array<std::size_t, 3>;
 
 void read_line(std::istream& input, std::string& line) {
-    if (!std::getline(input, line)) {
+    if (!std::getline(input, line, '\n')) {
         throw std::invalid_argument("Unexpected end of Gmsh MSH 2.2 file.");
     }
     if (!line.empty() && line.back() == '\r') {
@@ -324,7 +324,7 @@ GmshTetrahedralMesh3D detail::read_gmsh22_after_format_line(
     }
     expect_line(input, "$EndElements");
     std::string trailing;
-    while (std::getline(input, trailing)) {
+    while (std::getline(input, trailing, '\n')) {
         if (trailing.find_first_not_of(" \t\r") != std::string::npos) {
             throw std::invalid_argument("Unexpected data after $EndElements.");
         }
