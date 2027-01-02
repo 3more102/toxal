@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Toxal · PCB sheet comparison</title>
+<style>
+* {box-sizing:border-box}
+body {background:#f3f6f9;color:#132a41;margin:0;font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main {max-width:1370px;margin:auto;padding:24px}
+header,.line,nav {display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+header {border-bottom:1px solid #bbcbd7;padding-bottom:16px}
+h1 {font-size:clamp(24px,3vw,36px);letter-spacing:-.04em;margin:3px 0}
+h2 {font-size:16px;margin:0 0 14px}
+strong {font-size:21px}
+small,p,summary {color:#4a6278;font-size:14px;margin:0}
+.brand {font-size:12px;letter-spacing:.18em;color:#006859;font-weight:750}
+.row {display:grid;gap:16px;grid-template-columns:repeat(3,minmax(0,1fr));margin:18px 0}
+section,nav {border:1px solid #d0dee8;border-radius:12px;background:white;padding:18px;min-width:0}
+canvas {width:100%;display:block;cursor:crosshair;touch-action:pan-y;image-rendering:pixelated}
+.frame {position:relative;margin:14px 0 10px}
+i {position:absolute;border:2px solid white;box-shadow:0 0 0 1px #132a41,inset 0 0 0 1px #132a41;
+   width:13px;height:13px;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
+.scale {margin-top:10px;height:8px;border-radius:3px}
+button {cursor:pointer;background:#edf5f6;color:#124c54;padding:7px 11px;border-radius:6px;border:1px solid #a8c8ca;font:inherit;font-size:14px}
+button:hover {background:#d8edee}
+:focus-visible {outline:3px solid #008677;outline-offset:3px}
+table {width:100%;border-collapse:collapse;font-size:14px}
+th,td {padding:6px;text-align:right;border-bottom:1px solid #e2ecf2}
+th:first-child {text-align:left}
+svg {width:100%;height:auto;display:block}
+.twocol {grid-template-columns:1fr 1fr}
+.a {color:#00786d}.b {color:#9c4475}
+summary {cursor:pointer}
+code {overflow-wrap:anywhere}
+@media(max-width:850px){.row{grid-template-columns:1fr}main{padding:12px}section{padding:12px}table{font-size:12px}th,td{padding:5px 2px}}
+@media print{main{padding:0}.row{grid-template-columns:repeat(3,1fr)}.twocol{grid-template-columns:1fr 1fr}section{break-inside:avoid}.scale{print-color-adjust:exact}}
+</style>
+<main>
+<header><div><div class="brand">TOXAL / ELECTROTHERMAL</div><h1>PCB sheet comparison</h1><p id="mesh"></p></div>
+<div><small>Change in peak temperature</small><br><strong id="peak"></strong></div></header>
+<noscript>This offline comparison requires JavaScript. A CSV can also be exported from the command line.</noscript>
+<div class="row" id="maps"></div>
+<nav aria-label="Linked temperature probe">
+<div><b id="location"></b><p id="reading" aria-live="polite"></p></div>
+<div><button id="hotA">Peak A</button> <button id="hotB">Peak B</button> <button id="change">Largest |Δ|</button></div>
+</nav>
+<div class="row twocol">
+<section><h2>Coupled residual <small>· W, log scale</small></h2>
+<svg id="plot" role="img" aria-label="Residual by outer step for A and B" viewBox="0 0 480 182"></svg>
+<p><b class="a">● A</b> &nbsp; <b class="b">◆ B</b> &nbsp; Outer step <span id="zero"></span></p></section>
+<section><h2>Energy and solver checks</h2>
+<table><thead><tr><th>Quantity</th><th class="a">Baseline A</th><th class="b">Candidate B</th></tr></thead><tbody id="rows"></tbody></table></section>
+</div>
+<p>Point at any cell or focus a map and use arrow keys. Coordinates are cell centres from the lower left.
+Both maps use the same temperature scale. Extreme aspect ratios are fitted to the frame. The difference is B − A at each cell. Peak change uses each field’s own maximum.</p>
+<details><summary>Input files and SHA-256</summary><ol>@@SOURCES@@</ol></details>
+</main>
+<script>
+"use strict";
+const [a,b] = @@NUMBERS@@;
+const byId = id => document.getElementById(id);
+const fixed = x => x && Math.abs(x)<.001 ? x.toExponential(2) : x.toFixed(3), signed = x => (x>0?"+":"")+fixed(x);
+const {nx,ny,width_m:w,height_m:h}=a;
+const A=a.temperature_C, B=b.temperature_C, delta=B.map((v,j)=>v-A[j]);
+function extreme(array, compare) {
+  return array.reduce((best,v,j)=>compare(v,array[best])?j:best,0);
+}
+const maxIndex = arr=>extreme(arr,(v,old)=>v>old);
+const minVal = arr=>arr[extreme(arr,(v,old)=>v<old)];
+const ia=maxIndex(A), ib=maxIndex(B), id=maxIndex(delta.map(Math.abs));
+const low=Math.min(minVal(A),minVal(B)), high=Math.max(A[ia],B[ib]), span=Math.abs(delta[id]);
+const cells=[];
+byId("mesh").textContent=fixed(w*1000)+" × "+fixed(h*1000)+" mm   ·   "+nx+" × "+ny+" cells";
+byId("peak").textContent=signed(B[ib]-A[ia])+" K";
+function probe(index){
+  const x=index%nx, y=Math.floor(index/nx);
+  for(const marker of cells) {
+    marker.style.left=(100*(x+.5)/nx)+"%";
+    marker.style.top=(100*(1-(y+.5)/ny))+"%";
+  }
+  byId("location").textContent="Cell ["+x+", "+y+"]  ·  x "+fixed(w*1000*(x+.5)/nx)+" mm, y "+fixed(h*1000*(y+.5)/ny)+" mm";
+  byId("reading").textContent="A "+fixed(A[index])+" °C    ·    B "+fixed(B[index])+" °C    ·    Δ "+signed(delta[index])+" K";
+  selected=index;
+}
+let selected=ia;
+function field(title,summary,data,min,max,colors,unit) {
+  const card=document.createElement("section");
+  card.innerHTML='<div class="line"><b></b><small></small></div><div class="frame"><canvas tabindex="0"></canvas><i></i></div>'+
+                 '<div class="scale"></div><div class="line"><small></small><small></small><small></small></div>';
+  byId("maps").appendChild(card);
+  card.querySelector("b").textContent=title;
+  const values=[summary,fixed(min),unit,fixed(max)];
+  card.querySelectorAll("small").forEach((s,j)=>s.textContent=values[j]);
+  card.querySelector(".scale").style.background=min===max?"rgb("+colors[(colors.length-1)/2]+")":
+    "linear-gradient(90deg,"+colors.map(c=>"rgb("+c+")").join(",")+")";
+  const canvas=card.querySelector("canvas");
+  canvas.setAttribute("aria-label",title+", arrow keys move probe");
+  cells.push(card.querySelector("i"));
+  canvas.width=nx; canvas.height=ny;
+  canvas.style.aspectRatio=String(Math.max(.7,Math.min(2.5,w/h)));
+  const ctx=canvas.getContext("2d"), pixels=ctx.createImageData(nx,ny);
+  data.forEach((v,j)=>{
+    const s=(max===min ? .5 : (v-min)/(max-min))*(colors.length-1);
+    const k=Math.min(Math.floor(s),colors.length-2), f=s-k;
+    const dest=4*((ny-1-Math.floor(j/nx))*nx+j%nx);
+    for(let c=0;c<3;c++) pixels.data[dest+c]=colors[k][c]*(1-f)+colors[k+1][c]*f;
+    pixels.data[dest+3]=255;
+  });
+  ctx.putImageData(pixels,0,0);
+  function point(e) {
+    const r=canvas.getBoundingClientRect();
+    const x=Math.min(nx-1,Math.max(0,Math.floor((e.clientX-r.left)*nx/r.width)));
+    const y=Math.min(ny-1,Math.max(0,Math.floor((e.clientY-r.top)*ny/r.height)));
+    probe((ny-1-y)*nx+x);
+  }
+  canvas.onpointermove=canvas.onpointerdown=point;
+  canvas.onkeydown=e=>{
+    const x=selected%nx,y=Math.floor(selected/nx);
+    const moves={ArrowRight:x<nx-1?1:0,ArrowLeft:x>0?-1:0,ArrowUp:y<ny-1?nx:0,ArrowDown:y>0?-nx:0};
+    if(Object.prototype.hasOwnProperty.call(moves,e.key)){e.preventDefault();probe(selected+moves[e.key]);}
+  };
+}
+const thermal=[[19,30,86],[51,76,152],[24,150,152],[218,206,82],[247,116,47],[214,54,52],[116,18,58]];
+field("Baseline A","Peak "+fixed(A[ia])+" °C",A,low,high,thermal,"°C");
+field("Candidate B","Peak "+fixed(B[ib])+" °C",B,low,high,thermal,"°C");
+field("Difference","Largest |Δ| "+fixed(span)+" K",delta,-span,span,[[22,79,149],[242,246,246],[160,32,40]],"0 K");
+byId("hotA").onclick=()=>probe(ia);
+byId("hotB").onclick=()=>probe(ib);
+byId("change").onclick=()=>probe(id);
+probe(ia);
+for(const [label,key,fmt] of [
+  ["Ambient (°C)","ambient_C",fixed],["Components (W)","component_W",x=>x.toPrecision(6)],["Joule (W)","joule_W",x=>x.toPrecision(6)],
+  ["Imbalance (W)","balance_W",x=>x.toExponential(2)],["CG iterations","cg_iterations",String],
+  ["Final residual (W)","coupled_residual_W",x=>x[x.length-1].toExponential(2)]]){
+  const tr=byId("rows").insertRow();
+  tr.appendChild(document.createElement("th")).textContent=label;
+  for(const d of [a,b]) tr.insertCell().textContent=fmt(d[key]);
+}
+function residuals(series){
+  const all=series.flat(), positive=all.filter(x=>x>0), count=Math.max(...series.map(arr=>arr.length));
+  const bottom=positive.length?Math.floor(Math.log10(Math.min(...positive))):-1;
+  const top=Math.max(bottom+1,positive.length?Math.ceil(Math.log10(Math.max(...positive))):0);
+  const x=j=>count===1?260:56+402*j/(count-1), y=log=>14+135*(top-log)/(top-bottom);
+  const svg=byId("plot");
+  function add(type,attrs,text=""){
+    const node=document.createElementNS("http://www.w3.org/2000/svg",type);
+    for(const [key,value] of Object.entries(attrs)) node.setAttribute(key,value);
+    node.textContent=text;
+    svg.appendChild(node);
+  }
+  const label=(x,y,msg)=>add("text",{x,y,"font-size":13,fill:"#4a6278","text-anchor":"middle"},msg);
+  for(let k=bottom;k<=top;k+=Math.ceil((top-bottom)/5)){
+    label(25,y(k)+4,"1e"+k);
+    add("line",{x1:53,y1:y(k),x2:465,y2:y(k),stroke:"#d0dee8"});
+  }
+  for(let j=0;j<count;j+=Math.ceil(count/10)) label(x(j),174,j+1);
+  if(all.includes(0)) byId("zero").textContent=" · Exact zeros appear below the log axis";
+  series.forEach((arr,k)=>{
+    const color=k?"#9c4475":"#00786d";
+    const points=arr.map((v,j)=>[x(j),v===0?157:y(Math.log10(v))]);
+    add("polyline",{points:points.join(" "),stroke:color,fill:"none","stroke-width":2,"stroke-dasharray":k?"5 4":"none"});
+    for(const [cx,cy] of points) {
+      if(k) add("rect",{x:cx-2.5,y:cy-2.5,width:5,height:5,transform:"rotate(45 "+cx+" "+cy+")",fill:color});
+      else add("circle",{cx,cy,r:4.5,fill:color});
+    }
+  });
+}
+residuals([a.coupled_residual_W,b.coupled_residual_W]);
+</script>
+</html>

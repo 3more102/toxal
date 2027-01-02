@@ -26,8 +26,9 @@ def solve(data, *flags, valid=True):
         path.write_text(data)
         proc = subprocess.run([CLI, str(path), *flags], capture_output=True, text=True, timeout=30)
         if not valid:
-            if not proc.returncode or proc.stdout:
-                raise AssertionError('bad input accepted or output published')
+            if (proc.returncode != 1 or proc.stdout or not proc.stderr.startswith('PCB sheet: ')
+                    or len(proc.stderr.splitlines()) != 1):
+                raise AssertionError(f'expected clean rejection, got {proc!r}')
             return
         if proc.returncode:
             raise AssertionError(proc.stderr)
@@ -90,8 +91,9 @@ class SheetTests(unittest.TestCase):
         self.assertEqual(len(affine['coupled_residual_W']), 1)
         self.assertLess(affine['coupled_residual_W'][0], 1e-10)
         self.assertLess(abs(affine['balance_W']), 1e-9)
+        self.assertEqual(len(affine['temperature_C']), len(reference['temperature_C']))
         self.assertLess(max(abs(x-y) for x, y in zip(
-            affine['temperature_C'], reference['temperature_C'], strict=True)), 1e-6)
+            affine['temperature_C'], reference['temperature_C'])), 1e-6)
 
     def test_affine_zero_load_and_zero_feedback(self):
         case = SINGLE.replace('.0039', '0')

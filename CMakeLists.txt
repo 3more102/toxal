@@ -900,6 +900,8 @@ if(TOXAL_BUILD_TESTS)
         if(TARGET toxal-pcb)
             add_test(NAME toxal_pcb_sheet COMMAND "${Python3_EXECUTABLE}" -B
                 "${CMAKE_CURRENT_SOURCE_DIR}/examples/pcb_sheet/test.py" "$<TARGET_FILE:toxal-pcb>")
+            add_test(NAME toxal_pcb_sheet_comparison COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/examples/pcb_sheet/test_compare.py" "$<TARGET_FILE:toxal-pcb>")
         endif()
         if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
             add_test(NAME toxal_thermal_m1_preflight_only
