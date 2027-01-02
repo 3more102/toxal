@@ -61,6 +61,23 @@ int main() {
         const auto eps = drude_permittivity(2.0,1.0,6.0,0.0);
         near(eps.real(),-8.0,1e-14,"lossless Drude");
         require(drude_permittivity(2,1,6,0.1).imag()>0,"passive Drude");
+        require(drude_permittivity(1.,2.,0x1p600,0x1p800)==Complex(2.,0x1p400),
+                "representable Drude result after squared ratio overflow");
+        require(drude_permittivity(0x1p-600,2.,1.,0x1p600)==Complex(2.,1.),
+                "representable Drude result after damping ratio overflow");
+        require(drude_permittivity(1.,1.,1.,0x1p-100)==Complex(0x1p-200,0x1p-100),
+                "Drude cancellation retains small real term");
+        require(drude_permittivity(1.,1.,1.,0x1p-537)==Complex(0x1p-1074,0x1p-537),
+                "Drude cancellation retains subnormal real term");
+        require(drude_permittivity(1.,0x1p1023,0x1p512,0.)==Complex(-0x1p1023,0.),
+                "Drude representable difference despite squared plasma overflow");
+        require(drude_permittivity(0x1p-1074,2.,0.,0x1p1023)==Complex(2.,0.),
+                "zero plasma independent of damping overflow");
+        bool overflow_drude=false;
+        try { (void)drude_permittivity(0x1p-1022,1.,0x1p1023,0.); }
+        catch(const std::overflow_error&) { overflow_drude=true; }
+        require(overflow_drude,"true nonrepresentable Drude result rejected");
+
         near(passive_index({-4,0}).imag(),2,1e-14,"passive square root");
         const auto spp = planar_surface_plasmon(lambda,1,{-10,0});
         near(spp.beta_per_m.real()/k,std::sqrt(10.0/9.0),1e-13,"SPP dispersion");
