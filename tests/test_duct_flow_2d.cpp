@@ -118,3 +118,73 @@ TOXAL_TEST(duct_flow_identifies_interior_no_slip_obstacle) {
     TOXAL_REQUIRE(u.at(5) == 0. && u.at(space.edge_dof(5, 6).value()) == 0.);
     TOXAL_REQUIRE(result.flow_rate_m3_per_s > 0.);
 }
+
+TOXAL_TEST(duct_rate_hand_assembly_and_unbalanced_wall_stress) {
+    auto grid = square(2);
+    for (std::size_t e = 0; e < grid.cross_section.elements.size(); e += 2) {
+        auto& t = grid.cross_section.elements[e];
+        std::swap(t[0], t[1]);
+    }
+    const toxal::physics::DuctRateModel2D model(grid.cross_section, 2., H1TriangleOrder::P1);
+    // As in the forward test, one free hat. On four of the eight wall
+    // edges the adjacent triangle is at rest. The others have du/dn = -1/2.
+    const auto r = model.at_flow_rate(.0625);
+    TOXAL_REQUIRE_NEAR(r.pressure_drop_pa_per_m, 8., 1.e-13);
+    TOXAL_REQUIRE_NEAR(r.velocity_m_per_s.at(4), .25, 1.e-13);
+    TOXAL_REQUIRE_NEAR(r.mean_velocity_m_per_s, .0625, 1.e-13);
+    TOXAL_REQUIRE_NEAR(r.pressure_work_w_per_m, .5, 1.e-13);
+    TOXAL_REQUIRE_NEAR(r.viscous_dissipation_w_per_m, .5, 1.e-13);
+    TOXAL_REQUIRE(r.walls.size() == 8);
+    for (const auto& w : r.walls) {
+        TOXAL_REQUIRE_NEAR(w.length_m, .5, 1.e-14);
+        TOXAL_REQUIRE(w.shear_pa == 0. || std::abs(w.shear_pa - 1.) < 1.e-13);
+    }
+    TOXAL_REQUIRE_NEAR(r.wall_drag_n_per_m, 2., 1.e-13);
+    TOXAL_REQUIRE_NEAR(r.momentum_defect_n_per_m, 6., 1.e-13);
+}
+
+TOXAL_TEST(duct_rate_quadratic_hole_orientation_and_reuse) {
+    auto grid = square(6);
+    auto& mesh = grid.cross_section;
+    mesh.elements.erase(mesh.elements.begin() + 28, mesh.elements.begin() + 30);
+    const toxal::physics::DuctRateModel2D model(mesh, 1.);
+    const auto positive = model.at_flow_rate(.02);
+    for (auto& t : mesh.elements) std::swap(t[1], t[2]);
+    const auto negative = toxal::physics::DuctRateModel2D(mesh, 1.).at_flow_rate(-.04);
+    grid.pressure_drop_pa_per_m = negative.pressure_drop_pa_per_m;
+    const auto forward = solve_duct_flow_2d(grid);
+    TOXAL_REQUIRE_NEAR(forward.flow_rate_m3_per_s, -.04, 1.e-11);
+    TOXAL_REQUIRE_NEAR(negative.pressure_work_w_per_m, 4. * positive.pressure_work_w_per_m, 1.e-11);
+    TOXAL_REQUIRE_NEAR(negative.viscous_dissipation_w_per_m, forward.viscous_dissipation_w_per_m, 1.e-11);
+    for (std::size_t i = 0; i < negative.velocity_m_per_s.size(); ++i) {
+        TOXAL_REQUIRE_NEAR(negative.velocity_m_per_s[i], forward.linear_solver.solution.at(i), 1.e-10);
+    }
+    TOXAL_REQUIRE(positive.walls.size() == 28 && negative.walls.size() == 28);
+    double inner_drag = 0.;
+    for (std::size_t i = 0; i < positive.walls.size(); ++i) {
+        const auto& edge = positive.walls[i].edge;
+        TOXAL_REQUIRE(edge == negative.walls[i].edge);
+        TOXAL_REQUIRE_NEAR(negative.walls[i].shear_pa, -2. * positive.walls[i].shear_pa, 1.e-10);
+        if (edge[0] == 16 || edge[0] == 17 || edge[0] == 23) inner_drag += positive.walls[i].shear_pa;
+    }
+    TOXAL_REQUIRE(inner_drag > 0.);
+    const auto zero = model.at_flow_rate(0.);
+    TOXAL_REQUIRE(zero.pressure_drop_pa_per_m == 0. && zero.wall_drag_n_per_m == 0.);
+    for (double u : zero.velocity_m_per_s) TOXAL_REQUIRE(u == 0.);
+    TOXAL_REQUIRE(model.at_flow_rate(.02).velocity_m_per_s == positive.velocity_m_per_s);
+}
+
+TOXAL_TEST(duct_rate_rejects_nonfinite_unrepresentable_and_unresolved) {
+    const auto grid = square(1);
+    expect_failure<std::runtime_error>([&] {
+        const toxal::physics::DuctRateModel2D model(grid.cross_section, 1., H1TriangleOrder::P1);
+    });
+    const toxal::physics::DuctRateModel2D model(grid.cross_section, 1.);
+    using Limits = std::numeric_limits<double>;
+    for (const double rate : {Limits::quiet_NaN(), Limits::infinity(), -Limits::infinity()}) {
+        expect_failure<std::invalid_argument>([&] { static_cast<void>(model.at_flow_rate(rate)); });
+    }
+    for (const double rate : {Limits::max(), Limits::min()}) {
+        expect_failure<std::overflow_error>([&] { static_cast<void>(model.at_flow_rate(rate)); });
+    }
+}
