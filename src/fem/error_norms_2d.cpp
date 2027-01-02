@@ -1,9 +1,8 @@
 #include "toxal/fem/error_norms_2d.hpp"
 
-#include "toxal/fem/triangle_p1.hpp"
-
 #include <array>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 
 namespace toxal::fem {
@@ -22,6 +21,37 @@ constexpr std::array<GaussPoint1D, 5> gauss_legendre_5{{
     {0.769234655052842, 0.239314335249683},
     {0.953089922969332, 0.118463442528095}
 }};
+
+// LAPACK-style scaled accumulation of weighted residual components. Do
+// not square an unweighted binary64 error: the integral's norm may be
+// representable even if that intermediate square underflows/overflows.
+struct ScaledNorm {
+    long double scale{0.L}, sum{1.L};
+    void add(long double value) {
+        const auto magnitude=std::abs(value);
+        if(!std::isfinite(magnitude))
+            throw std::overflow_error("2D weighted error residual is non-finite.");
+        if(magnitude==0.L)return;
+        if(magnitude>scale){
+            const auto ratio=scale/magnitude;
+            sum=1.L+sum*ratio*ratio;
+            scale=magnitude;
+        }else{
+            const auto ratio=magnitude/scale;
+            sum+=ratio*ratio;
+        }
+    }
+    [[nodiscard]] long double magnitude() const {
+        return scale==0.L?0.L:scale*std::sqrt(sum);
+    }
+};
+
+[[nodiscard]] double checked_norm(long double value){
+    if(!(value>=0.L)||!std::isfinite(value)||
+       value>static_cast<long double>(std::numeric_limits<double>::max()))
+        throw std::overflow_error("2D error norm exceeds the finite range.");
+    return static_cast<double>(value);
+}
 
 } // namespace
 
@@ -47,97 +77,64 @@ ErrorNorms2D compute_error_norms_2d(
         }
     }
 
-    double l2_squared = 0.0;
-    double h1_seminorm_squared = 0.0;
+    ScaledNorm l2_norm,h1_seminorm;
 
     for (const Triangle2D& element : mesh.elements) {
         const Point2D& p0 = mesh.nodes[element[0]];
         const Point2D& p1 = mesh.nodes[element[1]];
         const Point2D& p2 = mesh.nodes[element[2]];
+        const long double dx1=static_cast<long double>(p1.x)-p0.x;
+        const long double dy1=static_cast<long double>(p1.y)-p0.y;
+        const long double dx2=static_cast<long double>(p2.x)-p0.x;
+        const long double dy2=static_cast<long double>(p2.y)-p0.y;
+        const long double determinant=dx1*dy2-dx2*dy1;
+        if(determinant==0.L||!std::isfinite(determinant))
+            throw std::overflow_error("2D error-norm triangle geometry unresolved.");
 
-        const double determinant =
-            (p1.x - p0.x) * (p2.y - p0.y) -
-            (p2.x - p0.x) * (p1.y - p0.y);
-
-        const std::array<std::array<double, 2>, 3> gradients{{
-            {{(p1.y - p2.y) / determinant, (p2.x - p1.x) / determinant}},
-            {{(p2.y - p0.y) / determinant, (p0.x - p2.x) / determinant}},
-            {{(p0.y - p1.y) / determinant, (p1.x - p0.x) / determinant}}
-        }};
-
-        const std::array<double, 3> local_values{{
-            nodal_values[element[0]],
-            nodal_values[element[1]],
-            nodal_values[element[2]]
-        }};
-
-        double numerical_gradient_x = 0.0;
-        double numerical_gradient_y = 0.0;
-        for (std::size_t local = 0; local < 3; ++local) {
-            numerical_gradient_x += local_values[local] * gradients[local][0];
-            numerical_gradient_y += local_values[local] * gradients[local][1];
-        }
+        // P1 gradients and values are represented relative to the first
+        // node. Constants then have EXACT zero gradient; a large common
+        // temperature offset cannot be spuriously differentiated.
+        const long double v0=nodal_values[element[0]];
+        const long double dv1=static_cast<long double>(nodal_values[element[1]])-v0;
+        const long double dv2=static_cast<long double>(nodal_values[element[2]])-v0;
+        const long double gx=(dv1*dy2-dv2*dy1)/determinant;
+        const long double gy=(dx1*dv2-dx2*dv1)/determinant;
+        if(!std::isfinite(gx)||!std::isfinite(gy))
+            throw std::overflow_error("2D numerical gradient exceeds supported range.");
+        const long double sqrt_jacobian=std::sqrt(std::abs(determinant));
 
         for (const GaussPoint1D& point_u : gauss_legendre_5) {
             for (const GaussPoint1D& point_v : gauss_legendre_5) {
-                // Duffy map from the unit square to the reference triangle.
-                const double xi = point_u.coordinate;
-                const double eta = (1.0 - xi) * point_v.coordinate;
-                const double reference_weight =
-                    point_u.weight * point_v.weight * (1.0 - xi);
-
-                const std::array<double, 3> shape =
-                    triangle_p1_shape_values(xi, eta);
-
-                const double x =
-                    shape[0] * p0.x + shape[1] * p1.x + shape[2] * p2.x;
-                const double y =
-                    shape[0] * p0.y + shape[1] * p1.y + shape[2] * p2.y;
-
-                const double numerical_value =
-                    shape[0] * local_values[0] +
-                    shape[1] * local_values[1] +
-                    shape[2] * local_values[2];
-
-                const double exact_value = exact_solution.value(x, y);
-                const double exact_gradient_x = exact_solution.derivative_x(x, y);
-                const double exact_gradient_y = exact_solution.derivative_y(x, y);
-
-                if (!std::isfinite(exact_value) ||
-                    !std::isfinite(exact_gradient_x) ||
-                    !std::isfinite(exact_gradient_y)) {
+                const long double xi=point_u.coordinate;
+                const long double eta=(1.L-xi)*point_v.coordinate;
+                const double x=static_cast<double>(p0.x+xi*dx1+eta*dx2);
+                const double y=static_cast<double>(p0.y+xi*dy1+eta*dy2);
+                if(!std::isfinite(x)||!std::isfinite(y))
+                    throw std::overflow_error("2D quadrature point exceeds finite range.");
+                const double exact_value=exact_solution.value(x,y);
+                const double exact_gx=exact_solution.derivative_x(x,y);
+                const double exact_gy=exact_solution.derivative_y(x,y);
+                if(!std::isfinite(exact_value)||!std::isfinite(exact_gx)||!std::isfinite(exact_gy))
                     throw std::invalid_argument("Exact solution returned a non-finite value.");
-                }
 
-                const double value_error = numerical_value - exact_value;
-                const double gradient_error_x =
-                    numerical_gradient_x - exact_gradient_x;
-                const double gradient_error_y =
-                    numerical_gradient_y - exact_gradient_y;
-                const double physical_weight =
-                    std::abs(determinant) * reference_weight;
-
-                l2_squared += value_error * value_error * physical_weight;
-                h1_seminorm_squared +=
-                    (gradient_error_x * gradient_error_x +
-                     gradient_error_y * gradient_error_y) * physical_weight;
-
-                if (!std::isfinite(l2_squared) ||
-                    !std::isfinite(h1_seminorm_squared)) {
-                    throw std::overflow_error("Error-norm integration overflowed.");
-                }
+                // Form the residual BEFORE re-adding any common offset.
+                const long double value_error=(v0-exact_value)+xi*dv1+eta*dv2;
+                // Square root of the positive Duffy-map weight, factored
+                // before multiplication to avoid a tiny weighted square.
+                const long double sqrt_weight=sqrt_jacobian*
+                    std::sqrt(static_cast<long double>(point_u.weight))*
+                    std::sqrt(static_cast<long double>(point_v.weight))*
+                    std::sqrt(1.L-xi);
+                l2_norm.add(value_error*sqrt_weight);
+                h1_seminorm.add((gx-exact_gx)*sqrt_weight);
+                h1_seminorm.add((gy-exact_gy)*sqrt_weight);
             }
         }
     }
 
-    const double h1_squared = l2_squared + h1_seminorm_squared;
-    if (!std::isfinite(h1_squared)) {
-        throw std::overflow_error("Combined H1 error-norm integration overflowed.");
-    }
-
-    const double l2 = std::sqrt(l2_squared);
-    const double h1_seminorm = std::sqrt(h1_seminorm_squared);
-    return {l2, h1_seminorm, std::sqrt(h1_squared)};
+    const long double l2=l2_norm.magnitude();
+    const long double semi=h1_seminorm.magnitude();
+    return {checked_norm(l2),checked_norm(semi),checked_norm(std::hypot(l2,semi))};
 }
 
 } // namespace toxal::fem

@@ -21,6 +21,8 @@ struct ErrorNorms2D {
 
 // Computes L2, H1-seminorm, and H1 errors for a nodal P1 field.
 // Uses a 5x5 Gauss-Legendre rule with a Duffy map to integrate each triangle.
+// Anchored nodal differences preserve constant fields, and scaled weighted
+// residual norms avoid unnecessary squaring underflow/overflow.
 [[nodiscard]] ErrorNorms2D compute_error_norms_2d(
     const TriangleMesh2D& mesh,
     std::span<const double> nodal_values,

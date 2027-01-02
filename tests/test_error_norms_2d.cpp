@@ -167,3 +167,51 @@ TOXAL_TEST(error_norms_reject_field_size_mismatch) {
     }
     TOXAL_REQUIRE(threw);
 }
+
+TOXAL_TEST(error_norms_2d_preserve_representable_weighted_norm_range) {
+    using namespace toxal::fem;
+    TriangleMesh2D mesh{{{0.,0.},{1.,0.},{0.,1.}},{{0,1,2}}};
+    const ExactScalarField2D zero{
+        [](double,double){return 0.;},[](double,double){return 0.;},[](double,double){return 0.;}
+    };
+    for(double amplitude:{1e-200,1e200}){
+        std::vector<double> values(3,amplitude);
+        const auto e=compute_error_norms_2d(mesh,values,zero);
+        TOXAL_REQUIRE(std::abs(e.l2/amplitude-std::sqrt(.5))<1e-13);
+        TOXAL_REQUIRE(e.h1_seminorm==0. && e.h1==e.l2);
+    }
+    // The unweighted x gradient is -2e308, outside binary64, but its
+    // integrated seminorm over the half-unit triangle is representable.
+    const auto e=compute_error_norms_2d(mesh,std::vector<double>{1e308,-1e308,1e308},zero);
+    TOXAL_REQUIRE(std::abs(e.l2/1e308-std::sqrt(1./6.))<1e-13);
+    TOXAL_REQUIRE(std::abs(e.h1_seminorm/1e308-std::sqrt(2.))<1e-13);
+    TOXAL_REQUIRE(std::abs(e.h1/1e308-std::sqrt(13./6.))<1e-13);
+}
+
+TOXAL_TEST(error_norms_2d_exact_constant_offset_on_skew_cells) {
+    using namespace toxal::fem;
+    TriangleMesh2D mesh{{{.123,.234},{1.4,.13},{.29,1.81}},{{0,1,2}}};
+    for(double offset:{1e9,1e150,-1e150}){
+        const ExactScalarField2D exact{
+            [offset](double,double){return offset;},[](double,double){return 0.;},
+            [](double,double){return 0.;}
+        };
+        for(int orientation=0;orientation<2;++orientation){
+            const auto e=compute_error_norms_2d(mesh,std::vector<double>(3,offset),exact);
+            TOXAL_REQUIRE(e.l2==0. && e.h1_seminorm==0. && e.h1==0.);
+            std::swap(mesh.elements[0][1],mesh.elements[0][2]);
+        }
+    }
+}
+
+TOXAL_TEST(error_norms_2d_reject_actual_unrepresentable_norm) {
+    using namespace toxal::fem;
+    TriangleMesh2D mesh{{{0.,0.},{1.,0.},{0.,1.}},{{0,1,2}}};
+    const ExactScalarField2D zero{
+        [](double,double){return 0.;},[](double,double){return 0.;},[](double,double){return 0.;}
+    };
+    bool threw=false;
+    try{(void)compute_error_norms_2d(mesh,std::vector<double>{1e308,-1e308,-1e308},zero);}
+    catch(const std::overflow_error&){threw=true;}
+    TOXAL_REQUIRE(threw);
+}
