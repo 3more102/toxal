@@ -20,6 +20,7 @@ namespace toxal::fvm {
 namespace {
 
 using detail::BoundaryFace;
+using detail::SteadyBalanceSum;
 using detail::checked;
 using detail::positive;
 using Index=std::array<std::size_t,3>;
@@ -228,7 +229,7 @@ linalg::CsrMatrix assemble(const SteadyHeat3DProblem& p,const Grid3D& g,double t
     linalg::detail::OrderedCsrBuilder b(n,n,nnz);
     each(g.shape,[&](Index q) {
         const auto c=linear(q,g.shape);
-        long double diagonal=0,heat=steady_rhs.empty()?0.0:generated(p,g,c);
+        long double diagonal=0;
         std::array<double,3> minus,plus;
         for (std::size_t d=0;d<3;++d) {
             const auto& f=g.face[d];
@@ -237,10 +238,22 @@ linalg::CsrMatrix assemble(const SteadyHeat3DProblem& p,const Grid3D& g,double t
             minus[d]=checked(static_cast<long double>(theta)*f.rate[linear(q,f.shape)]);
             plus[d]=checked(static_cast<long double>(theta)*f.rate[linear(up,f.shape)]);
             diagonal+=static_cast<long double>(minus[d])+plus[d];
-            if (!steady_rhs.empty()) {
-                if (q[d]==0) heat+=f.walls[0][g.wall(d,q)].source_term();
-                if (up[d]==g.shape[d]) heat+=f.walls[1][g.wall(d,q)].source_term();
-            }
+        }
+        if (!steady_rhs.empty()) {
+            const auto source=generated(p,g,c);
+            const bool boundary=q[0]==0 || q[0]+1==g.shape[0] ||
+                                q[1]==0 || q[1]+1==g.shape[1] ||
+                                q[2]==0 || q[2]+1==g.shape[2];
+            if (boundary) {
+                SteadyBalanceSum load;
+                load.add(source);
+                for (std::size_t d=0;d<3;++d) {
+                    const auto& f=g.face[d];
+                    if (q[d]==0) load.add_source(f.walls[0][g.wall(d,q)]);
+                    if (q[d]+1==g.shape[d]) load.add_source(f.walls[1][g.wall(d,q)]);
+                }
+                steady_rhs[c]=load.value();
+            } else steady_rhs[c]=source;
         }
         // z-, y-, x-, self, x+, y+, z+: canonical ascending column order.
         for (std::size_t d=3;d-- > 0;)
@@ -252,7 +265,6 @@ linalg::CsrMatrix assemble(const SteadyHeat3DProblem& p,const Grid3D& g,double t
         for (std::size_t d=0;d<3;++d)
             if (q[d]+1<g.shape[d]) b.add(c+g.stride[d],-plus[d]);
         b.end_row();
-        if (!steady_rhs.empty()) steady_rhs[c]=checked(heat);
     });
     return std::move(b).finish();
 }
@@ -341,20 +353,33 @@ SteadyHeat3DResult solve_steady_heat_3d_impl(const SteadyHeat3DProblem& p,
     if (!out.linear_solver.converged) return out;
     const auto audit_start=timings?Clock::now():Clock::time_point{};
     const FaceRates rates{g.face[0].rate,g.face[1].rate,g.face[2].rate};
-    const auto net=write_heat_rates(g,out.linear_solver.solution,rates);
-    long double total=0,max_local=0;
+    (void)write_heat_rates(g,out.linear_solver.solution,rates);
+    SteadyBalanceSum total,net,balance;
+    double max_local=0;
     each(g.shape,[&](Index q) {
         const auto made=generated(p,g,linear(q,g.shape));
-        total+=made;
-        max_local=std::max(max_local,std::abs(made-cell_outward(g,rates,q)));
+        total.add(made); balance.add(made);
+        SteadyBalanceSum defect;
+        defect.add(made);
+        const auto add=[&](double rate,bool boundary) {
+            defect.add(-rate);
+            if (boundary) {net.add(rate);balance.add(-rate);}
+        };
+        for (std::size_t d=0;d<3;++d) {
+            const auto& shape=g.face[d].shape;
+            auto up=q; ++up[d];
+            add(-rates[d][linear(q,shape)],q[d]==0);
+            add(rates[d][linear(up,shape)],up[d]==g.shape[d]);
+        }
+        max_local=std::max(max_local,std::abs(defect.value()));
     });
     out.x_face_heat_W=std::move(g.face[0].rate);
     out.y_face_heat_W=std::move(g.face[1].rate);
     out.z_face_heat_W=std::move(g.face[2].rate);
-    out.generated_heat_W=checked(total);
-    out.outward_heat_W=checked(net);
-    out.signed_balance_defect_W=checked(total-net);
-    out.max_cell_balance_defect_W=checked(max_local);
+    out.generated_heat_W=total.value();
+    out.outward_heat_W=net.value();
+    out.signed_balance_defect_W=balance.value();
+    out.max_cell_balance_defect_W=max_local;
     if (timings)
         timings->heat_audit_seconds=std::chrono::duration<double>(Clock::now()-audit_start).count();
     return out;

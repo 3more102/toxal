@@ -535,3 +535,23 @@ TOXAL_TEST(fvm_heat_3d_cg_profile_accounts_for_work_without_changing_result) {
         }
     }
 }
+
+TOXAL_TEST(fvm_steady_3d_signed_boundary_cancellation_keeps_small_generation) {
+    constexpr unsigned faces=6;
+    for (unsigned a=0;a<faces;++a) for (unsigned i=0;i<faces;++i)
+        for (unsigned j=0;j<faces;++j) {
+            if (a==i || a==j || i==j) continue;
+            auto p=box3(1,1,1);
+            p.source_W_m3={1};
+            p.boundary[a]=fixed3(300);
+            p.boundary[i]={HeatBoundaryKind::OutwardFlux,[](double,double,double){return 0x1p100;},0};
+            p.boundary[j]={HeatBoundaryKind::OutwardFlux,[](double,double,double){return -0x1p100;},0};
+            const auto r=solve_steady_heat_3d(p,strict);
+            TOXAL_REQUIRE(r.linear_solver.converged);
+            TOXAL_REQUIRE_NEAR(r.linear_solver.solution[0],300.5,1e-13);
+            TOXAL_REQUIRE_NEAR(r.generated_heat_W,1,0);
+            TOXAL_REQUIRE_NEAR(r.outward_heat_W,1,1e-13);
+            TOXAL_REQUIRE_NEAR(r.signed_balance_defect_W,0,1e-13);
+            TOXAL_REQUIRE_NEAR(r.max_cell_balance_defect_W,0,1e-13);
+        }
+}
