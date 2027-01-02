@@ -237,3 +237,23 @@ TOXAL_TEST(fvm_multigrid_inverse_action_is_symmetric_positive_and_reuses_scratch
     TOXAL_REQUIRE(uu>0 && vv>0);
     TOXAL_REQUIRE_NEAR(uv,vu,2e-13);
 }
+
+TOXAL_TEST(fvm_steady_2d_signed_boundary_cancellation_keeps_small_generation) {
+    constexpr unsigned faces=4;
+    for (unsigned a=0;a<faces;++a) for (unsigned i=0;i<faces;++i)
+        for (unsigned j=0;j<faces;++j) {
+            if (a==i || a==j || i==j) continue;
+            auto p=square(1); p.depth_m=1;
+            p.source_W_m3={1};
+            p.boundary[a]=fixed(300);
+            p.boundary[i]={HeatBoundaryKind::OutwardFlux,[](double,double){return 0x1p100;},0};
+            p.boundary[j]={HeatBoundaryKind::OutwardFlux,[](double,double){return -0x1p100;},0};
+            const auto r=solve_steady_heat_2d(p,tight);
+            TOXAL_REQUIRE(r.linear_solver.converged);
+            TOXAL_REQUIRE_NEAR(r.linear_solver.solution[0],300.5,1e-13);
+            TOXAL_REQUIRE_NEAR(r.generated_heat_W,1,0);
+            TOXAL_REQUIRE_NEAR(r.outward_heat_W,1,1e-13);
+            TOXAL_REQUIRE_NEAR(r.signed_balance_defect_W,0,1e-13);
+            TOXAL_REQUIRE_NEAR(r.max_cell_balance_defect_W,0,1e-13);
+        }
+}

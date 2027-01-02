@@ -2,6 +2,8 @@
 
 #include "toxal/fvm/heat_boundary_kind.hpp"
 
+#include "../linalg/csr_exact_dot.hpp"
+
 #include <cmath>
 #include <stdexcept>
 
@@ -24,6 +26,26 @@ struct BoundaryFace {
     }
     [[nodiscard]] long double outward(double cell_temperature) const {
         return conductance>0 ? conductance*(static_cast<long double>(cell_temperature)-reference) : reference;
+    }
+};
+
+// Exact signed sum of represented binary64 loads/products. Round once
+// after cancellation; a nonzero result outside binary64 is withheld.
+struct SteadyBalanceSum {
+    linalg::detail::ExactAccumulator plus{}, minus{};
+    void add(double value, double multiplier=1.0) {
+        linalg::detail::add_exact_product(plus,minus,value,multiplier);
+    }
+    void add_source(const BoundaryFace& face) {
+        if (face.conductance>0) add(face.conductance,face.reference);
+        else add(-face.reference);
+    }
+    [[nodiscard]] double value() const {
+        namespace exact=linalg::detail;
+        const auto out=exact::round_exact_difference(plus,minus);
+        if (!std::isfinite(out) || (out==0 && exact::differing_limb_end(plus,minus)!=0))
+            throw std::overflow_error("Finite-volume steady signed sum outside binary64 range.");
+        return out;
     }
 };
 

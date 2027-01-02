@@ -19,6 +19,7 @@ namespace toxal::fvm {
 namespace {
 
 using detail::BoundaryFace;
+using detail::SteadyBalanceSum;
 using detail::checked;
 using detail::internal_conductance;
 using detail::positive;
@@ -125,12 +126,15 @@ linalg::CsrMatrix assemble(const SteadyHeat2DProblem& p,const HeatGrid& g,double
             const auto e=checked(static_cast<long double>(theta)*g.gx[g.xf(i+1,j)]);
             const auto s=checked(static_cast<long double>(theta)*g.gy[c]);
             const auto a=checked(static_cast<long double>(theta)*g.gy[g.cell(i,j+1)]);
-            long double source=steady_rhs.empty() ? 0.0 : generated(p,g,c);
-            if (!steady_rhs.empty()) {
-                if (i==0) source+=g.west[j].source_term();
-                if (i+1==nx) source+=g.east[j].source_term();
-                if (j==0) source+=g.south[i].source_term();
-                if (j+1==ny) source+=g.north[i].source_term();
+            double source=steady_rhs.empty() ? 0.0 : generated(p,g,c);
+            if (!steady_rhs.empty() && (i==0 || i+1==nx || j==0 || j+1==ny)) {
+                SteadyBalanceSum load;
+                load.add(source);
+                if (i==0) load.add_source(g.west[j]);
+                if (i+1==nx) load.add_source(g.east[j]);
+                if (j==0) load.add_source(g.south[i]);
+                if (j+1==ny) load.add_source(g.north[i]);
+                source=load.value();
             }
             const auto diagonal=static_cast<long double>(w)+e+s+a;
             const auto storage=mass_rate.empty() ? 0.0 : mass_rate[c];
@@ -202,21 +206,32 @@ SteadyHeat2DResult solve_steady_heat_2d(const SteadyHeat2DProblem& p,
         }
     }
     if (!out.linear_solver.converged) return out;
-    const auto outward=write_flux(g,out.linear_solver.solution,g.gx,g.gy);
-    long double total=0,max_defect=0;
+    (void)write_flux(g,out.linear_solver.solution,g.gx,g.gy);
+    SteadyBalanceSum total,outward,balance;
+    double max_defect=0;
     for (std::size_t j=0;j<g.ny;++j) {
         for (std::size_t i=0;i<g.nx;++i) {
             const auto heat=generated(p,g,g.cell(i,j));
-            total+=heat;
-            max_defect=std::max(max_defect,std::abs(heat-outward_cell(g,g.gx,g.gy,i,j)));
+            total.add(heat); balance.add(heat);
+            SteadyBalanceSum defect;
+            defect.add(heat);
+            const auto add=[&](double q,bool boundary) {
+                defect.add(-q);
+                if (boundary) {outward.add(q);balance.add(-q);}
+            };
+            add(-g.gx[g.xf(i,j)],i==0);
+            add(g.gx[g.xf(i+1,j)],i+1==g.nx);
+            add(-g.gy[g.cell(i,j)],j==0);
+            add(g.gy[g.cell(i,j+1)],j+1==g.ny);
+            max_defect=std::max(max_defect,std::abs(defect.value()));
         }
     }
     out.x_face_heat_W=std::move(g.gx);
     out.y_face_heat_W=std::move(g.gy);
-    out.generated_heat_W=checked(total);
-    out.outward_heat_W=checked(outward);
-    out.signed_balance_defect_W=checked(total-outward);
-    out.max_cell_balance_defect_W=checked(max_defect);
+    out.generated_heat_W=total.value();
+    out.outward_heat_W=outward.value();
+    out.signed_balance_defect_W=balance.value();
+    out.max_cell_balance_defect_W=max_defect;
     return out;
 }
 
