@@ -215,3 +215,27 @@ TOXAL_TEST(error_norms_2d_reject_actual_unrepresentable_norm) {
     catch(const std::overflow_error&){threw=true;}
     TOXAL_REQUIRE(threw);
 }
+
+TOXAL_TEST(error_norms_2d_mixed_range_weighted_accumulation) {
+    using namespace toxal::fem;
+    // Two disjoint admitted triangles: combine ordinary residuals with
+    // tiny/huge residuals in both orders to verify the preserved scaled
+    // accumulator across many orders of magnitude.
+    TriangleMesh2D mesh{
+      {{0.,0.},{1.,0.},{0.,1.},{2.,0.},{3.,0.},{2.,1.}},
+      {{0,1,2},{3,4,5}}
+    };
+    const ExactScalarField2D zero{
+        [](double,double){return 0.;},[](double,double){return 0.;},[](double,double){return 0.;}
+    };
+    for(double amplitude:{1e-200,1e200}){
+        std::vector<double> values{1.,1.,1.,amplitude,amplitude,amplitude};
+        const double expected=std::hypot(1.,amplitude)*std::sqrt(.5);
+        for(int order=0;order<2;++order){
+            const auto e=compute_error_norms_2d(mesh,values,zero);
+            TOXAL_REQUIRE(std::abs(e.l2/expected-1.)<1e-13);
+            TOXAL_REQUIRE(e.h1_seminorm==0.&&e.h1==e.l2);
+            std::swap(mesh.elements[0],mesh.elements[1]);
+        }
+    }
+}

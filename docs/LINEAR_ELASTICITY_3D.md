@@ -13,8 +13,9 @@ In the small-strain regime,
 - equilibrium `-div(sigma) = f` with applied traction `sigma*n = t`.
 
 Each cell has a constant positive Young modulus `E` and a finite
-Poisson ratio `-1 < nu < 0.5`. The solver uses the standard
-isotropic Lamé parameters. Anisotropy, near-incompressibility stabilization,
+Poisson ratio `-1 < nu < 0.5`. The solver uses independent
+positive bulk and shear moduli, mathematically equivalent to isotropic
+Lamé parameters. Anisotropy, near-incompressibility stabilization,
 plasticity, and large deformations are not claimed.
 
 The 12×12 element matrix is assembled from the exact constant physical
@@ -101,7 +102,7 @@ For isotropic Lamé coefficients lambda and mu:
     epsilon_el  = sym(grad(u)) - epsilon_th
     sigma       = lambda*tr(epsilon_el)*I + 2*mu*epsilon_el
     K*u         = F_body + F_traction + F_thermal
-    F_thermal[a,i] = integral (3*lambda+2*mu)*alpha*deltaT*grad(N_a)[i] dV
+    F_thermal[a,i] = integral 3*K*alpha*deltaT*grad(N_a)[i] dV
     U           = 0.5 * integral epsilon_el : sigma dV
 
 The cell_strain output reports **total** displacement strain; cell_stress
@@ -215,3 +216,58 @@ fixture. The separate larger test solved 196,608 tetrahedra with 106,719 free
 components, used 365,196 KiB peak process RSS, and matched the analytic field
 to 7.03e−14 m in the worst displacement component. It is a single-case
 verification, not a broad application benchmark.
+
+## Stable bulk/shear constitutive decomposition
+
+For finite isotropic material parameters admit the independent positive
+binary64 moduli
+
+    K  = E / [3 (1 - 2 nu)]
+    mu = E / [2 (1 + nu)].
+
+Do not recover K as lambda + 2*mu/3 near nu=-1, where large opposite
+terms can cancel even when K is finite. Assembly uses the equivalent
+volumetric/deviatoric weak form and prescribed rows are replaced by
+identity without evaluating their unused stiffness entries. Stress
+recovery uses
+
+    sigma = K*tr(epsilon_el)*I + 2*mu*dev(epsilon_el),
+
+where each diagonal deviatoric entry uses pairwise diagonal strain
+differences divided by three. Equal normal strains therefore give exactly
+zero deviatoric strain in floating point. The prescribed thermal eigenstress
+is 3*K*alpha*deltaT, and strain energy is evaluated using the nonnegative
+sum of volumetric and deviatoric constitutive work.
+
+Independent synthetic verification on 2027-01-02 uses 600 fully prescribed
+unit-tetrahedron cases, covering ordinary and near-boundary Poisson ratios,
+several Young moduli, dilation, clamped and free thermal expansion,
+deviatoric normal strain, and tensor shear. The exact rational reference
+computes all six stresses, energy and twelve nodal reaction components.
+The previous implementation falsely rejected 15 cases and had 780
+nonzero outputs with relative error greater than 1e-12. The candidate
+accepts all 600 cases, with no lost/spurious nonzero outputs and maximum
+observed nonzero relative error 2.18e-16 over 11,400 scalar reference
+outputs. Candidate -O0 and -O2 results agree byte-for-byte. Existing ordinary
+free-traction, affine elasticity, scale and one-way thermoelastic tests pass.
+
+Reproduce with a C++20 compiler and Python 3 standard library after
+building the normal native TOXAL core in build:
+
+```sh
+mkdir -p /tmp/toxal-auxetic-check
+g++ -std=c++20 -O2 -Iinclude src/physics/linear_elasticity_3d.cpp tests/verification/elasticity_auxetic_probe.cpp build/libtoxal_core.a -pthread -o /tmp/toxal-auxetic-check/O2
+g++ -std=c++20 -O0 -Iinclude src/physics/linear_elasticity_3d.cpp tests/verification/elasticity_auxetic_probe.cpp build/libtoxal_core.a -pthread -o /tmp/toxal-auxetic-check/O0
+python3 tests/verification/elasticity_auxetic_oracle.py /tmp/toxal-auxetic-check/results /tmp/toxal-auxetic-check/O2 /tmp/toxal-auxetic-check/O0
+```
+
+The script writes input data, native outputs and reference-comparison CSV.
+An optional prior baseline executable may precede the two candidate
+binaries.
+
+These near-boundary checks are prescribed constitutive tests, not evidence
+of reliable unconstrained or poorly restrained solves as nu approaches -1
+or 0.5. The ratio K/mu or its reciprocal can become extremely small, leaving
+the assembled free-displacement system ill-conditioned in binary64.
+No stabilization, arbitrary mesh condition bound, large-deformation,
+measured material or structural safety claim is made.

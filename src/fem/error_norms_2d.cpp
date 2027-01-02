@@ -22,6 +22,27 @@ constexpr std::array<GaussPoint1D, 5> gauss_legendre_5{{
     {0.953089922969332, 0.118463442528095}
 }};
 
+struct ErrorQuadraturePoint {
+    long double xi,eta,sqrt_reference_weight;
+};
+[[nodiscard]] const std::array<ErrorQuadraturePoint,25>& error_quadrature(){
+    // Reference coordinates and positive square root weights are mesh
+    // independent. Construct once, rather than computing three square
+    // roots per point of every element.
+    static const auto rule=[]{
+        std::array<ErrorQuadraturePoint,25> points{};
+        std::size_t i=0;
+        for(const auto& u:gauss_legendre_5)for(const auto& v:gauss_legendre_5){
+            const long double xi=u.coordinate;
+            points[i++]={xi,(1.L-xi)*v.coordinate,
+                std::sqrt(static_cast<long double>(u.weight))*
+                std::sqrt(static_cast<long double>(v.weight))*std::sqrt(1.L-xi)};
+        }
+        return points;
+    }();
+    return rule;
+}
+
 // LAPACK-style scaled accumulation of weighted residual components. Do
 // not square an unweighted binary64 error: the integral's norm may be
 // representable even if that intermediate square underflows/overflows.
@@ -103,32 +124,23 @@ ErrorNorms2D compute_error_norms_2d(
             throw std::overflow_error("2D numerical gradient exceeds supported range.");
         const long double sqrt_jacobian=std::sqrt(std::abs(determinant));
 
-        for (const GaussPoint1D& point_u : gauss_legendre_5) {
-            for (const GaussPoint1D& point_v : gauss_legendre_5) {
-                const long double xi=point_u.coordinate;
-                const long double eta=(1.L-xi)*point_v.coordinate;
-                const double x=static_cast<double>(p0.x+xi*dx1+eta*dx2);
-                const double y=static_cast<double>(p0.y+xi*dy1+eta*dy2);
-                if(!std::isfinite(x)||!std::isfinite(y))
-                    throw std::overflow_error("2D quadrature point exceeds finite range.");
-                const double exact_value=exact_solution.value(x,y);
-                const double exact_gx=exact_solution.derivative_x(x,y);
-                const double exact_gy=exact_solution.derivative_y(x,y);
-                if(!std::isfinite(exact_value)||!std::isfinite(exact_gx)||!std::isfinite(exact_gy))
-                    throw std::invalid_argument("Exact solution returned a non-finite value.");
+        for(const auto& sample:error_quadrature()){
+            const long double xi=sample.xi,eta=sample.eta;
+            const double x=static_cast<double>(p0.x+xi*dx1+eta*dx2);
+            const double y=static_cast<double>(p0.y+xi*dy1+eta*dy2);
+            if(!std::isfinite(x)||!std::isfinite(y))
+                throw std::overflow_error("2D quadrature point exceeds finite range.");
+            const double exact_value=exact_solution.value(x,y);
+            const double exact_gx=exact_solution.derivative_x(x,y);
+            const double exact_gy=exact_solution.derivative_y(x,y);
+            if(!std::isfinite(exact_value)||!std::isfinite(exact_gx)||!std::isfinite(exact_gy))
+                throw std::invalid_argument("Exact solution returned a non-finite value.");
 
-                // Form the residual BEFORE re-adding any common offset.
-                const long double value_error=(v0-exact_value)+xi*dv1+eta*dv2;
-                // Square root of the positive Duffy-map weight, factored
-                // before multiplication to avoid a tiny weighted square.
-                const long double sqrt_weight=sqrt_jacobian*
-                    std::sqrt(static_cast<long double>(point_u.weight))*
-                    std::sqrt(static_cast<long double>(point_v.weight))*
-                    std::sqrt(1.L-xi);
-                l2_norm.add(value_error*sqrt_weight);
-                h1_seminorm.add((gx-exact_gx)*sqrt_weight);
-                h1_seminorm.add((gy-exact_gy)*sqrt_weight);
-            }
+            const long double value_error=(v0-exact_value)+xi*dv1+eta*dv2;
+            const long double sqrt_weight=sqrt_jacobian*sample.sqrt_reference_weight;
+            l2_norm.add(value_error*sqrt_weight);
+            h1_seminorm.add((gx-exact_gx)*sqrt_weight);
+            h1_seminorm.add((gy-exact_gy)*sqrt_weight);
         }
     }
 
