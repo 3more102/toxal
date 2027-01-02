@@ -415,3 +415,72 @@ TOXAL_TEST(elasticity_3d_checks_cartesian_restraint_rank_on_every_component) {
     p.prescribed_displacements.back().active={false,false,false};
     TOXAL_REQUIRE(rejects([&]{return solve_linear_elasticity_3d(p);}));
 }
+
+TOXAL_TEST(elasticity_3d_near_auxetic_prescribed_volumetric_and_thermal_response) {
+    using namespace toxal::physics;
+    using namespace toxal::fem;
+    // Fully prescribed unit tetrahedron: this tests the constitutive law
+    // and recovered reactions, not conditioning of a near-singular free solve.
+    constexpr double E=1., strain=0.0625;
+    for(double nu:{std::nextafter(-1.,0.),-1.+1e-12,-0.9,std::nextafter(.5,0.)}){
+        const long double K=static_cast<long double>(E)/(3.L*(1.L-2.L*nu));
+        for(int thermal=0;thermal<3;++thermal){
+            LinearElasticity3DProblem problem;
+            problem.mesh.nodes={{0,0,0},{1,0,0},{0,1,0},{0,0,1}};
+            problem.mesh.elements={{0,1,2,3}};
+            problem.cell_materials={{E,nu}};
+            problem.recover_nodal_force_residual=true;
+            if(thermal!=0){
+                problem.cell_thermal_expansion_per_kelvin={strain};
+                problem.cell_temperature_change_kelvin={1.};
+            }
+            for(std::size_t node=0;node<4;++node){
+                const auto& p=problem.mesh.nodes[node];
+                const double s=thermal==1?0.:strain;
+                problem.prescribed_displacements.push_back({node,{s*p.x,s*p.y,s*p.z}});
+            }
+            const auto r=solve_linear_elasticity_3d(problem);
+            TOXAL_REQUIRE(r.linear_solver.converged);
+            const double elastic=thermal==0?strain:thermal==1?-strain:0.;
+            const double pressure=static_cast<double>(3.L*K*elastic);
+            const double energy=static_cast<double>(.5L/6.L*K*9.L*elastic*elastic);
+            if(elastic==0.){
+                for(double v:r.cell_stress[0])TOXAL_REQUIRE(v==0.);
+                TOXAL_REQUIRE(r.strain_energy_joules==0.);
+            }else{
+                for(std::size_t i=0;i<3;++i)
+                    TOXAL_REQUIRE(std::abs(r.cell_stress[0][i]/pressure-1.)<2e-14);
+                for(std::size_t i=3;i<6;++i)TOXAL_REQUIRE(r.cell_stress[0][i]==0.);
+                TOXAL_REQUIRE(std::abs(r.strain_energy_joules/energy-1.)<2e-14);
+                for(std::size_t i=0;i<3;++i){
+                    TOXAL_REQUIRE(std::abs(r.nodal_force_residual_N[0][i]/(-pressure/6.)-1.)<2e-14);
+                    TOXAL_REQUIRE(std::abs(r.nodal_force_residual_N[i+1][i]/(pressure/6.)-1.)<2e-14);
+                }
+            }
+        }
+    }
+}
+
+TOXAL_TEST(elasticity_3d_near_auxetic_prescribed_deviatoric_response) {
+    using namespace toxal::physics;
+    using namespace toxal::fem;
+    const double nu=std::nextafter(-1.,0.);
+    constexpr double E=1.,s=.0625;
+    const long double mu=static_cast<long double>(E)/(2.L*(1.L+nu));
+    LinearElasticity3DProblem problem;
+    problem.mesh.nodes={{0,0,0},{1,0,0},{0,1,0},{0,0,1}};
+    problem.mesh.elements={{0,1,2,3}};
+    problem.cell_materials={{E,nu}};
+    for(std::size_t node=0;node<4;++node){
+        const auto& p=problem.mesh.nodes[node];
+        problem.prescribed_displacements.push_back({node,{s*p.x,-s*p.y,0.}});
+    }
+    const auto r=solve_linear_elasticity_3d(problem);
+    TOXAL_REQUIRE(r.linear_solver.converged);
+    const double stress=static_cast<double>(2.L*mu*s);
+    TOXAL_REQUIRE(std::abs(r.cell_stress[0][0]/stress-1.)<2e-14);
+    TOXAL_REQUIRE(std::abs(r.cell_stress[0][1]/(-stress)-1.)<2e-14);
+    for(std::size_t i=2;i<6;++i)TOXAL_REQUIRE(r.cell_stress[0][i]==0.);
+    const double energy=static_cast<double>(2.L*mu*s*s/6.L);
+    TOXAL_REQUIRE(std::abs(r.strain_energy_joules/energy-1.)<2e-14);
+}

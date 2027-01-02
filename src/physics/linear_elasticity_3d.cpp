@@ -17,27 +17,32 @@
 namespace toxal::physics {
 namespace {
 
-struct LameParameters {
-    double lambda{};
+struct ElasticModuli {
+    double bulk{};
     double mu{};
 };
 
-[[nodiscard]] LameParameters lame(const IsotropicElasticMaterial3D& material) {
-    const double e = material.young_modulus;
-    const double nu = material.poisson_ratio;
-    if (!std::isfinite(e) || !(e > 0.0) ||
-        !std::isfinite(nu) || !(nu > -1.0 && nu < 0.5)) {
+[[nodiscard]] double narrow_checked(long double value,const char* error){
+    if(!std::isfinite(value)||std::abs(value)>std::numeric_limits<double>::max())
+        throw std::overflow_error(error);
+    return static_cast<double>(value);
+}
+
+[[nodiscard]] ElasticModuli elastic_moduli(const IsotropicElasticMaterial3D& material) {
+    const long double e=material.young_modulus;
+    const long double nu=material.poisson_ratio;
+    if(!std::isfinite(e)||!(e>0.L)||!std::isfinite(nu)||!(nu>-1.L&&nu<.5L))
         throw std::invalid_argument(
             "3D isotropic elasticity requires finite E > 0 and -1 < nu < 0.5.");
-    }
-    const double mu = e / (2.0 * (1.0 + nu));
-    const double lambda = e * nu / ((1.0 + nu) * (1.0 - 2.0 * nu));
-    if (!std::isfinite(mu) || !(mu > 0.0) || !std::isfinite(lambda) ||
-        !std::isfinite(lambda + 2.0 * mu / 3.0) ||
-        !(lambda + 2.0 * mu / 3.0 > 0.0)) {
-        throw std::overflow_error("3D elasticity Lame coefficients are not representable.");
-    }
-    return {lambda, mu};
+    // K is not lambda + 2*mu/3: near nu=-1 those large opposite
+    // terms lose the finite volumetric modulus to cancellation.
+    const double mu=narrow_checked(e/(2.L*(1.L+nu)),
+                                  "3D elasticity shear modulus is not representable.");
+    const double bulk=narrow_checked(e/(3.L*(1.L-2.L*nu)),
+                                    "3D elasticity bulk modulus is not representable.");
+    if(!(mu>0.)||!(bulk>0.))
+        throw std::overflow_error("3D elasticity positive bulk/shear moduli are not representable.");
+    return {bulk,mu};
 }
 
 [[nodiscard]] bool finite(const ElasticVector3D& x) {
@@ -211,18 +216,41 @@ void require_rigid_mode_anchors(
     };
 }
 
-[[nodiscard]] ElasticTensor6 stress_from_strain(
-    const ElasticTensor6& eps, const LameParameters& mat
-) {
-    const double volumetric = mat.lambda * (eps[0] + eps[1] + eps[2]);
-    return {
-        volumetric + 2.0 * mat.mu * eps[0],
-        volumetric + 2.0 * mat.mu * eps[1],
-        volumetric + 2.0 * mat.mu * eps[2],
-        2.0 * mat.mu * eps[3],
-        2.0 * mat.mu * eps[4],
-        2.0 * mat.mu * eps[5]
-    };
+struct ConstitutiveResponse {
+    ElasticTensor6 stress{};
+    long double work{};
+};
+
+[[nodiscard]] ConstitutiveResponse stress_from_strain(
+    const ElasticTensor6& eps,const ElasticModuli& mat
+){
+    const long double x=eps[0],y=eps[1],z=eps[2];
+    const long double trace=x+y+z;
+    // Pairwise differences give exactly zero deviatoric strain for
+    // equal normal components, unlike eps_i - trace/3 rounded separately.
+    const std::array<long double,3> dev{
+        ((x-y)+(x-z))/3.L,((y-x)+(y-z))/3.L,((z-x)+(z-y))/3.L};
+    const long double pressure=static_cast<long double>(mat.bulk)*trace;
+    const long double twice_mu=2.L*mat.mu;
+    ConstitutiveResponse response;
+    long double dev_squared=0.L;
+    for(std::size_t i=0;i<3;++i){
+        response.stress[i]=narrow_checked(pressure+twice_mu*dev[i],
+                                         "Non-finite 3D thermoelastic stress.");
+        dev_squared+=dev[i]*dev[i];
+    }
+    for(std::size_t i=3;i<6;++i){
+        const long double shear=eps[i];
+        response.stress[i]=narrow_checked(twice_mu*shear,
+                                         "Non-finite 3D thermoelastic stress.");
+        dev_squared+=2.L*shear*shear;
+    }
+    // Nonnegative constitutive work K*tr(eps)^2 + 2*mu*dev(eps):dev(eps).
+    // Avoid cancellation between large signed normal stress-work terms.
+    response.work=static_cast<long double>(mat.bulk)*trace*trace+twice_mu*dev_squared;
+    if(!std::isfinite(response.work))
+        throw std::overflow_error("Non-finite 3D elastic constitutive work.");
+    return response;
 }
 
 } // namespace
@@ -243,10 +271,10 @@ LinearElasticity3DResult solve_linear_elasticity_3d(
         throw std::invalid_argument(
             "3D elasticity requires one material and optional body force per cell.");
     }
-    std::vector<LameParameters> materials;
+    std::vector<ElasticModuli> materials;
     materials.reserve(cell_count);
     for (const auto& material : problem.cell_materials) {
-        materials.push_back(lame(material));
+        materials.push_back(elastic_moduli(material));
     }
     for (const auto& f : problem.cell_body_force_density) {
         if (!finite(f)) {
@@ -275,8 +303,9 @@ LinearElasticity3DResult solve_linear_elasticity_3d(
                     "3D thermal expansion coefficients and temperature changes must be finite.");
             }
             thermal_eigenstrain[e] = expansion[e] * delta_temperature[e];
-            thermal_pressure[e] = (3.0 * materials[e].lambda +
-                                   2.0 * materials[e].mu) * thermal_eigenstrain[e];
+            thermal_pressure[e] = narrow_checked(
+                3.L*materials[e].bulk*thermal_eigenstrain[e],
+                "Non-finite 3D thermal eigenstress.");
             if (!std::isfinite(thermal_eigenstrain[e]) ||
                 !std::isfinite(thermal_pressure[e])) {
                 throw std::overflow_error("Non-finite 3D thermal eigenstrain or stress.");
@@ -337,7 +366,7 @@ LinearElasticity3DResult solve_linear_elasticity_3d(
                 const auto body_load = volume * force[i] / 4.0;
                 rhs[row] += body_load;
                 if (!force_residual.empty()) force_residual[tet[a]][i] -= body_load;
-                // C:(alpha*deltaT*I) = (3*lambda+2*mu)*alpha*deltaT*I.
+                // C:(alpha*deltaT*I) = 3*K*alpha*deltaT*I.
                 // Move this eigenstress to the applied-load side of weak form.
                 rhs[row] += volume * thermal_pressure[e] * grad[a][i];
                 if (!std::isfinite(rhs[row])) {
@@ -385,19 +414,22 @@ LinearElasticity3DResult solve_linear_elasticity_3d(
             for (std::size_t a = 0; a < 4U; ++a) {
                 for (std::size_t i = 0; i < 3U; ++i) {
                     const auto row = 3U * tet[a] + i;
+                    // Fully prescribed rows are replaced by identity.
+                    // Do not form unused potentially ill-scaled stiffness terms.
+                    if(prescribed[row])continue;
                     for (std::size_t b = 0; b < 4U; ++b) {
-                        const double dot = grad[a][0]*grad[b][0] + grad[a][1]*grad[b][1] +
-                                           grad[a][2]*grad[b][2];
+                        const long double dot = static_cast<long double>(grad[a][0])*grad[b][0] +
+                            static_cast<long double>(grad[a][1])*grad[b][1] +
+                            static_cast<long double>(grad[a][2])*grad[b][2];
                         for (std::size_t j = 0; j < 3U; ++j) {
                             const auto col = 3U * tet[b] + j;
-                            const double k = volume * (
-                                mat.lambda * grad[a][i] * grad[b][j] +
-                                mat.mu * grad[a][j] * grad[b][i] +
-                                (i == j ? mat.mu * dot : 0.0));
-                            if (!std::isfinite(k)) {
-                                throw std::overflow_error("Non-finite 3D elastic stiffness.");
-                            }
-                            if (prescribed[row]) continue;
+                            const long double volumetric=static_cast<long double>(grad[a][i])*grad[b][j];
+                            const long double deviatoric=static_cast<long double>(grad[a][j])*grad[b][i]
+                                +(i==j?dot:0.L)-(2.L/3.L)*volumetric;
+                            const double k=narrow_checked(static_cast<long double>(volume)*
+                                (static_cast<long double>(mat.bulk)*volumetric+
+                                 static_cast<long double>(mat.mu)*deviatoric),
+                                "Non-finite 3D elastic stiffness.");
                             if (prescribed[col]) {
                                 rhs[row] -= k * *prescribed[col];
                                 if (!std::isfinite(rhs[row])) {
@@ -454,15 +486,12 @@ LinearElasticity3DResult solve_linear_elasticity_3d(
         for (std::size_t i = 0; i < 3U; ++i) {
             elastic_strain[i] -= thermal_eigenstrain[e];
         }
-        const auto stress = stress_from_strain(elastic_strain, materials[e]);
-        double work = 0.0;
-        for (std::size_t i = 0; i < 6U; ++i) {
-            if (!std::isfinite(stress[i]) || !std::isfinite(elastic_strain[i])) {
-                throw std::overflow_error("Non-finite 3D thermoelastic stress or strain.");
-            }
-            work += (i < 3U ? 1.0 : 2.0) * elastic_strain[i] * stress[i];
-        }
-        result.strain_energy_joules += 0.5 * volume * work;
+        for(double value:elastic_strain)if(!std::isfinite(value))
+            throw std::overflow_error("Non-finite 3D thermoelastic strain.");
+        const auto response=stress_from_strain(elastic_strain,materials[e]);
+        const auto& stress=response.stress;
+        result.strain_energy_joules += narrow_checked(
+            .5L*volume*response.work,"Non-finite 3D elastic strain energy.");
         if (!std::isfinite(result.strain_energy_joules)) {
             throw std::overflow_error("Non-finite 3D elastic strain energy.");
         }
