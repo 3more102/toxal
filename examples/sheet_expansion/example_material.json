@@ -1,0 +1,7 @@
+{
+  "thickness_m": 0.0016,
+  "young_Pa": 20000000000,
+  "poisson": 0.25,
+  "alpha_per_K": 0.000015,
+  "stress_free_C": 25
+}
