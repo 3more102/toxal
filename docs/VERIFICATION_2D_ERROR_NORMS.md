@@ -71,3 +71,35 @@ python3 tests/verification/p1_error_norm2d_oracle.py /tmp/toxal-norm2d-check/res
 
 The script emits raw inputs, native responses, scientific CSV and summaries.
 A prior baseline executable may precede the two candidate binaries.
+
+## Reference quadrature reuse
+
+The 25 reference Duffy coordinates and the square root of each positive
+reference quadrature weight are mesh independent. They are initialized
+once and reused on every triangle. Only the square root Jacobian remains
+cell-dependent. The scaled weighted-residual norm accumulator and finite
+range checks remain unchanged; this does not replace them with a direct
+binary64 sum of squares.
+
+The complete 942-case analytic corpus was rerun at -O0 and -O2: all 894
+representable norms passed, all 48 unrepresentable cases failed, no
+nonzero norm was lost, and the maximum relative normal error remained
+2.60e-15. Candidate optimization-level outputs agree byte-for-byte.
+The mixed-range native control combines ordinary and extreme residuals
+on disjoint triangles in both element orders.
+
+A controlled local benchmark evaluates the manufactured quartic field on
+a 64x64 rectangle (8,192 triangles) 30 times per executable, alternating
+executables on the same shared host. One replay measured the prior
+range-safe implementation at median 0.03935 s (range 0.01861–0.15075 s)
+and reference reuse at median 0.03349 s (range 0.01828–0.09539 s), a 1.17x
+median speedup with identical ordinary norm outputs. An earlier alternating
+shared-host run measured 1.40x. Contention causes substantial spread;
+this is not a guaranteed speedup or overall solver runtime claim.
+
+The standalone benchmark can be built with the same C++20 command as
+the oracle probe, replacing the probe filename with
+`tests/verification/p1_error_norm2d_benchmark.cpp`. It prints five
+runtime/norm CSV rows per invocation. Compare against an exact previous
+source revision under the same compiler and hardware and alternate
+execution order.
